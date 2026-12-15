@@ -1,14 +1,16 @@
 //! Application shell: toolbar, sidebar, status bar, dialogs, shortcuts.
 
 use crate::print::{self, PrintJob};
-use crate::area::{AreaMode, ShapeKind};
 use crate::viewer::{CanvasRequest, Tool, Viewer, THUMB_W};
 use egui::{Key, KeyboardShortcut, Modifiers, RichText};
 use pe_core::{FitMode, LayoutMode, RecentFiles, Zoom};
 use pe_render::{DocId, DocInfo, EditOp, EditState, HostExe, MarkupKind, RenderError, RenderService, SaveMode};
 use std::path::PathBuf;
 
+mod pane;
+
 const RECENT_KEY: &str = "recent-files";
+const PANE_KEY: &str = "edit-pane";
 
 /// Starts the PDF engine in its own process, so a file that crashes PDFium
 /// does not take the app down. `PDFEDITOR_IN_PROCESS=1` runs it in the app
@@ -129,6 +131,9 @@ pub struct PdfEditorApp {
     note_prompt: Option<NotePrompt>,
     confirm: Option<AfterConfirm>,
     allow_close: bool,
+    /// The edit pane on the right is open.
+    edit_pane: bool,
+    page_pane: pane::PagePane,
 }
 
 const SC_OPEN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
@@ -174,6 +179,8 @@ impl PdfEditorApp {
             note_prompt: None,
             confirm: None,
             allow_close: false,
+            edit_pane: cc.storage.and_then(|s| eframe::get_value::<bool>(s, PANE_KEY)).unwrap_or(true),
+            page_pane: pane::PagePane::default(),
         }
     }
 
@@ -190,6 +197,14 @@ impl PdfEditorApp {
         match f(svc, v.info.id) {
             Ok((info, state)) => {
                 v.replace_document(info, state, generation);
+                v.edits = svc.edit_history(v.info.id).unwrap_or_default();
+                match v.picked {
+                    Some(i) if i < v.edits.len() => self.page_pane.draft = Some((i, v.edits[i].clone())),
+                    _ => {
+                        v.picked = None;
+                        self.page_pane.draft = None;
+                    }
+                }
                 self.error = None;
             }
             Err(e) => self.error = Some(format!("That change did not work: {e}")),
@@ -199,6 +214,53 @@ impl PdfEditorApp {
     fn edit(&mut self, op: EditOp) {
         self.notice = None;
         self.run_edit(|svc, doc| svc.edit(doc, op));
+    }
+
+    /// Applies `op` as a new change, or in place of the earlier change at
+    /// `replace` in the history.
+    fn edit_or_replace(&mut self, replace: Option<usize>, op: EditOp) {
+        match replace {
+            Some(index) => self.replace_edit(index, op),
+            None => self.edit(op),
+        }
+    }
+
+    /// Puts `op` in place of the earlier change at `index`, keeping every
+    /// later change.
+    fn replace_edit(&mut self, index: usize, op: EditOp) {
+        self.notice = None;
+        self.run_edit(|svc, doc| svc.replace_edit(doc, index, op));
+        if self.error.is_none() {
+            self.notice = Some(format!("Change {} updated.", index + 1));
+        }
+    }
+
+    /// Takes the earlier change at `index` out of the document.
+    fn remove_edit(&mut self, index: usize) {
+        self.notice = None;
+        self.run_edit(|svc, doc| svc.remove_edit(doc, index));
+        if self.error.is_none() {
+            self.notice = Some(format!("Change {} taken out. Undo brings it back.", index + 1));
+            if let Some(v) = self.viewer.as_mut() {
+                v.picked = None;
+            }
+            self.page_pane.draft = None;
+        }
+    }
+
+    /// Opens the earlier change at `index` in the edit pane, and on its
+    /// page when it is a copied or covered area.
+    fn pick_edit(&mut self, index: usize) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        let Some(op) = v.edits.get(index).cloned() else { return };
+        v.picked = Some(index);
+        self.edit_pane = true;
+        if !v.reopen_area(index)
+            && let Some((page, _)) = crate::history::region_now(&v.edits, index)
+        {
+            v.show_page(page);
+        }
+        self.page_pane.draft = Some((index, op));
     }
 
     fn undo(&mut self) {
@@ -256,15 +318,20 @@ impl PdfEditorApp {
         // A full save rewrites the file and breaks digital signatures. An
         // incremental save writes the original bytes plus an update, which
         // is a complete file anywhere, so signed files always save that way.
+        // Removed covered content always means a full save (the engine
+        // insists), so the old bytes can't keep it.
         let signed = v.info.signature_count;
-        let mode = if save_as && signed == 0 { SaveMode::Full } else { SaveMode::Incremental };
+        let removes = v.edit.removes_content;
+        let mode = if (save_as && signed == 0) || removes { SaveMode::Full } else { SaveMode::Incremental };
         match svc.save(v.info.id, &path, mode) {
             Ok(state) => {
                 v.edit = state;
                 v.info.path = Some(path.clone());
                 self.recent.opened(&path);
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                self.notice = Some(if signed > 0 {
+                self.notice = Some(if signed > 0 && removes {
+                    format!("Saved {name}. Removing covered content rewrote the file, so its signature{} no longer valid", if signed == 1 { " is" } else { "s are" })
+                } else if signed > 0 {
                     format!("Saved {name}, keeping its signature{} valid", if signed == 1 { "" } else { "s" })
                 } else {
                     format!("Saved {name}")
@@ -826,6 +893,7 @@ impl eframe::App for PdfEditorApp {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.remember_position();
         eframe::set_value(storage, RECENT_KEY, &self.recent);
+        eframe::set_value(storage, PANE_KEY, &self.edit_pane);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -873,7 +941,7 @@ impl eframe::App for PdfEditorApp {
         if self.viewer.is_some() {
             egui::Panel::top("edit-toolbar").show(ui, |ui| {
                 ui.add_space(2.0);
-                ui.horizontal_wrapped(|ui| self.edit_toolbar(ui));
+                ui.horizontal(|ui| self.edit_toolbar(ui));
                 ui.add_space(2.0);
             });
         }
@@ -886,6 +954,9 @@ impl eframe::App for PdfEditorApp {
 
         if self.sidebar && self.viewer.is_some() {
             egui::Panel::left("sidebar").default_size(220.0).show(ui, |ui| self.sidebar(ui));
+        }
+        if self.edit_pane && self.viewer.is_some() {
+            egui::Panel::right("edit-pane").default_size(250.0).size_range(200.0..=420.0).show(ui, |ui| self.edit_pane(ui));
         }
 
         egui::CentralPanel::default()
@@ -914,9 +985,13 @@ impl eframe::App for PdfEditorApp {
                         Some(CanvasRequest::AddText { page, x, y, text, font, size, color }) => {
                             self.edit(EditOp::AddText { page, x, y, text, font, size, color });
                         }
-                        Some(CanvasRequest::CopyArea { page, shape, source, dest, feather }) => {
-                            self.edit(EditOp::CopyArea { page, shape, source, dest, feather });
+                        Some(CanvasRequest::CopyArea { page, shape, source, dest, replace }) => {
+                            self.edit_or_replace(replace, EditOp::CopyArea { page, shape, source, dest, feather: 0.0, redact: false });
                         }
+                        Some(CanvasRequest::CoverArea { page, shape, dest, patches, soft, replace }) => {
+                            self.edit_or_replace(replace, EditOp::CoverArea { page, shape, dest, patches, soft });
+                        }
+                        Some(CanvasRequest::PickEdit { index }) => self.pick_edit(index),
                         None => {}
                     }
                 } else {
@@ -1074,12 +1149,7 @@ impl PdfEditorApp {
         let Some(v) = self.viewer.as_mut() else { return };
         let (can_undo, can_redo, dirty) = (v.edit.can_undo, v.edit.can_redo, v.edit.dirty);
         let has_sel = v.selection.is_some_and(|s| !s.is_empty());
-        let page = v.current_page;
-        let count = v.page_count();
-        let size = v.page_size(page);
         let mut tool = v.tool;
-        let mut shape = v.area_shape;
-        let mut feather = v.area_feather;
         let mut action: Option<Action> = None;
 
         if ui.add_enabled(can_undo, egui::Button::new("↶")).on_hover_text("Undo (Ctrl+Z)").clicked() {
@@ -1104,50 +1174,21 @@ impl PdfEditorApp {
         if ui.add_enabled(has_sel, egui::Button::new("🖍 Highlight")).on_hover_text(sel_tip("Highlight the selected text (Ctrl+Shift+H)")).clicked() {
             action = Some(Box::new(|a| a.markup(MarkupKind::Highlight)));
         }
-        if ui.add_enabled(has_sel, egui::Button::new("U̲")).on_hover_text(sel_tip("Underline the selected text")).clicked() {
-            action = Some(Box::new(|a| a.markup(MarkupKind::Underline)));
-        }
-        if ui.add_enabled(has_sel, egui::Button::new("S̶")).on_hover_text(sel_tip("Strike out the selected text")).clicked() {
-            action = Some(Box::new(|a| a.markup(MarkupKind::StrikeOut)));
-        }
-        let mut pick = |ui: &mut egui::Ui, t: Tool, label: &str, tip: &str| {
-            let on = tool == t;
-            if ui.selectable_label(on, label).on_hover_text(tip).clicked() {
-                tool = if on { Tool::Select } else { t };
+        ui.separator();
+        ui.label("Tool");
+        egui::ComboBox::from_id_salt("tool-pick").selected_text(pane::tool_name(tool)).show_ui(ui, |ui| {
+            for t in pane::TOOLS {
+                ui.selectable_value(&mut tool, t, pane::tool_name(t));
             }
-        };
-        pick(ui, Tool::Note, "🗒 Note", "Click a page to add a note there (Esc to stop)");
-        pick(ui, Tool::EditText, "✏ Edit text", "Click a paragraph or line of the page's own text to change it, keeping its font (Esc to stop)");
-        pick(ui, Tool::AddText, "🔤 Add text", "Click a page and type new text there (Esc to stop)");
-        pick(ui, Tool::Area(AreaMode::Copy), "⧉ Copy area", "Draw around part of a page, then place and resize the copy (Esc to stop)");
-        pick(
-            ui,
-            Tool::Area(AreaMode::Cover),
-            "🩹 Cover area",
-            "Draw around something to hide, then drag a patch of clean background over it (Esc to stop)",
-        );
-        if let Tool::Area(mode) = tool {
-            egui::ComboBox::from_id_salt("area-shape").selected_text(shape.label()).show_ui(ui, |ui| {
-                for k in ShapeKind::ALL {
-                    ui.selectable_value(&mut shape, k, k.label());
-                }
-            });
-            if mode == AreaMode::Cover {
-                ui.add(egui::Slider::new(&mut feather, 0.0..=6.0).text("soft edge").suffix(" pt"))
-                    .on_hover_text("Blends the patch's edge into the page around it");
-            }
-        }
-        ui.menu_button("Page", |ui| {
-            if let Some(op) = page_menu(ui, page, count, size) {
-                action = Some(Box::new(move |a| a.edit(op)));
+        }).response.on_hover_text("What a click on the page does (Esc goes back to Select). The edit pane has each tool's options.");
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let label = if self.edit_pane { "Edit pane ▸" } else { "◂ Edit pane" };
+            if ui.selectable_label(self.edit_pane, label).on_hover_text("Show or hide the editing tools on the right").clicked() {
+                self.edit_pane = !self.edit_pane;
             }
         });
         if let Some(v) = self.viewer.as_mut() {
             v.set_tool(tool);
-            if shape != v.area_shape {
-                v.set_area_shape(shape);
-            }
-            v.area_feather = feather;
         }
         if let Some(f) = action {
             f(self);

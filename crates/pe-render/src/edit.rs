@@ -69,10 +69,16 @@ pub(crate) struct Session<'a> {
     form: FPDF_FORMHANDLE,
     /// Must outlive `form`; PDFium keeps a pointer to it.
     form_info: Box<FPDF_FORMFILLINFO>,
+    /// The changes in effect, oldest first. The document is always the
+    /// original with these applied in order.
     ops: Vec<EditOp>,
-    redo: Vec<EditOp>,
-    /// Number of operations at the last save, if saved in this session.
-    saved_at: usize,
+    /// The list of changes before each undoable step, newest last.
+    undo: Vec<Vec<EditOp>>,
+    /// The lists undone, for redo, newest last.
+    redo: Vec<Vec<EditOp>>,
+    /// The list of changes at the last save (empty when opened), or None
+    /// when that state can no longer be reached.
+    saved: Option<Vec<EditOp>>,
 }
 
 // SAFETY: the session is only used on the PDFium worker thread that created it.
@@ -98,8 +104,9 @@ impl<'a> Session<'a> {
             form: std::ptr::null_mut(),
             form_info,
             ops: Vec::new(),
+            undo: Vec::new(),
             redo: Vec::new(),
-            saved_at: 0,
+            saved: Some(Vec::new()),
         };
         s.reload()?;
         Ok(s)
@@ -133,11 +140,27 @@ impl<'a> Session<'a> {
 
     pub(crate) fn state(&self) -> EditState {
         EditState {
-            can_undo: !self.ops.is_empty(),
+            can_undo: !self.undo.is_empty(),
             can_redo: !self.redo.is_empty(),
-            dirty: self.ops.len() != self.saved_at,
+            dirty: self.saved.as_ref() != Some(&self.ops),
             changes: self.ops.len(),
+            removes_content: self.removes_content(),
         }
+    }
+
+    /// Whether a change removed covered content. Such a document is always
+    /// saved in full, because an incremental save would keep the old bytes,
+    /// with the removed content, at the start of the file.
+    fn removes_content(&self) -> bool {
+        fn removes(op: &EditOp) -> bool {
+            match op {
+                EditOp::CopyArea { redact, .. } => *redact,
+                EditOp::CoverArea { .. } => true,
+                EditOp::Batch { ops } => ops.iter().any(removes),
+                _ => false,
+            }
+        }
+        self.ops.iter().any(removes)
     }
 
     pub(crate) fn password(&self) -> Option<&str> {
@@ -146,30 +169,98 @@ impl<'a> Session<'a> {
 
     /// Applies a new operation. It is recorded only if it succeeds.
     pub(crate) fn apply(&mut self, op: EditOp) -> Result<()> {
-        self.run(&op)?;
-        if self.saved_at > self.ops.len() {
-            // The saved state was on the branch of undone changes being dropped.
-            self.saved_at = usize::MAX;
+        if let Err(e) = self.run(&op) {
+            if matches!(op, EditOp::Batch { .. }) {
+                // Part of the batch may have run: go back to the state before it.
+                let _ = self.replay();
+            }
+            return Err(e);
         }
+        self.undo.push(self.ops.clone());
         self.ops.push(op);
         self.redo.clear();
         Ok(())
     }
 
+    /// The changes in effect, oldest first.
+    pub(crate) fn history(&self) -> &[EditOp] {
+        &self.ops
+    }
+
+    /// Changes the earlier change at `index` to `op` and rebuilds the
+    /// document with it, keeping every later change. If the rebuilt
+    /// document can't take it (a later change no longer fits), nothing
+    /// changes. Undo puts the old change back.
+    pub(crate) fn replace(&mut self, index: usize, op: EditOp) -> Result<()> {
+        if index >= self.ops.len() {
+            return Err(RenderError::Pdfium("that change is no longer in the list".into()));
+        }
+        let mut next = self.ops.clone();
+        next[index] = op;
+        self.change_to(next)
+    }
+
+    /// Takes out the earlier change at `index` and rebuilds the document
+    /// without it, keeping every later change; as with [`Self::replace`],
+    /// nothing changes if a later change no longer fits.
+    pub(crate) fn remove(&mut self, index: usize) -> Result<()> {
+        if index >= self.ops.len() {
+            return Err(RenderError::Pdfium("that change is no longer in the list".into()));
+        }
+        let mut next = self.ops.clone();
+        next.remove(index);
+        self.change_to(next)
+    }
+
+    /// Rebuilds the document with the list `next` as one undoable step.
+    fn change_to(&mut self, next: Vec<EditOp>) -> Result<()> {
+        let before = std::mem::replace(&mut self.ops, next);
+        if let Err(e) = self.replay() {
+            self.ops = before;
+            let _ = self.replay();
+            return Err(e);
+        }
+        self.undo.push(before);
+        self.redo.clear();
+        Ok(())
+    }
+
+    /// Goes to the list `next`, adding one change at the end without a
+    /// rebuild when that is all that differs.
+    fn go_to(&mut self, next: Vec<EditOp>) -> Result<()> {
+        if next.len() == self.ops.len() + 1 && next[..self.ops.len()] == self.ops[..] {
+            self.run(next.last().expect("one longer"))?;
+            self.ops = next;
+            return Ok(());
+        }
+        let before = std::mem::replace(&mut self.ops, next);
+        if let Err(e) = self.replay() {
+            self.ops = before;
+            let _ = self.replay();
+            return Err(e);
+        }
+        Ok(())
+    }
+
     pub(crate) fn undo(&mut self) -> Result<bool> {
-        let Some(op) = self.ops.pop() else { return Ok(false) };
-        self.redo.push(op);
-        self.replay()?;
+        let Some(prev) = self.undo.pop() else { return Ok(false) };
+        let now = self.ops.clone();
+        if let Err(e) = self.go_to(prev.clone()) {
+            self.undo.push(prev);
+            return Err(e);
+        }
+        self.redo.push(now);
         Ok(true)
     }
 
     pub(crate) fn redo(&mut self) -> Result<bool> {
-        let Some(op) = self.redo.pop() else { return Ok(false) };
-        if let Err(e) = self.run(&op) {
-            self.redo.push(op);
+        let Some(next) = self.redo.pop() else { return Ok(false) };
+        let now = self.ops.clone();
+        if let Err(e) = self.go_to(next.clone()) {
+            self.redo.push(next);
             return Err(e);
         }
-        self.ops.push(op);
+        self.undo.push(now);
         Ok(true)
     }
 
@@ -196,18 +287,11 @@ impl<'a> Session<'a> {
     /// folder, so a failed save never leaves a half-written file behind.
     pub(crate) fn save(&mut self, path: &Path, mode: SaveMode) -> Result<()> {
         let bytes = match mode {
-            SaveMode::Incremental => self.write(FPDF_INCREMENTAL)?,
-            SaveMode::Full => self.write(FPDF_NO_INCREMENTAL)?,
+            SaveMode::Incremental if !self.removes_content() => self.write(FPDF_INCREMENTAL)?,
+            _ => self.write(FPDF_NO_INCREMENTAL)?,
         };
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "document.pdf".into());
-        let tmp = path.with_file_name(format!(".{name}.pe-saving"));
-        let io = |e: std::io::Error| RenderError::Pdfium(format!("could not write {}: {e}", path.display()));
-        std::fs::write(&tmp, &bytes).map_err(io)?;
-        if let Err(e) = std::fs::rename(&tmp, path) {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(io(e));
-        }
-        self.saved_at = self.ops.len();
+        write_atomically(path, &bytes)?;
+        self.saved = Some(self.ops.clone());
         Ok(())
     }
 
@@ -218,6 +302,30 @@ impl<'a> Session<'a> {
             return Err(RenderError::Pdfium("PDFium could not save the document".into()));
         }
         Ok(sink.out)
+    }
+
+    /// Writes a new PDF holding `pages` of the document as it is now.
+    pub(crate) fn save_pages(&self, pages: &[usize], path: &Path) -> Result<()> {
+        let b = self.bindings;
+        for &p in pages {
+            self.check_page(p)?;
+        }
+        if pages.is_empty() {
+            return Err(RenderError::Pdfium("no pages to save".into()));
+        }
+        let out = unsafe { b.FPDF_CreateNewDocument() };
+        if out.is_null() {
+            return Err(RenderError::Pdfium("could not start a new document".into()));
+        }
+        let idx: Vec<c_int> = pages.iter().map(|&p| p as c_int).collect();
+        let ok = unsafe { b.FPDF_ImportPagesByIndex(out, self.raw, idx.as_ptr(), idx.len() as c_ulong, 0) };
+        let mut sink = Sink { fw: FPDF_FILEWRITE { version: 1, WriteBlock: Some(write_block) }, out: Vec::new() };
+        let saved = ok != 0 && unsafe { b.FPDF_SaveAsCopy(out, &mut sink.fw, FPDF_NO_INCREMENTAL as _) } != 0;
+        unsafe { b.FPDF_CloseDocument(out) };
+        if !saved {
+            return Err(RenderError::Pdfium("could not copy the pages".into()));
+        }
+        write_atomically(path, &sink.out)
     }
 
     fn page_count(&self) -> usize {
@@ -346,9 +454,81 @@ impl<'a> Session<'a> {
                 let doc = self.raw;
                 self.with_page(*page, |p| replace_paragraph(b, doc, p, indices, text))
             }
-            EditOp::CopyArea { page, shape, source, dest, feather } => {
+            EditOp::CopyArea { page, shape, source, dest, feather, redact } => {
                 let doc = self.raw;
-                self.with_page(*page, |p| copy_area(b, doc, p, shape, *source, *dest, *feather))
+                self.with_page(*page, |p| copy_area(b, doc, p, shape, *source, *dest, *feather, *redact))
+            }
+            EditOp::CoverArea { page, shape, dest, patches, soft } => {
+                let doc = self.raw;
+                self.with_page(*page, |p| cover_area(b, doc, p, shape, *dest, patches, *soft))
+            }
+            EditOp::DuplicatePage { page } => {
+                self.check_page(*page)?;
+                // PDFium copies between two documents, so the page comes from
+                // a copy of this one as it is now.
+                let bytes = self.write(FPDF_NO_INCREMENTAL)?;
+                let src = unsafe { b.FPDF_LoadMemDocument(&bytes, self.password.as_deref()) };
+                if src.is_null() {
+                    return Err(RenderError::Pdfium("could not copy the page".into()));
+                }
+                let idx = [*page as c_int];
+                let ok = unsafe { b.FPDF_ImportPagesByIndex(self.raw, src, idx.as_ptr(), 1, (*page + 1) as c_int) };
+                unsafe { b.FPDF_CloseDocument(src) };
+                if ok == 0 { Err(RenderError::Pdfium("could not copy the page".into())) } else { Ok(()) }
+            }
+            EditOp::InsertPages { at, path, pages, password } => {
+                let at = (*at).min(self.page_count());
+                let name = path.to_str().ok_or_else(|| RenderError::Pdfium(format!("can't read {}", path.display())))?;
+                let src = unsafe { b.FPDF_LoadDocument(name, password.as_deref()) };
+                if src.is_null() {
+                    return Err(RenderError::Pdfium(format!("could not open {} (missing, damaged or needs a password)", path.display())));
+                }
+                let count = unsafe { b.FPDF_GetPageCount(src) }.max(0) as usize;
+                let range = pages.trim();
+                let result = match parse_range(range, count) {
+                    Ok(list) => {
+                        let idx: Vec<c_int> = list.iter().map(|&i| i as c_int).collect();
+                        let ok = unsafe { b.FPDF_ImportPagesByIndex(self.raw, src, idx.as_ptr(), idx.len() as c_ulong, at as c_int) };
+                        if ok == 0 { Err(RenderError::Pdfium("could not insert the pages".into())) } else { Ok(()) }
+                    }
+                    Err(e) => Err(e),
+                };
+                unsafe { b.FPDF_CloseDocument(src) };
+                result
+            }
+            EditOp::CropPage { page, margins } => self.with_page(*page, |p| {
+                let (mut l, mut bt, mut r, mut t) = (0f32, 0f32, 0f32, 0f32);
+                if unsafe { b.FPDFPage_GetMediaBox(p, &mut l, &mut bt, &mut r, &mut t) } == 0 {
+                    // No media box of its own: the page's size is the sheet.
+                    l = 0.0;
+                    bt = 0.0;
+                    r = unsafe { b.FPDF_GetPageWidthF(p) };
+                    t = unsafe { b.FPDF_GetPageHeightF(p) };
+                }
+                let [ml, mt, mr, mb] = margins.map(|m| m.max(0.0));
+                // Margins are given as the page is shown; map them to the
+                // sheet's own sides through its rotation.
+                let (sl, st, sr, sb) = match unsafe { b.FPDFPage_GetRotation(p) }.rem_euclid(4) {
+                    1 => (mt, mr, mb, ml),
+                    2 => (mr, mb, ml, mt),
+                    3 => (mb, ml, mt, mr),
+                    _ => (ml, mt, mr, mb),
+                };
+                let (nl, nb, nr, nt) = (l + sl, bt + sb, r - sr, t - st);
+                if nr - nl < 18.0 || nt - nb < 18.0 {
+                    return Err(RenderError::Pdfium("the margins leave less than a quarter inch of the page".into()));
+                }
+                unsafe { b.FPDFPage_SetCropBox(p, nl, nb, nr, nt) };
+                Ok(())
+            }),
+            EditOp::Batch { ops } => {
+                if ops.is_empty() {
+                    return Err(RenderError::Pdfium("nothing to do".into()));
+                }
+                for op in ops {
+                    self.run(op)?;
+                }
+                Ok(())
             }
             EditOp::SetField { page, index, value } => {
                 let form = self.form;
@@ -576,24 +756,11 @@ fn replace_paragraph(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FPDF_
     Ok(())
 }
 
-fn copy_area(
-    b: &dyn PdfiumLibraryBindings,
-    doc: FPDF_DOCUMENT,
-    p: FPDF_PAGE,
-    shape: &AreaShape,
-    source: PageRect,
-    dest: PageRect,
-    feather: f32,
-) -> Result<()> {
-    if source.w < 0.5 || source.h < 0.5 || dest.w < 0.5 || dest.h < 0.5 {
-        return Err(RenderError::Pdfium("the area is too small".into()));
-    }
-    let geom = Geom::of(b, p);
+/// Renders the shown-page area `area` at `scale` pixels per point into a new
+/// BGRA bitmap, on white. The caller destroys it.
+fn render_area(b: &dyn PdfiumLibraryBindings, p: FPDF_PAGE, area: PageRect, scale: f32) -> Result<(FPDF_BITMAP, c_int, c_int)> {
     let (pw_pt, ph_pt) = (unsafe { b.FPDF_GetPageWidthF(p) }, unsafe { b.FPDF_GetPageHeightF(p) });
-    // Enough pixels that the placed picture is as sharp as the page around it.
-    let enlarge = (dest.w / source.w).max(dest.h / source.h).max(1.0);
-    let scale = (COPY_SCALE * enlarge).min(COPY_MAX_PX / source.w.max(source.h));
-    let (w, h) = ((source.w * scale).ceil().max(1.0) as c_int, (source.h * scale).ceil().max(1.0) as c_int);
+    let (w, h) = ((area.w * scale).ceil().max(1.0) as c_int, (area.h * scale).ceil().max(1.0) as c_int);
     let bitmap = unsafe { b.FPDFBitmap_Create(w, h, 1) };
     if bitmap.is_null() {
         return Err(RenderError::Pdfium("not enough memory to copy that area".into()));
@@ -603,26 +770,20 @@ fn copy_area(
         b.FPDF_RenderPageBitmap(
             bitmap,
             p,
-            (-source.x * scale).round() as c_int,
-            (-source.y * scale).round() as c_int,
+            (-area.x * scale).round() as c_int,
+            (-area.y * scale).round() as c_int,
             (pw_pt * scale).round() as c_int,
             (ph_pt * scale).round() as c_int,
             0,
             RENDER_ANNOT,
         );
-        // Cut the shape out: everything outside it becomes see-through.
-        let buf = b.FPDFBitmap_GetBuffer(bitmap) as *mut u8;
-        let stride = b.FPDFBitmap_GetStride(bitmap) as usize;
-        let soft = feather.max(0.0) * scale;
-        for y in 0..h as usize {
-            // SAFETY: the bitmap is h rows of `stride` bytes, 4 bytes a pixel.
-            let row = std::slice::from_raw_parts_mut(buf.add(y * stride), w as usize * 4);
-            for x in 0..w as usize {
-                let cover = shape.coverage(x as f32 + 0.5, y as f32 + 0.5, w as f32, h as f32, soft);
-                row[x * 4 + 3] = (cover * 255.0).round() as u8;
-            }
-        }
     }
+    Ok((bitmap, w, h))
+}
+
+/// Makes an image object showing `bitmap` stretched over the shown-page
+/// area `dest`. It is not on the page yet. Takes over the bitmap.
+fn image_over(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, geom: &Geom, bitmap: FPDF_BITMAP, dest: PageRect) -> Result<FPDF_PAGEOBJECT> {
     let img = unsafe { b.FPDFPageObj_NewImageObj(doc) };
     let ok = !img.is_null() && unsafe { b.FPDFImageObj_SetBitmap(std::ptr::null_mut(), 0, img, bitmap) } != 0;
     unsafe { b.FPDFBitmap_Destroy(bitmap) };
@@ -637,14 +798,434 @@ fn copy_area(
     let (rx, ry) = geom.to_pdf(dest.x + dest.w, dest.y + dest.h);
     let (tx, ty) = geom.to_pdf(dest.x, dest.y);
     let m = FS_MATRIX { a: rx - ox, b: ry - oy, c: tx - ox, d: ty - oy, e: ox, f: oy };
-    unsafe {
-        b.FPDFPageObj_SetMatrix(img, &m);
-        b.FPDFPage_InsertObject(p, img);
+    unsafe { b.FPDFPageObj_SetMatrix(img, &m) };
+    Ok(img)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn copy_area(
+    b: &dyn PdfiumLibraryBindings,
+    doc: FPDF_DOCUMENT,
+    p: FPDF_PAGE,
+    shape: &AreaShape,
+    source: PageRect,
+    dest: PageRect,
+    feather: f32,
+    redact: bool,
+) -> Result<()> {
+    if source.w < 0.5 || source.h < 0.5 || dest.w < 0.5 || dest.h < 0.5 {
+        return Err(RenderError::Pdfium("the area is too small".into()));
     }
+    let geom = Geom::of(b, p);
+    // Enough pixels that the placed picture is as sharp as the page around it.
+    let enlarge = (dest.w / source.w).max(dest.h / source.h).max(1.0);
+    let scale = (COPY_SCALE * enlarge).min(COPY_MAX_PX / source.w.max(source.h));
+    let (bitmap, w, h) = render_area(b, p, source, scale)?;
+    place_patch(b, doc, p, &geom, shape, dest, (bitmap, w, h), feather * scale, redact)
+}
+
+/// Covers `dest` with `patches` repeated (see [`crate::patch`]), removing
+/// what the cover hides.
+fn cover_area(
+    b: &dyn PdfiumLibraryBindings,
+    doc: FPDF_DOCUMENT,
+    p: FPDF_PAGE,
+    shape: &AreaShape,
+    dest: PageRect,
+    patches: &[PageRect],
+    soft: f32,
+) -> Result<()> {
+    if dest.w < 0.5 || dest.h < 0.5 || patches.is_empty() || patches.iter().any(|r| r.w < 0.5 || r.h < 0.5) {
+        return Err(RenderError::Pdfium("the area or a patch is too small".into()));
+    }
+    if patches.len() > 16 {
+        return Err(RenderError::Pdfium("use at most 16 patches".into()));
+    }
+    let geom = Geom::of(b, p);
+    let scale = COPY_SCALE.min(COPY_MAX_PX / dest.w.max(dest.h));
+    let mut pictures: Vec<(usize, usize, Vec<u8>)> = Vec::new();
+    for &r in patches {
+        // A patch bigger than the area is only used up to the area's size.
+        let r = PageRect { w: r.w.min(dest.w), h: r.h.min(dest.h), ..r };
+        let (bm, w, h) = render_area(b, p, r, scale)?;
+        let mut px = vec![0u8; w as usize * h as usize * 4];
+        unsafe {
+            let buf = b.FPDFBitmap_GetBuffer(bm) as *const u8;
+            let stride = b.FPDFBitmap_GetStride(bm) as usize;
+            for y in 0..h as usize {
+                // SAFETY: the bitmap is h rows of `stride` bytes, 4 bytes a pixel.
+                let row = std::slice::from_raw_parts(buf.add(y * stride), w as usize * 4);
+                px[y * w as usize * 4..][..w as usize * 4].copy_from_slice(row);
+            }
+            b.FPDFBitmap_Destroy(bm);
+        }
+        pictures.push((w as usize, h as usize, px));
+    }
+    let (w, h) = ((dest.w * scale).ceil().max(1.0) as c_int, (dest.h * scale).ceil().max(1.0) as c_int);
+    let list: Vec<crate::patch::Patch> = pictures.iter().map(|(w, h, px)| crate::patch::Patch { width: *w, height: *h, pixels: px }).collect();
+    let seam = (crate::patch::seam_width(soft) * scale).round() as usize;
+    let filled = crate::patch::tile(&list, w as usize, h as usize, seam);
+    let bitmap = unsafe { b.FPDFBitmap_Create(w, h, 1) };
+    if bitmap.is_null() {
+        return Err(RenderError::Pdfium("not enough memory to cover that area".into()));
+    }
+    unsafe {
+        let buf = b.FPDFBitmap_GetBuffer(bitmap) as *mut u8;
+        let stride = b.FPDFBitmap_GetStride(bitmap) as usize;
+        for y in 0..h as usize {
+            // SAFETY: as above.
+            let row = std::slice::from_raw_parts_mut(buf.add(y * stride), w as usize * 4);
+            row.copy_from_slice(&filled[y * w as usize * 4..][..w as usize * 4]);
+        }
+    }
+    place_patch(b, doc, p, &geom, shape, dest, (bitmap, w, h), soft * scale, true)
+}
+
+/// Cuts `shape` out of a w × h BGRA picture (softening its edge by `soft`
+/// pixels), optionally removes what it will hide, and places it over
+/// `dest`. Takes over the bitmap.
+#[allow(clippy::too_many_arguments)]
+fn place_patch(
+    b: &dyn PdfiumLibraryBindings,
+    doc: FPDF_DOCUMENT,
+    p: FPDF_PAGE,
+    geom: &Geom,
+    shape: &AreaShape,
+    dest: PageRect,
+    (bitmap, w, h): (FPDF_BITMAP, c_int, c_int),
+    soft: f32,
+    redact: bool,
+) -> Result<()> {
+    // Cut the shape out: everything outside it becomes see-through. Note the
+    // patch's average colour, for wiping pictures under a cover.
+    let mut sum = [0f64; 4];
+    unsafe {
+        let buf = b.FPDFBitmap_GetBuffer(bitmap) as *mut u8;
+        let stride = b.FPDFBitmap_GetStride(bitmap) as usize;
+        let soft = soft.max(0.0);
+        for y in 0..h as usize {
+            // SAFETY: the bitmap is h rows of `stride` bytes, 4 bytes a pixel.
+            let row = std::slice::from_raw_parts_mut(buf.add(y * stride), w as usize * 4);
+            for x in 0..w as usize {
+                let cover = shape.coverage(x as f32 + 0.5, y as f32 + 0.5, w as f32, h as f32, soft);
+                row[x * 4 + 3] = (cover * 255.0).round() as u8;
+                for c in 0..3 {
+                    sum[c] += row[x * 4 + c] as f64 * cover as f64;
+                }
+                sum[3] += cover as f64;
+            }
+        }
+    }
+    if redact {
+        let n = sum[3].max(1e-9);
+        // BGRA order in the bitmap.
+        let fill = [(sum[2] / n).round() as u8, (sum[1] / n).round() as u8, (sum[0] / n).round() as u8];
+        if let Err(e) = remove_covered(b, doc, p, geom, &Cover { shape, dest }, fill) {
+            unsafe { b.FPDFBitmap_Destroy(bitmap) };
+            return Err(e);
+        }
+    }
+    let img = image_over(b, doc, geom, bitmap, dest)?;
+    unsafe { b.FPDFPage_InsertObject(p, img) };
     if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
         return Err(RenderError::Pdfium("could not write the page".into()));
     }
     Ok(())
+}
+
+/// The shaped area a cover hides, on the shown page.
+struct Cover<'a> {
+    shape: &'a AreaShape,
+    dest: PageRect,
+}
+
+impl Cover<'_> {
+    /// Whether shown point (x, y) is inside the shape.
+    fn hides(&self, x: f32, y: f32) -> bool {
+        let d = self.dest;
+        x >= d.x && y >= d.y && x <= d.x + d.w && y <= d.y + d.h && self.shape.coverage(x - d.x, y - d.y, d.w, d.h, 0.0) >= 0.5
+    }
+
+    /// Whether a shown box is hidden enough to count: its centre or any of
+    /// four points a quarter of the way in from its corners.
+    fn hides_box(&self, r: PageRect) -> bool {
+        let (qx, qy) = (r.w * 0.25, r.h * 0.25);
+        [(r.x + r.w * 0.5, r.y + r.h * 0.5), (r.x + qx, r.y + qy), (r.x + r.w - qx, r.y + qy), (r.x + qx, r.y + r.h - qy), (r.x + r.w - qx, r.y + r.h - qy)]
+            .iter()
+            .any(|&(x, y)| self.hides(x, y))
+    }
+}
+
+const PAGEOBJ_IMAGE: c_int = 3;
+const TEXT_INVISIBLE: c_int = 3;
+const BITMAP_GRAY: c_int = 1;
+const BITMAP_BGR: c_int = 2;
+const BITMAP_BGRX: c_int = 3;
+const BITMAP_BGRA: c_int = 4;
+
+/// One letter of a text object, as the text page reports it.
+struct Letter {
+    ch: char,
+    /// Baseline start, PDF user space.
+    origin: (f32, f32),
+    /// Tight box on the shown page.
+    shown: PageRect,
+    hidden: bool,
+}
+
+/// Removes from the page what a cover hides, so it can't be found, selected
+/// or copied any more: letters under it come out of their text objects
+/// (the letters around them stay where they were, one object a letter), and
+/// pixels of pictures under it are painted over with `fill`.
+fn remove_covered(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FPDF_PAGE, geom: &Geom, cover: &Cover, fill: [u8; 3]) -> Result<()> {
+    let count = unsafe { b.FPDFPage_CountObjects(p) };
+    let top: Vec<FPDF_PAGEOBJECT> = (0..count).map(|i| unsafe { b.FPDFPage_GetObject(p, i) }).collect();
+
+    // Text: group the page's letters by the object that draws them.
+    let tp = unsafe { b.FPDFText_LoadPage(p) };
+    if tp.is_null() {
+        return Err(RenderError::Pdfium("could not read the page's text".into()));
+    }
+    let mut groups: Vec<(FPDF_PAGEOBJECT, Vec<Letter>)> = Vec::new();
+    let n = unsafe { b.FPDFText_CountChars(tp) };
+    for i in 0..n {
+        if unsafe { b.FPDFText_IsGenerated(tp, i) } == 1 {
+            continue;
+        }
+        let obj = unsafe { b.FPDFText_GetTextObject(tp, i) };
+        if obj.is_null() {
+            continue;
+        }
+        let ch = char::from_u32(unsafe { b.FPDFText_GetUnicode(tp, i) }).unwrap_or('\u{FFFD}');
+        let (mut l, mut r, mut bo, mut t) = (0.0, 0.0, 0.0, 0.0);
+        let (mut ox, mut oy) = (0.0, 0.0);
+        unsafe {
+            b.FPDFText_GetCharBox(tp, i, &mut l, &mut r, &mut bo, &mut t);
+            b.FPDFText_GetCharOrigin(tp, i, &mut ox, &mut oy);
+        }
+        let shown = geom.rect_from_pdf(l as f32, bo as f32, r as f32, t as f32);
+        let hidden = cover.hides_box(shown);
+        let letter = Letter { ch, origin: (ox as f32, oy as f32), shown, hidden };
+        match groups.iter_mut().find(|(o, _)| *o == obj) {
+            Some((_, v)) => v.push(letter),
+            None => groups.push((obj, vec![letter])),
+        }
+    }
+    unsafe { b.FPDFText_ClosePage(tp) };
+    groups.retain(|(_, v)| v.iter().any(|l| l.hidden));
+    if groups.iter().any(|(o, _)| !top.contains(o)) {
+        return Err(RenderError::Pdfium(
+            "some of the covered text is inside a grouped part of this page that can't be edited yet, so nothing was changed".into(),
+        ));
+    }
+
+    // Build every replacement first, so a failure leaves the page as it was.
+    // Each object's replacements go where it was in the page's drawing order,
+    // which is also the order its text is read and copied in.
+    let mut made: Vec<FPDF_PAGEOBJECT> = Vec::new();
+    let mut spans: Vec<(usize, std::ops::Range<usize>)> = Vec::new();
+    let undo = |made: &[FPDF_PAGEOBJECT]| {
+        for &o in made {
+            unsafe { b.FPDFPageObj_Destroy(o) };
+        }
+    };
+    for (obj, letters) in &groups {
+        let at = top.iter().position(|o| o == obj).unwrap_or(top.len());
+        let first = made.len();
+        let font = unsafe { b.FPDFTextObj_GetFont(*obj) };
+        let mut size = 0.0;
+        unsafe { b.FPDFTextObj_GetFontSize(*obj, &mut size) };
+        let mut m = FS_MATRIX { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 };
+        let (mut fr, mut fg, mut fb, mut fa) = (0, 0, 0, 255);
+        let (mut sr, mut sg, mut sb, mut sa) = (0, 0, 0, 255);
+        let mode = unsafe {
+            b.FPDFPageObj_GetMatrix(*obj, &mut m);
+            b.FPDFPageObj_GetFillColor(*obj, &mut fr, &mut fg, &mut fb, &mut fa);
+            b.FPDFPageObj_GetStrokeColor(*obj, &mut sr, &mut sg, &mut sb, &mut sa);
+            b.FPDFTextObj_GetTextRenderMode(*obj)
+        };
+        for l in letters.iter().filter(|l| !l.hidden && !l.ch.is_whitespace()) {
+            // A letter the font can't set again by its character (some
+            // embedded fonts) is kept as a small picture of itself instead.
+            let as_text = (!font.is_null() && size > 0.0)
+                .then(|| unsafe { b.FPDFPageObj_CreateTextObj(doc, font, size) })
+                .filter(|o| !o.is_null())
+                .and_then(|o| {
+                    let wide = utf16z(&l.ch.to_string());
+                    let at = FS_MATRIX { e: l.origin.0, f: l.origin.1, ..m };
+                    let (mut x0, mut y0, mut x1, mut y1) = (0.0, 0.0, 0.0, 0.0);
+                    unsafe {
+                        b.FPDFText_SetText(o, wide.as_ptr());
+                        b.FPDFPageObj_SetFillColor(o, fr, fg, fb, fa);
+                        b.FPDFPageObj_SetStrokeColor(o, sr, sg, sb, sa);
+                        b.FPDFTextObj_SetTextRenderMode(o, mode);
+                        b.FPDFPageObj_SetMatrix(o, &at);
+                        b.FPDFPageObj_GetBounds(o, &mut x0, &mut y0, &mut x1, &mut y1);
+                    }
+                    let got = geom.rect_from_pdf(x0, y0, x1, y1);
+                    let want = l.shown;
+                    let fits = want.w.max(want.h) < 0.5
+                        || (got.w > 0.0 && (got.x - want.x).abs() < want.w.max(1.0) && (got.w / want.w.max(0.5)) < 3.0 && (want.w / got.w) < 3.0);
+                    if fits {
+                        Some(o)
+                    } else {
+                        unsafe { b.FPDFPageObj_Destroy(o) };
+                        None
+                    }
+                });
+            let piece = match as_text {
+                Some(o) => o,
+                None => {
+                    let pad = 0.5;
+                    let area = PageRect { x: l.shown.x - pad, y: l.shown.y - pad, w: l.shown.w + 2.0 * pad, h: l.shown.h + 2.0 * pad };
+                    if mode == TEXT_INVISIBLE || area.w < 1.0 || area.h < 1.0 {
+                        continue;
+                    }
+                    match render_area(b, p, area, COPY_SCALE).and_then(|(bm, _, _)| image_over(b, doc, geom, bm, area)) {
+                        Ok(o) => o,
+                        Err(e) => {
+                            undo(&made);
+                            return Err(e);
+                        }
+                    }
+                }
+            };
+            made.push(piece);
+        }
+        spans.push((at, first..made.len()));
+    }
+
+    // Pictures: paint over the hidden pixels.
+    let mut wiped: Vec<(FPDF_PAGEOBJECT, FPDF_BITMAP)> = Vec::new();
+    let (dl, db) = geom.to_pdf(cover.dest.x, cover.dest.y + cover.dest.h);
+    let (dr, dt) = geom.to_pdf(cover.dest.x + cover.dest.w, cover.dest.y);
+    let (dl, dr, db, dt) = (dl.min(dr), dl.max(dr), db.min(dt), db.max(dt));
+    for &obj in &top {
+        if unsafe { b.FPDFPageObj_GetType(obj) } != PAGEOBJ_IMAGE {
+            continue;
+        }
+        let (mut l, mut bo, mut r, mut t) = (0.0, 0.0, 0.0, 0.0);
+        unsafe { b.FPDFPageObj_GetBounds(obj, &mut l, &mut bo, &mut r, &mut t) };
+        if r <= dl || l >= dr || t <= db || bo >= dt {
+            continue;
+        }
+        match wipe_image(b, obj, geom, cover, fill) {
+            Ok(Some(bm)) => wiped.push((obj, bm)),
+            Ok(None) => {}
+            Err(e) => {
+                undo(&made);
+                for (_, bm) in wiped {
+                    unsafe { b.FPDFBitmap_Destroy(bm) };
+                }
+                return Err(e);
+            }
+        }
+    }
+
+    // Apply, last object first so earlier positions stay put: each object's
+    // new letters go in right after it, then it comes out (in that order, so
+    // its font stays loaded).
+    spans.sort_by_key(|s| std::cmp::Reverse(s.0));
+    for (at, range) in spans {
+        for (k, &o) in made[range].iter().enumerate() {
+            unsafe {
+                if b.FPDFPage_InsertObjectAtIndex(p, o, at + 1 + k) == 0 {
+                    b.FPDFPage_InsertObject(p, o);
+                }
+            }
+        }
+        let obj = top[at];
+        unsafe {
+            if b.FPDFPage_RemoveObject(p, obj) != 0 {
+                b.FPDFPageObj_Destroy(obj);
+            }
+        }
+    }
+    for (obj, bm) in wiped {
+        let ok = unsafe { b.FPDFImageObj_SetBitmap(std::ptr::null_mut(), 0, obj, bm) } != 0;
+        unsafe { b.FPDFBitmap_Destroy(bm) };
+        if !ok {
+            return Err(RenderError::Pdfium("could not change a picture under the area".into()));
+        }
+    }
+    Ok(())
+}
+
+/// The picture of image object `obj` with every pixel the cover hides
+/// painted `fill`, or None when no pixel is hidden.
+fn wipe_image(b: &dyn PdfiumLibraryBindings, obj: FPDF_PAGEOBJECT, geom: &Geom, cover: &Cover, fill: [u8; 3]) -> Result<Option<FPDF_BITMAP>> {
+    let bm = unsafe { b.FPDFImageObj_GetBitmap(obj) };
+    if bm.is_null() {
+        return Err(RenderError::Pdfium("could not read a picture under the area".into()));
+    }
+    let fail = |msg: &str| {
+        unsafe { b.FPDFBitmap_Destroy(bm) };
+        Err(RenderError::Pdfium(msg.into()))
+    };
+    let bpp = match unsafe { b.FPDFBitmap_GetFormat(bm) } {
+        BITMAP_GRAY => 1,
+        BITMAP_BGR => 3,
+        BITMAP_BGRX | BITMAP_BGRA => 4,
+        _ => return fail("a picture under the area is stored in a way that can't be edited yet"),
+    };
+    let (w, h) = unsafe { (b.FPDFBitmap_GetWidth(bm), b.FPDFBitmap_GetHeight(bm)) };
+    let stride = unsafe { b.FPDFBitmap_GetStride(bm) } as usize;
+    let buf = unsafe { b.FPDFBitmap_GetBuffer(bm) } as *mut u8;
+    let mut m = FS_MATRIX { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 };
+    unsafe { b.FPDFPageObj_GetMatrix(obj, &mut m) };
+    let det = m.a * m.d - m.b * m.c;
+    if w <= 0 || h <= 0 || det.abs() < 1e-9 || buf.is_null() {
+        return fail("could not read a picture under the area");
+    }
+    // Which pixels can be under the cover: the cover's corners in pixel space.
+    let to_px = |x: f32, y: f32| {
+        let (x, y) = (x - m.e, y - m.f);
+        let u = (m.d * x - m.c * y) / det;
+        let v = (-m.b * x + m.a * y) / det;
+        (u * w as f32, (1.0 - v) * h as f32)
+    };
+    let d = cover.dest;
+    let corners = [(d.x, d.y), (d.x + d.w, d.y), (d.x, d.y + d.h), (d.x + d.w, d.y + d.h)].map(|(x, y)| {
+        let (px, py) = geom.to_pdf(x, y);
+        to_px(px, py)
+    });
+    let lo = |i: usize| corners.iter().map(|c| if i == 0 { c.0 } else { c.1 }).fold(f32::MAX, f32::min);
+    let hi = |i: usize| corners.iter().map(|c| if i == 0 { c.0 } else { c.1 }).fold(f32::MIN, f32::max);
+    let x0 = (lo(0).floor() as i64 - 1).clamp(0, w as i64) as usize;
+    let x1 = (hi(0).ceil() as i64 + 1).clamp(0, w as i64) as usize;
+    let y0 = (lo(1).floor() as i64 - 1).clamp(0, h as i64) as usize;
+    let y1 = (hi(1).ceil() as i64 + 1).clamp(0, h as i64) as usize;
+    let grey = ((fill[0] as u32 * 299 + fill[1] as u32 * 587 + fill[2] as u32 * 114) / 1000) as u8;
+    let mut any = false;
+    for y in y0..y1 {
+        // SAFETY: the bitmap is h rows of `stride` bytes, `bpp` bytes a pixel.
+        let row = unsafe { std::slice::from_raw_parts_mut(buf.add(y * stride), w as usize * bpp) };
+        for x in x0..x1 {
+            let (u, v) = ((x as f32 + 0.5) / w as f32, 1.0 - (y as f32 + 0.5) / h as f32);
+            let (px, py) = (m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f);
+            let s = geom.rect_from_pdf(px, py, px, py);
+            if !cover.hides(s.x, s.y) {
+                continue;
+            }
+            any = true;
+            let px = &mut row[x * bpp..x * bpp + bpp];
+            if bpp == 1 {
+                px[0] = grey;
+            } else {
+                px[0] = fill[2];
+                px[1] = fill[1];
+                px[2] = fill[0];
+                if bpp == 4 {
+                    px[3] = 255;
+                }
+            }
+        }
+    }
+    if !any {
+        unsafe { b.FPDFBitmap_Destroy(bm) };
+        return Ok(None);
+    }
+    Ok(Some(bm))
 }
 
 /// Changes one field through PDFium's form code, the way a person filling
@@ -756,6 +1337,43 @@ impl Geom {
         let (x, y, w, h) = self.rot.rect_to_display(self.w0, self.h0, (left, self.h0 - top, right - left, top - bottom));
         PageRect { x, y, w, h }
     }
+}
+
+/// Writes `bytes` to `path` through a temporary file in the same folder, so
+/// a failed write never leaves a half-written file behind.
+fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "document.pdf".into());
+    let tmp = path.with_file_name(format!(".{name}.pe-saving"));
+    let io = |e: std::io::Error| RenderError::Pdfium(format!("could not write {}: {e}", path.display()));
+    std::fs::write(&tmp, bytes).map_err(io)?;
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(io(e));
+    }
+    Ok(())
+}
+
+/// Page indices (from 0) for a range such as `1-3,5` counted from 1, among
+/// `count` pages. An empty range means all of them.
+pub(crate) fn parse_range(range: &str, count: usize) -> Result<Vec<usize>> {
+    let bad = || RenderError::Pdfium(format!("\"{range}\" isn't a page range like 1-3,5 within 1-{count}"));
+    if range.trim().is_empty() {
+        return Ok((0..count).collect());
+    }
+    let mut out = Vec::new();
+    for part in range.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let (a, z) = match part.split_once('-') {
+            Some((a, z)) => (a.trim(), z.trim()),
+            None => (part, part),
+        };
+        let a: usize = a.parse().map_err(|_| bad())?;
+        let z: usize = if z.is_empty() { count } else { z.parse().map_err(|_| bad())? };
+        if a == 0 || z == 0 || a > count || z > count {
+            return Err(bad());
+        }
+        if a <= z { out.extend(a - 1..z) } else { out.extend((z - 1..a).rev()) }
+    }
+    if out.is_empty() { Err(bad()) } else { Ok(out) }
 }
 
 #[cfg(test)]

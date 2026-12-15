@@ -17,6 +17,9 @@ bincode.workspace = true
 serde_bytes.workspace = true
 pe-core = { path = "../pe-core" }
 
+[dev-dependencies]
+flate2 = "1"
+
 [[bin]]
 name = "pe-render-host"
 path = "src/bin/pe-render-host.rs"

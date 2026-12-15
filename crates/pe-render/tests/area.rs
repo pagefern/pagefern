@@ -49,7 +49,7 @@ fn a_rectangle_is_copied_exactly_and_undone() {
     let dest = PageRect { x: 300.0, y: 400.0, w: 150.0, h: 26.0 };
     assert!(diff(&before, source, &before, dest) > 5.0, "the source has something to copy");
 
-    svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Rect, source, dest, feather: 0.0 }).unwrap();
+    svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Rect, source, dest, feather: 0.0, redact: false }).unwrap();
     let after = svc.render_blocking(doc, 0, SCALE).unwrap();
     assert!(diff(&before, source, &after, dest) < 4.0, "copy matches: {}", diff(&before, source, &after, dest));
     assert!(diff(&before, source, &after, source) < 0.5, "the source is untouched");
@@ -67,7 +67,7 @@ fn an_oval_copy_leaves_the_corners_see_through_and_can_be_enlarged() {
     // The black square: 72 points at (36, 36).
     let source = PageRect { x: 36.0, y: 36.0, w: 72.0, h: 72.0 };
     let dest = PageRect { x: 300.0, y: 300.0, w: 144.0, h: 144.0 };
-    svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Ellipse, source, dest, feather: 0.0 }).unwrap();
+    svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Ellipse, source, dest, feather: 0.0, redact: false }).unwrap();
     let img = svc.render_blocking(doc, 0, SCALE).unwrap();
     assert!(dark(px(&img, 372.0, 372.0)), "centre");
     assert!(dark(px(&img, 372.0, 305.0)) && dark(px(&img, 305.0, 372.0)), "edges of the oval");
@@ -75,7 +75,7 @@ fn an_oval_copy_leaves_the_corners_see_through_and_can_be_enlarged() {
 
     let round = AreaShape::RoundRect { radius: 0.25 };
     let dest2 = PageRect { x: 300.0, y: 500.0, w: 72.0, h: 72.0 };
-    svc.edit(doc, EditOp::CopyArea { page: 0, shape: round, source, dest: dest2, feather: 0.0 }).unwrap();
+    svc.edit(doc, EditOp::CopyArea { page: 0, shape: round, source, dest: dest2, feather: 0.0, redact: false }).unwrap();
     let img = svc.render_blocking(doc, 0, SCALE).unwrap();
     assert!(white(px(&img, 301.0, 501.0)), "rounded corner");
     assert!(dark(px(&img, 310.0, 536.0)) && dark(px(&img, 336.0, 501.5)), "straight sides");
@@ -83,7 +83,7 @@ fn an_oval_copy_leaves_the_corners_see_through_and_can_be_enlarged() {
     // A freehand triangle: top-left, top-right, bottom-left.
     let tri = AreaShape::Polygon(vec![(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)]);
     let dest3 = PageRect { x: 450.0, y: 500.0, w: 72.0, h: 72.0 };
-    svc.edit(doc, EditOp::CopyArea { page: 0, shape: tri, source, dest: dest3, feather: 0.0 }).unwrap();
+    svc.edit(doc, EditOp::CopyArea { page: 0, shape: tri, source, dest: dest3, feather: 0.0, redact: false }).unwrap();
     let img = svc.render_blocking(doc, 0, SCALE).unwrap();
     assert!(dark(px(&img, 460.0, 510.0)) && white(px(&img, 515.0, 565.0)));
 }
@@ -102,7 +102,7 @@ fn an_area_is_covered_with_clean_background_on_a_turned_page() {
     let before = svc.render_blocking(doc, 0, SCALE).unwrap();
     assert!(!(0..cover.h as usize).all(|y| white(px(&before, cover.x + cover.w / 2.0, cover.y + y as f32))));
 
-    svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Rect, source: clean, dest: cover, feather: 1.0 }).unwrap();
+    svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Rect, source: clean, dest: cover, feather: 1.0, redact: false }).unwrap();
     let after = svc.render_blocking(doc, 0, SCALE).unwrap();
     let inner = PageRect { x: cover.x + 1.5, y: cover.y + 1.5, w: cover.w - 3.0, h: cover.h - 3.0 };
     assert!(diff(&after, inner, &before, PageRect { x: clean.x + 1.5, y: clean.y + 1.5, ..inner }) < 2.0);

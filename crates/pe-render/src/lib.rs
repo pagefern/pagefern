@@ -31,6 +31,7 @@ mod library;
 mod protocol;
 mod worker;
 #[doc(hidden)]
+pub mod patch;
 pub mod testpdf;
 
 pub use host::{HOST_FLAG, HostExe, run_host_if_requested};
@@ -279,8 +280,40 @@ pub enum EditOp {
     /// `dest` the area to hide and `source` a clean patch of the same
     /// background, this erases by covering; with any other `dest` it copies
     /// a piece of the page somewhere else. `feather` softens the edge, in
-    /// points. Content under a cover is hidden, not removed from the file.
-    CopyArea { page: usize, shape: AreaShape, source: PageRect, dest: PageRect, feather: f32 },
+    /// points. With `redact`, what the shape hides at `dest` is also removed
+    /// from the page first: letters under it leave their text objects (the
+    /// letters around them keep their places) and pixels of pictures under
+    /// it are painted over, so it can't be found, selected or copied. Save a
+    /// redacted document in full: an incremental save keeps the old bytes.
+    CopyArea {
+        page: usize,
+        shape: AreaShape,
+        source: PageRect,
+        dest: PageRect,
+        feather: f32,
+        #[serde(default)]
+        redact: bool,
+    },
+    /// Covers the area `shape` makes of `dest` with clean background and
+    /// removes what it hides (as [`EditOp::CopyArea`] with `redact`). The
+    /// background is the `patches` repeated across the area: tiles a little
+    /// smaller than the smallest patch, each taken from one of the patches
+    /// at a shifted spot, every other one mirrored, with seams that fade
+    /// from tile to tile (see [`patch`]). `soft` softens the cover's edge
+    /// and widens the seams, in points.
+    CoverArea { page: usize, shape: AreaShape, dest: PageRect, patches: Vec<PageRect>, soft: f32 },
+    /// Adds a copy of `page` right after it.
+    DuplicatePage { page: usize },
+    /// Inserts pages of another PDF file before index `at` (at the end if
+    /// `at` is past it). `pages` is a range such as `1-3,5` counted from 1,
+    /// or empty for all of them.
+    InsertPages { at: usize, path: PathBuf, pages: String, password: Option<String> },
+    /// Crops `page` to its full sheet less `margins` (left, top, right,
+    /// bottom as the page is shown, in points). All zero shows the whole
+    /// sheet again. Nothing is deleted: the cropped-off part is only hidden.
+    CropPage { page: usize, margins: [f32; 4] },
+    /// Several operations that undo and redo together, as one step.
+    Batch { ops: Vec<EditOp> },
 }
 
 /// The fonts every PDF reader has, for new text.
@@ -508,6 +541,11 @@ pub struct EditState {
     pub dirty: bool,
     /// Number of changes applied since the document was opened.
     pub changes: usize,
+    /// True when a change removed covered content. Saving then always
+    /// rewrites the whole file, even when an incremental save was asked
+    /// for, so the removed content isn't kept in the old bytes. That also
+    /// breaks any digital signature.
+    pub removes_content: bool,
 }
 
 /// The in-process render thread. PDFium's bindings are a process-wide
@@ -745,12 +783,53 @@ impl RenderService {
     /// temporary file first and replaces `path` only when complete.
     /// An incremental save writes the bytes the document was opened from,
     /// unchanged, followed by the changes, so the result is a complete file
-    /// wherever it goes.
+    /// wherever it goes. A document with removed covered content is always
+    /// written in full (see [`EditState::removes_content`]).
     pub fn save(&self, doc: DocId, path: impl Into<PathBuf>, mode: SaveMode) -> Result<EditState> {
         match self.call(Call::Save { doc, path: path.into(), mode })? {
             Reply::Saved(s) => Ok(s),
             other => Err(unexpected(other)),
         }
+    }
+
+    /// The changes in effect, oldest first: what undo would take back, in
+    /// order. An index into this list names a change for
+    /// [`Self::replace_edit`] and [`Self::remove_edit`].
+    pub fn edit_history(&self, doc: DocId) -> Result<Vec<EditOp>> {
+        match self.call(Call::History { doc })? {
+            Reply::History(h) => Ok(h),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Changes the earlier change at `index` (in [`Self::edit_history`]) to
+    /// `op` and rebuilds the document with it, keeping every later change.
+    /// If a later change no longer fits, nothing changes and the error says
+    /// why. One undo puts the old change back.
+    pub fn replace_edit(&self, doc: DocId, index: usize, op: EditOp) -> Result<(DocInfo, EditState)> {
+        self.edit_call(Call::ReplaceEdit { doc, index, op })
+    }
+
+    /// Takes out the earlier change at `index` and rebuilds the document
+    /// without it, keeping every later change; undo brings it back.
+    pub fn remove_edit(&self, doc: DocId, index: usize) -> Result<(DocInfo, EditState)> {
+        self.edit_call(Call::RemoveEdit { doc, index })
+    }
+
+    /// Writes a new PDF at `path` holding `pages` (indices from 0, in this
+    /// order) of the document as it is now, edits included. The document
+    /// itself is unchanged.
+    pub fn save_pages(&self, doc: DocId, pages: Vec<usize>, path: impl Into<PathBuf>) -> Result<()> {
+        match self.call(Call::SavePages { doc, pages, path: path.into() })? {
+            Reply::Done => Ok(()),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Page indices (from 0) for a range such as `1-3,5` counted from 1,
+    /// among `count` pages; empty means all of them.
+    pub fn page_range(range: &str, count: usize) -> Result<Vec<usize>> {
+        edit::parse_range(range, count)
     }
 
     fn edit_call(&self, call: Call) -> Result<(DocInfo, EditState)> {

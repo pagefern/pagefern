@@ -5,14 +5,15 @@
 //! pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]
 //! pe-cli text   <file.pdf> --page N
 //! pe-cli search <file.pdf> <query> [--case]
-//! pe-cli sample <out.pdf> [--pages N] [--form | --paragraph]
+//! pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]
 //! pe-cli fields <file.pdf>
 //! pe-cli paragraphs <file.pdf> [--page N]
 //! pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE]
 //!               [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW]
 //!               [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT]
 //!               [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]]
-//!               [--cover PAGE:SHAPE:X,Y,W,H:FROMX,FROMY] [--full]
+//!               [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]]
+//!               [--smooth PT] [--full]
 //! ```
 //!
 //! `edit` applies the changes in the order given and saves incrementally
@@ -28,9 +29,17 @@
 //! shown. `--add-text` writes 12 pt Helvetica, black, with X,Y the top-left
 //! of the first line. `--copy-area` copies the rectangle X,Y,W,H in SHAPE
 //! (`rect`, `round` or `oval`) to DX,DY, at the size DW,DH if given.
-//! `--cover` hides the rectangle under a patch of the same size and shape
-//! taken from FROMX,FROMY, with a 1 pt soft edge. Covered text is hidden,
-//! not removed: it can still be selected and found.
+//! `--cover` hides the rectangle in SHAPE under clean background taken from
+//! the patch at FX,FY (the area's size, or FW,FH). A patch smaller than
+//! the area repeats to fill it; give more patches, joined by `+`, to mix
+//! them. `--smooth` softens the edge and the seams between repeats (points,
+//! 1 by default). It also removes what it hides:
+//! letters under it leave the page and pixels of pictures under it are
+//! painted over, so the covered text can't be found or copied. A file with
+//! covered content is always saved in full, so the old bytes don't keep it.
+//!
+//! `sample --scan` writes a page that is one greyscale picture with
+//! invisible text over it, like a scanned page after OCR.
 
 use anyhow::{bail, Context, Result};
 use pe_render::{testpdf, AreaShape, DocId, EditOp, FieldKind, FieldValue, MarkupKind, PageRect, RenderService, SaveMode, StdFont};
@@ -39,7 +48,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FROMX,FROMY] [--full]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--smooth PT] [--full]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -102,6 +111,11 @@ fn main() -> Result<()> {
         if args.has("form") {
             std::fs::write(out, testpdf::build_form())?;
             println!("wrote {out} (a one-page form)");
+            return Ok(());
+        }
+        if args.has("scan") {
+            std::fs::write(out, testpdf::build_scan())?;
+            println!("wrote {out} (a scanned page with invisible text over it)");
             return Ok(());
         }
         if args.has("paragraph") {
@@ -240,6 +254,8 @@ fn main() -> Result<()> {
                 }
                 Ok(n - 1)
             };
+            let smooth: f32 = args.flag("smooth").unwrap_or("1").parse().context("--smooth takes points")?;
+            let mut removes = false;
             for (name, value) in &args.flags {
                 let v = value.as_deref().unwrap_or_default();
                 let op = match name.as_str() {
@@ -271,14 +287,15 @@ fn main() -> Result<()> {
                         }
                         EditOp::AddText { page: page_arg(p)?, x, y, text, font: StdFont::Sans, size: 12.0, color: [0, 0, 0] }
                     }
-                    "copy-area" | "cover" => area_op(name == "cover", v, page_arg)?,
+                    "copy-area" | "cover" => area_op(name == "cover", v, smooth, page_arg)?,
                     _ => continue,
                 };
-                svc.edit(info.id, op)?;
+                removes |= svc.edit(info.id, op)?.1.removes_content;
             }
-            let mode = if args.has("full") { SaveMode::Full } else { SaveMode::Incremental };
+            let mode = if args.has("full") || removes { SaveMode::Full } else { SaveMode::Incremental };
             if mode == SaveMode::Full && info.signature_count > 0 {
-                eprintln!("warning: a full save breaks this file's {} digital signature(s); leave out --full to keep them", info.signature_count);
+                let why = if removes { "removing covered content needs a full save, which" } else { "a full save" };
+                eprintln!("warning: {why} breaks this file's {} digital signature(s)", info.signature_count);
             }
             let state = svc.save(info.id, &out, mode)?;
             println!("saved {} ({} change(s), {:?})", out.display(), state.changes, mode);
@@ -338,8 +355,12 @@ fn numbers<const N: usize>(s: &str, what: &str) -> Result<[f32; N]> {
 
 /// Turns `PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]` (copy) or
 /// `PAGE:SHAPE:X,Y,W,H:FROMX,FROMY` (cover) into an area change.
-fn area_op(cover: bool, spec: &str, page_arg: impl Fn(&str) -> Result<usize>) -> Result<EditOp> {
-    let what = if cover { "--cover PAGE:SHAPE:X,Y,W,H:FROMX,FROMY" } else { "--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]" };
+fn area_op(cover: bool, spec: &str, smooth: f32, page_arg: impl Fn(&str) -> Result<usize>) -> Result<EditOp> {
+    let what = if cover {
+        "--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]"
+    } else {
+        "--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]"
+    };
     let parts: Vec<&str> = spec.split(':').collect();
     let [p, shape, rect, to] = parts[..] else { bail!("{what}") };
     let shape = match shape {
@@ -350,14 +371,21 @@ fn area_op(cover: bool, spec: &str, page_arg: impl Fn(&str) -> Result<usize>) ->
     };
     let [x, y, w, h] = numbers::<4>(rect, what)?;
     let area = PageRect { x, y, w, h };
-    let to: Vec<f32> = to.split(',').map(|n| n.trim().parse::<f32>()).collect::<Result<_, _>>().context(what.to_string())?;
-    let other = match to[..] {
-        [a, b] => PageRect { x: a, y: b, w, h },
-        [a, b, c, d] if !cover => PageRect { x: a, y: b, w: c, h: d },
-        _ => bail!("{what}"),
-    };
-    let (source, dest, feather) = if cover { (other, area, 1.0) } else { (area, other, 0.0) };
-    Ok(EditOp::CopyArea { page: page_arg(p)?, shape, source, dest, feather })
+    let mut others = Vec::new();
+    for one in to.split('+') {
+        let n: Vec<f32> = one.split(',').map(|n| n.trim().parse::<f32>()).collect::<Result<_, _>>().context(what.to_string())?;
+        others.push(match n[..] {
+            [a, b] => PageRect { x: a, y: b, w, h },
+            [a, b, c, d] => PageRect { x: a, y: b, w: c, h: d },
+            _ => bail!("{what}"),
+        });
+    }
+    let page = page_arg(p)?;
+    if cover {
+        return Ok(EditOp::CoverArea { page, shape, dest: area, patches: others, soft: smooth });
+    }
+    let [dest] = others[..] else { bail!("{what}") };
+    Ok(EditOp::CopyArea { page, shape, source: area, dest, feather: 0.0, redact: false })
 }
 
 /// Turns `NAME=VALUE` into a field change (see the module docs).

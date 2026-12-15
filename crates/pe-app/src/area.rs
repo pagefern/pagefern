@@ -6,6 +6,7 @@
 use egui::epaint::{Mesh, Vertex};
 use egui::{Color32, CursorIcon, Pos2, Rect, Shape, Stroke, TextureHandle, TextureOptions, Vec2};
 use pe_core::Rotation;
+use pe_render::patch::{seam_width, tile, Patch};
 use pe_render::{AreaShape, DocId, PageRect, RenderService};
 
 /// What the selection is for.
@@ -75,14 +76,17 @@ impl PageMap {
 enum Grab {
     SelMove,
     SelHandle(u8),
-    PieceMove,
-    PieceHandle(u8),
+    PieceMove(usize),
+    PieceHandle(usize, u8),
 }
 
 enum Stage {
     Drawing { start: (f32, f32), cur: (f32, f32), points: Vec<(f32, f32)> },
     Ready,
 }
+
+/// The most patches a cover can take.
+pub const MAX_PATCHES: usize = 8;
 
 pub struct AreaEdit {
     pub page: usize,
@@ -93,19 +97,28 @@ pub struct AreaEdit {
     sel: PageRect,
     /// The freehand outline, as fractions of `sel`.
     poly: Vec<(f32, f32)>,
-    /// Where the copy goes (Copy), or where the patch comes from (Cover).
-    piece: PageRect,
+    /// Where the copy goes (Copy: one), or where the background patches
+    /// come from (Cover: one or more, repeated across the area).
+    pieces: Vec<PageRect>,
     /// What is being dragged, where the drag started, and the rectangle then.
     grab: Option<(Grab, (f32, f32), PageRect)>,
-    /// The picture of the source area: what it shows, at what scale.
+    /// The picture that will land, and what it was made from.
     preview: Option<Preview>,
 }
 
-/// The source area's picture, and what it was made from.
-struct Preview {
-    source: PageRect,
+/// The picture that will land, and what it was made from.
+#[derive(PartialEq)]
+struct PreviewKey {
+    sources: Vec<PageRect>,
+    size: (f32, f32),
     scale: f32,
     poly: Vec<(f32, f32)>,
+    kind: ShapeKind,
+    soft: f32,
+}
+
+struct Preview {
+    key: PreviewKey,
     tex: TextureHandle,
 }
 
@@ -119,10 +132,28 @@ impl AreaEdit {
             stage: Stage::Drawing { start: at, cur: at, points: vec![at] },
             sel: PageRect { x: at.0, y: at.1, w: 0.0, h: 0.0 },
             poly: Vec::new(),
-            piece: PageRect { x: at.0, y: at.1, w: 0.0, h: 0.0 },
+            pieces: Vec::new(),
             grab: None,
             preview: None,
         }
+    }
+
+    /// Opens an area placed earlier for changing: the selection `sel` in
+    /// `shape`, with the copy's place or the cover's patches in `pieces`.
+    pub fn reopen(page: usize, mode: AreaMode, shape: &AreaShape, sel: PageRect, pieces: Vec<PageRect>) -> Self {
+        let (kind, poly) = match shape {
+            AreaShape::Rect => (ShapeKind::Rect, Vec::new()),
+            AreaShape::RoundRect { .. } => (ShapeKind::Round, Vec::new()),
+            AreaShape::Ellipse => (ShapeKind::Oval, Vec::new()),
+            AreaShape::Polygon(p) => (ShapeKind::Freehand, p.clone()),
+        };
+        let pieces = if pieces.is_empty() { vec![PageRect { x: sel.x + sel.w + 12.0, ..sel }] } else { pieces };
+        AreaEdit { page, mode, kind, stage: Stage::Ready, sel, poly, pieces, grab: None, preview: None }
+    }
+
+    /// The outline kind, for the shape picker.
+    pub fn kind(&self) -> ShapeKind {
+        self.kind
     }
 
     /// Changes the outline. A freehand outline cannot be made up, so a
@@ -152,11 +183,38 @@ impl AreaEdit {
         }
     }
 
-    /// The area copied from and the area it lands on.
+    /// Copy: the area copied from and the area it lands on.
     pub fn source_dest(&self) -> (PageRect, PageRect) {
-        match self.mode {
-            AreaMode::Copy => (self.sel, self.piece),
-            AreaMode::Cover => (self.piece, self.sel),
+        (self.sel, self.pieces.first().copied().unwrap_or(self.sel))
+    }
+
+    /// Cover: the area covered.
+    pub fn area(&self) -> PageRect {
+        self.sel
+    }
+
+    /// Cover: the background patches.
+    pub fn patches(&self) -> &[PageRect] {
+        &self.pieces
+    }
+
+    /// Cover: adds another patch below the last one, the same size.
+    pub fn add_patch(&mut self, map: &PageMap) {
+        let Some(&last) = self.pieces.last() else { return };
+        if self.pieces.len() >= MAX_PATCHES {
+            return;
+        }
+        let mut next = PageRect { y: last.y + last.h + 8.0, ..last };
+        if next.y + next.h > map.h {
+            next = PageRect { x: last.x + last.w + 8.0, y: last.y, ..last };
+        }
+        self.pieces.push(fit_page(map, next));
+    }
+
+    /// Cover: removes the last patch added, keeping at least one.
+    pub fn remove_patch(&mut self) {
+        if self.pieces.len() > 1 {
+            self.pieces.pop();
         }
     }
 
@@ -170,13 +228,13 @@ impl AreaEdit {
             let (x, y) = map.to_page(pos);
             x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
         };
-        if self.mode == AreaMode::Copy
-            && let Some(i) = near(self.piece)
-        {
-            return Some(Grab::PieceHandle(i as u8));
-        }
-        if inside(self.piece) {
-            return Some(Grab::PieceMove);
+        for (k, &r) in self.pieces.iter().enumerate().rev() {
+            if let Some(i) = near(r) {
+                return Some(Grab::PieceHandle(k, i as u8));
+            }
+            if inside(r) {
+                return Some(Grab::PieceMove(k));
+            }
         }
         if let Some(i) = near(self.sel) {
             return Some(Grab::SelHandle(i as u8));
@@ -187,8 +245,8 @@ impl AreaEdit {
     /// The pointer to show over `pos`.
     pub fn cursor(&self, map: &PageMap, pos: Pos2) -> CursorIcon {
         match self.grab.map(|g| g.0).or_else(|| self.hit(map, pos)) {
-            Some(Grab::SelMove | Grab::PieceMove) => CursorIcon::Grab,
-            Some(Grab::SelHandle(i) | Grab::PieceHandle(i)) => match i % 4 {
+            Some(Grab::SelMove | Grab::PieceMove(_)) => CursorIcon::Grab,
+            Some(Grab::SelHandle(i) | Grab::PieceHandle(_, i)) => match i % 4 {
                 0 => CursorIcon::ResizeNwSe,
                 1 => CursorIcon::ResizeVertical,
                 2 => CursorIcon::ResizeNeSw,
@@ -205,7 +263,7 @@ impl AreaEdit {
             Some(g) => {
                 let r = match g {
                     Grab::SelMove | Grab::SelHandle(_) => self.sel,
-                    Grab::PieceMove | Grab::PieceHandle(_) => self.piece,
+                    Grab::PieceMove(k) | Grab::PieceHandle(k, _) => self.pieces[k],
                 };
                 self.grab = Some((g, map.to_page(pos), r));
                 true
@@ -228,24 +286,13 @@ impl AreaEdit {
         }
         let Some((g, from, orig)) = self.grab else { return };
         let (dx, dy) = (at.0 - from.0, at.1 - from.1);
-        let fit = |r: PageRect| PageRect { x: r.x.clamp(0.0, (map.w - r.w).max(0.0)), y: r.y.clamp(0.0, (map.h - r.h).max(0.0)), ..r };
+        let moved = fit_page(map, PageRect { x: orig.x + dx, y: orig.y + dy, ..orig });
         match g {
-            Grab::SelMove => {
-                self.sel = fit(PageRect { x: orig.x + dx, y: orig.y + dy, ..orig });
-            }
-            Grab::PieceMove => {
-                self.piece = fit(PageRect { x: orig.x + dx, y: orig.y + dy, ..orig });
-            }
-            Grab::SelHandle(i) => {
-                self.sel = resize(orig, i, dx, dy, !free && self.kind != ShapeKind::Rect);
-                if self.mode == AreaMode::Cover {
-                    // The patch is always the size of the area it covers.
-                    self.piece = fit(PageRect { w: self.sel.w, h: self.sel.h, ..self.piece });
-                }
-            }
-            Grab::PieceHandle(i) => {
-                self.piece = resize(orig, i, dx, dy, !free);
-            }
+            Grab::SelMove => self.sel = moved,
+            Grab::PieceMove(k) => self.pieces[k] = moved,
+            Grab::SelHandle(i) => self.sel = resize(orig, i, dx, dy, !free && self.kind != ShapeKind::Rect),
+            // A copy keeps its proportions; a patch is any size.
+            Grab::PieceHandle(k, i) => self.pieces[k] = resize(orig, i, dx, dy, !free && self.mode == AreaMode::Copy),
         }
     }
 
@@ -270,16 +317,18 @@ impl AreaEdit {
             self.poly = points.iter().map(|&(x, y)| ((x - sel.x) / sel.w, (y - sel.y) / sel.h)).collect();
         }
         self.sel = sel;
-        // The copy or patch starts just beside the selection.
+        // The copy or patch starts just beside the selection. A patch the
+        // size of the area covers it in one piece; a smaller one repeats.
         let gap = 12.0;
-        self.piece = PageRect { x: sel.x + sel.w + gap, y: sel.y, ..sel };
+        self.pieces = vec![PageRect { x: sel.x + sel.w + gap, y: sel.y, ..sel }];
         self.stage = Stage::Ready;
         true
     }
 
-    /// Draws the selection, the piece and their handles, rendering the
-    /// source area's picture when it has changed.
-    pub fn draw(&mut self, painter: &egui::Painter, map: &PageMap, svc: &RenderService, doc: DocId, ppp: f32) {
+    /// Draws the selection, the pieces and their handles, rendering the
+    /// picture that will land when what it shows has changed. `soft` is the
+    /// cover's soft edge, in points.
+    pub fn draw(&mut self, painter: &egui::Painter, map: &PageMap, svc: &RenderService, doc: DocId, ppp: f32, soft: f32) {
         let blue = Color32::from_rgb(30, 110, 240);
         let orange = Color32::from_rgb(235, 120, 0);
         if let Stage::Drawing { start, cur, points } = &self.stage {
@@ -291,22 +340,18 @@ impl AreaEdit {
             stroke_outline(painter, map, &pts, blue, self.kind == ShapeKind::Freehand);
             return;
         }
-        let (source, dest) = self.source_dest();
-        let ctx = painter.ctx();
-        let scale = (map.zoom * ppp).clamp(1.0, 4.0).min(900.0 / source.w.max(source.h).max(1.0));
-        let stale = self.preview.as_ref().is_none_or(|p| p.source != source || (p.scale - scale).abs() > 0.01 || p.poly != self.poly);
-        if stale && let Ok(mut img) = svc.render_area(doc, self.page, source, scale) {
-            let shape = self.shape();
-            let (w, h) = (img.width as f32, img.height as f32);
-            for y in 0..img.height as usize {
-                for x in 0..img.width as usize {
-                    let c = shape.coverage(x as f32 + 0.5, y as f32 + 0.5, w, h, 0.0);
-                    img.pixels[(y * img.width as usize + x) * 4 + 3] = (c * 255.0) as u8;
-                }
-            }
-            let ci = egui::ColorImage::from_rgba_unmultiplied([img.width as usize, img.height as usize], &img.pixels);
-            let tex = ctx.load_texture("area-preview", ci, TextureOptions::LINEAR);
-            self.preview = Some(Preview { source, scale, poly: self.poly.clone(), tex });
+        let (sources, dest, soft) = match self.mode {
+            AreaMode::Copy => (vec![self.sel], self.pieces[0], 0.0),
+            AreaMode::Cover => (self.pieces.clone(), self.sel, soft),
+        };
+        let fitted = if self.mode == AreaMode::Copy { sources[0] } else { dest };
+        let scale = (map.zoom * ppp).clamp(1.0, 4.0).min(900.0 / fitted.w.max(fitted.h).max(1.0));
+        let key = PreviewKey { sources, size: (dest.w, dest.h), scale, poly: self.poly.clone(), kind: self.kind, soft };
+        if self.preview.as_ref().is_none_or(|p| p.key != key)
+            && let Some(img) = self.picture(&key, svc, doc)
+        {
+            let tex = painter.ctx().load_texture("area-preview", img, TextureOptions::LINEAR);
+            self.preview = Some(Preview { key, tex });
         }
         if let Some(Preview { tex, .. }) = &self.preview {
             // The picture as it will land, turned with the view.
@@ -320,36 +365,76 @@ impl AreaEdit {
             painter.add(Shape::mesh(mesh));
         }
         let sel_pts = outline(self.kind, &self.poly, self.sel);
-        let piece_pts = outline(self.kind, &self.poly, self.piece);
+        stroke_outline(painter, map, &sel_pts, blue, true);
+        draw_handles(painter, map, self.sel, blue);
         match self.mode {
             AreaMode::Copy => {
-                stroke_outline(painter, map, &sel_pts, blue, true);
-                stroke_outline(painter, map, &piece_pts, orange, true);
-                draw_handles(painter, map, self.sel, blue);
-                draw_handles(painter, map, self.piece, orange);
+                let piece = self.pieces[0];
+                stroke_outline(painter, map, &outline(self.kind, &self.poly, piece), orange, true);
+                draw_handles(painter, map, piece, orange);
             }
             AreaMode::Cover => {
-                stroke_outline(painter, map, &sel_pts, blue, true);
-                stroke_outline(painter, map, &piece_pts, orange, true);
-                draw_handles(painter, map, self.sel, blue);
-                let c = map.to_screen(self.piece.x + self.piece.w / 2.0, self.piece.y + self.piece.h / 2.0);
-                painter.text(c, egui::Align2::CENTER_CENTER, "patch", egui::FontId::proportional(11.0), orange);
+                let many = self.pieces.len() > 1;
+                for (k, &piece) in self.pieces.iter().enumerate() {
+                    stroke_outline(painter, map, &outline(ShapeKind::Rect, &[], piece), orange, true);
+                    draw_handles(painter, map, piece, orange);
+                    let c = map.to_screen(piece.x + piece.w / 2.0, piece.y + piece.h / 2.0);
+                    let label = if many { format!("patch {}", k + 1) } else { "patch".to_owned() };
+                    painter.text(c, egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(11.0), orange);
+                }
             }
         }
     }
 
+    /// The picture that will land: the copied area (Copy) or the patches
+    /// repeated across the area (Cover), cut to the shape.
+    fn picture(&self, key: &PreviewKey, svc: &RenderService, doc: DocId) -> Option<egui::ColorImage> {
+        let scale = key.scale;
+        let (w, h, mut pixels) = match self.mode {
+            AreaMode::Copy => {
+                let img = svc.render_area(doc, self.page, key.sources[0], scale).ok()?;
+                (img.width as usize, img.height as usize, img.pixels)
+            }
+            AreaMode::Cover => {
+                let (dw, dh) = key.size;
+                let mut renders = Vec::new();
+                for r in &key.sources {
+                    let r = PageRect { w: r.w.min(dw), h: r.h.min(dh), ..*r };
+                    renders.push(svc.render_area(doc, self.page, r, scale).ok()?);
+                }
+                let list: Vec<Patch> = renders.iter().map(|i| Patch { width: i.width as usize, height: i.height as usize, pixels: &i.pixels }).collect();
+                let (w, h) = ((dw * scale).ceil().max(1.0) as usize, (dh * scale).ceil().max(1.0) as usize);
+                let seam = (seam_width(key.soft) * scale).round() as usize;
+                (w, h, tile(&list, w, h, seam))
+            }
+        };
+        let shape = self.shape();
+        for y in 0..h {
+            for x in 0..w {
+                let c = shape.coverage(x as f32 + 0.5, y as f32 + 0.5, w as f32, h as f32, key.soft * scale);
+                pixels[(y * w + x) * 4 + 3] = (c * 255.0) as u8;
+            }
+        }
+        Some(egui::ColorImage::from_rgba_unmultiplied([w, h], &pixels))
+    }
+
     /// Where to put the bar with the Place and Cancel buttons: under the
-    /// lower of the two rectangles.
+    /// lowest of the rectangles.
     pub fn bar_anchor(&self, map: &PageMap) -> Pos2 {
-        let pts = [self.sel, self.piece]
-            .iter()
-            .flat_map(|r| handles(*r))
+        let pts = std::iter::once(self.sel)
+            .chain(self.pieces.iter().copied())
+            .flat_map(handles)
             .map(|(x, y)| map.to_screen(x, y))
             .collect::<Vec<_>>();
         let bottom = pts.iter().map(|p| p.y).fold(f32::MIN, f32::max);
         let left = pts.iter().map(|p| p.x).fold(f32::MAX, f32::min);
         Pos2::new(left, bottom + 10.0)
     }
+}
+
+/// `r` moved, unchanged in size, to lie on the page.
+fn fit_page(map: &PageMap, r: PageRect) -> PageRect {
+    PageRect { x: r.x.clamp(0.0, (map.w - r.w).max(0.0)), y: r.y.clamp(0.0, (map.h - r.h).max(0.0)), ..r }
 }
 
 fn rect_from(a: (f32, f32), b: (f32, f32)) -> PageRect {
@@ -474,31 +559,35 @@ mod tests {
         a.drag(&map, Pos2::new(300.0, 220.0), false);
         assert!(a.release());
         assert_eq!(a.sel, PageRect { x: 50.0, y: 60.0, w: 100.0, h: 50.0 });
-        assert_eq!(a.piece, PageRect { x: 162.0, y: 60.0, w: 100.0, h: 50.0 });
+        assert_eq!(a.pieces, vec![PageRect { x: 162.0, y: 60.0, w: 100.0, h: 50.0 }]);
         // Zooming changes nothing on the page: the same page point is grabbed.
         let zoomed = PageMap { zoom: 4.0, ..map };
         assert!(a.press(&zoomed, zoomed.to_screen(200.0, 80.0)));
         a.drag(&zoomed, zoomed.to_screen(300.0, 280.0), false);
         a.release();
-        assert_eq!(a.piece, PageRect { x: 262.0, y: 260.0, w: 100.0, h: 50.0 });
+        assert_eq!(a.pieces, vec![PageRect { x: 262.0, y: 260.0, w: 100.0, h: 50.0 }]);
         let (src, dest) = a.source_dest();
-        assert_eq!((src, dest), (a.sel, a.piece));
+        assert_eq!((src, dest), (a.sel, a.pieces[0]));
     }
 
     #[test]
-    fn a_cover_patch_follows_the_area_size() {
+    fn cover_patches_are_any_size_and_more_can_be_added() {
         let map = PageMap { min: Pos2::ZERO, zoom: 1.0, w: 600.0, h: 800.0, rot: Rotation::NONE };
         let mut a = AreaEdit::start(0, AreaMode::Cover, ShapeKind::Rect, (10.0, 10.0));
-        a.drag(&map, Pos2::new(50.0, 30.0), false);
+        a.drag(&map, Pos2::new(210.0, 50.0), false);
         assert!(a.release());
-        assert!(a.press(&map, map.to_screen(50.0, 30.0)), "bottom-right handle");
-        a.drag(&map, map.to_screen(70.0, 40.0), false);
+        assert_eq!(a.patches(), &[PageRect { x: 222.0, y: 10.0, w: 200.0, h: 40.0 }]);
+        // Shrinking the patch leaves the area as it is; the patch repeats.
+        assert!(a.press(&map, map.to_screen(422.0, 50.0)), "the patch's bottom-right handle");
+        a.drag(&map, map.to_screen(262.0, 30.0), false);
         a.release();
-        assert_eq!((a.sel.w, a.sel.h), (60.0, 30.0));
-        assert_eq!((a.piece.w, a.piece.h), (60.0, 30.0));
-        let (src, dest) = a.source_dest();
-        assert_eq!(dest, a.sel);
-        assert_eq!(src, a.piece);
+        assert_eq!(a.patches()[0], PageRect { x: 222.0, y: 10.0, w: 40.0, h: 20.0 });
+        assert_eq!(a.area(), PageRect { x: 10.0, y: 10.0, w: 200.0, h: 40.0 });
+        a.add_patch(&map);
+        assert_eq!(a.patches()[1], PageRect { x: 222.0, y: 38.0, w: 40.0, h: 20.0 });
+        a.remove_patch();
+        a.remove_patch();
+        assert_eq!(a.patches().len(), 1, "one patch always stays");
     }
 
     #[test]

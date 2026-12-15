@@ -174,6 +174,13 @@ fn write_objects(objects: &[Vec<u8>], root: usize, info: Option<usize>) -> Vec<u
     out
 }
 
+fn stream_bytes(dict: &str, data: &[u8]) -> Vec<u8> {
+    let mut s = format!("<< {dict} /Length {} >>\nstream\n", data.len()).into_bytes();
+    s.extend_from_slice(data);
+    s.extend_from_slice(b"\nendstream");
+    s
+}
+
 fn stream(dict: &str, data: &str) -> Vec<u8> {
     let mut s = format!("<< {dict} /Length {} >>\nstream\n", data.len()).into_bytes();
     s.extend_from_slice(data.as_bytes());
@@ -250,4 +257,42 @@ pub fn build_paragraph() -> Vec<u8> {
     o[5] = stream("", &c);
     o[6] = b"<< /Title (Paragraph sample) >>".to_vec();
     write_objects(&o, 1, Some(6))
+}
+
+/// The invisible text over the picture in [`build_scan`], line by line,
+/// with each line's baseline in PDF space (from x = 72, 14-point Helvetica).
+pub const SCAN_LINES: [(&str, f32); 2] = [("Account number 4417 1234 5678 9113", 700.0), ("Signed by Ada Lovelace", 670.0)];
+
+/// Pixels per point of the picture in [`build_scan`].
+pub const SCAN_DPI_SCALE: f32 = 0.5;
+
+/// A one-page "scan": a US Letter page that is a single greyscale picture
+/// (half a pixel per point, stored uncompressed) showing a dark bar where
+/// each line of [`SCAN_LINES`] is written, with that text laid over it as
+/// invisible, selectable text, as OCR software does.
+pub fn build_scan() -> Vec<u8> {
+    let (w, h) = ((612.0 * SCAN_DPI_SCALE) as usize, (792.0 * SCAN_DPI_SCALE) as usize);
+    let mut pixels = vec![235u8; w * h];
+    for (line, baseline) in SCAN_LINES {
+        // Helvetica averages about half the size per letter.
+        let (x0, x1) = (72.0, 72.0 + line.len() as f32 * 14.0 * 0.52);
+        let (top, bottom) = (792.0 - baseline - 11.0, 792.0 - baseline + 2.0);
+        for y in (top * SCAN_DPI_SCALE) as usize..(bottom * SCAN_DPI_SCALE) as usize {
+            for x in (x0 * SCAN_DPI_SCALE) as usize..(x1 * SCAN_DPI_SCALE) as usize {
+                pixels[y * w + x] = 30;
+            }
+        }
+    }
+    let mut o: Vec<Vec<u8>> = vec![Vec::new(); 7];
+    o[1] = b"<< /Type /Catalog /Pages 2 0 R >>".to_vec();
+    o[2] = b"<< /Type /Pages /Kids [4 0 R] /Count 1 >>".to_vec();
+    o[3] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec();
+    o[4] = b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 6 0 R >> >> /Contents 5 0 R >>".to_vec();
+    let mut c = String::from("q 612 0 0 792 0 0 cm /Im1 Do Q\n");
+    for (line, baseline) in SCAN_LINES {
+        c.push_str(&format!("BT 3 Tr /F1 14 Tf 1 0 0 1 72 {baseline:.1} Tm ({line}) Tj ET\n"));
+    }
+    o[5] = stream("", &c);
+    o[6] = stream_bytes(&format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8"), &pixels);
+    write_objects(&o, 1, None)
 }

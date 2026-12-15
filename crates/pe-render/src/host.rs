@@ -148,7 +148,7 @@ struct State {
     docs: HashMap<DocId, (Source, Option<String>)>,
     busy: Option<Busy>,
     failed_pages: HashSet<(DocId, usize)>,
-    /// Edits, undos and redos that succeeded, per document, replayed in
+    /// Edits, undos, redos and history changes that succeeded, per document, replayed in
     /// order after a restart so the reopened document has the same changes.
     edits: HashMap<DocId, Vec<Call>>,
     recent_restarts: VecDeque<Instant>,
@@ -270,7 +270,14 @@ impl Proxy {
                     if let (Call::Open { source, password, .. }, Reply::Opened(info)) = (&p.call, &reply) {
                         st.docs.insert(info.id, (source.clone(), password.clone()));
                     }
-                    if let (Call::Edit { doc, .. } | Call::Undo { doc } | Call::Redo { doc }, Reply::Edited(..)) =
+                    if let (
+                        Call::Edit { doc, .. }
+                        | Call::Undo { doc }
+                        | Call::Redo { doc }
+                        | Call::ReplaceEdit { doc, .. }
+                        | Call::RemoveEdit { doc, .. },
+                        Reply::Edited(..),
+                    ) =
                         (&p.call, &reply)
                         && p.reply.is_some()
                     {

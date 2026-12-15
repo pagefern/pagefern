@@ -2678,6 +2678,7 @@ dependencies = [
  "anyhow",
  "bincode",
  "crossbeam-channel",
+ "flate2",
  "image",
  "log",
  "pdfium-render",

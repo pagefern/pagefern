@@ -3,8 +3,9 @@
 use egui::{Color32, CursorIcon, Pos2, Rect, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2};
 use pe_core::selection::{self, Box2};
 use pe_core::{tiles_in_view, FitMode, Layout, LayoutMode, LruCache, PixelRect, Rotation, Selection, TextPos, Zoom};
-use pe_render::{AreaShape, Comment, DocInfo, EditState, FieldKind, FieldValue, FormField, Link, LinkTarget, PageRect, Paragraph, RenderError, RenderService, SearchHit, StdFont, TileKey, TileResult};
-use crate::area::{AreaEdit, AreaMode, PageMap, ShapeKind};
+use pe_render::{AreaShape, Comment, DocInfo, EditOp, EditState, FieldKind, FieldValue, FormField, Link, LinkTarget, PageRect, Paragraph, RenderError, RenderService, SearchHit, StdFont, TileKey, TileResult};
+use crate::area::{AreaEdit, AreaMode, MAX_PATCHES, PageMap, ShapeKind};
+use crate::history;
 use std::collections::{HashMap, HashSet};
 
 /// Tile edge in physical pixels.
@@ -45,7 +46,29 @@ pub enum CanvasRequest {
     /// The user typed new text onto a page (top-left of the first line, as shown).
     AddText { page: usize, x: f32, y: f32, text: String, font: StdFont, size: f32, color: [u8; 3] },
     /// The user placed a copy of an area, or covered one with a patch.
-    CopyArea { page: usize, shape: AreaShape, source: PageRect, dest: PageRect, feather: f32 },
+    /// `replace`: the change in the history this one replaces, when an
+    /// earlier area was reopened.
+    CopyArea { page: usize, shape: AreaShape, source: PageRect, dest: PageRect, replace: Option<usize> },
+    CoverArea { page: usize, shape: AreaShape, dest: PageRect, patches: Vec<PageRect>, soft: f32, replace: Option<usize> },
+    /// A click landed on an earlier change: open it in the edit pane.
+    PickEdit { index: usize },
+}
+
+/// What the edit pane can ask of a copy or cover selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AreaCommand {
+    AddPatch,
+    RemovePatch,
+    Place,
+    Cancel,
+}
+
+/// Where the copy or cover selection stands, for the edit pane.
+#[derive(Debug, Clone, Copy)]
+pub struct AreaStatus {
+    /// The selection is drawn and can be placed.
+    pub ready: bool,
+    pub patches: usize,
 }
 
 /// What a click or drag on a page does.
@@ -142,6 +165,9 @@ pub struct Viewer {
     /// Page to show once the first layout is known (restoring where the
     /// reader left off).
     pub restore_page: Option<usize>,
+    /// Whether the canvas has been laid out once; a restored page waits for
+    /// that, so the scroll it asks for is not clamped to an empty view.
+    canvas_shown: bool,
     /// Undo, redo and unsaved-changes state from the engine.
     pub edit: EditState,
     /// Tile results from generations before the last edit show the old
@@ -157,6 +183,15 @@ pub struct Viewer {
     pub area_shape: ShapeKind,
     /// Soft edge for covering, in points.
     pub area_feather: f32,
+    /// A step for the copy or cover selection, asked for outside the canvas
+    /// (the edit pane), run when the canvas next draws it.
+    pub area_command: Option<AreaCommand>,
+    /// The changes in effect, oldest first (see [`RenderService::edit_history`]).
+    pub edits: Vec<EditOp>,
+    /// The change open in the edit pane, outlined on its page.
+    pub picked: Option<usize>,
+    /// The change the open area selection was reopened from.
+    area_replace: Option<usize>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -212,6 +247,7 @@ impl Viewer {
             failed_pages: HashMap::new(),
             request: None,
             restore_page: None,
+            canvas_shown: false,
             edit: EditState::default(),
             min_generation: 0,
             tool: Tool::Select,
@@ -220,6 +256,10 @@ impl Viewer {
             text_color: [0, 0, 0],
             area_shape: ShapeKind::Rect,
             area_feather: 1.0,
+            area_command: None,
+            edits: Vec::new(),
+            picked: None,
+            area_replace: None,
         }
     }
 
@@ -346,6 +386,22 @@ impl Viewer {
         let y = self.layout.scroll_offset_for_page(page);
         self.pending_scroll = Some(Vec2::new(self.last_offset.x, y));
         self.current_page = page;
+    }
+
+    /// Brings `page` into view, leaving the view where it is when part of
+    /// the page already shows.
+    pub fn show_page(&mut self, page: usize) {
+        let page = page.min(self.page_count().saturating_sub(1));
+        eprintln!("DBG show_page {page} off={:?} vp={:?} slot={:?}", self.last_offset, self.viewport_size, self.layout.slot(page).map(|s| s.rect));
+        if let Some(slot) = self.layout.slot(page) {
+            let top = self.last_offset.y;
+            let bottom = top + self.viewport_size.y;
+            if slot.rect.y < bottom && slot.rect.y + slot.rect.h > top {
+                self.current_page = page;
+                return;
+            }
+        }
+        self.go_to_page(page);
     }
 
     pub fn next_page(&mut self) {
@@ -560,8 +616,43 @@ impl Viewer {
             self.para_edit = None;
             self.new_text = None;
             self.area = None;
+            self.area_replace = None;
             self.tool = tool;
         }
+    }
+
+    /// Opens the earlier copy or cover at `index` in the history on its
+    /// page, to change and place again. Returns false for other changes.
+    pub fn reopen_area(&mut self, index: usize) -> bool {
+        let Some(op) = self.edits.get(index).cloned() else { return false };
+        let (page, mode, shape, sel, pieces, soft) = match op {
+            EditOp::CoverArea { page, shape, dest, patches, soft } => (page, AreaMode::Cover, shape, dest, patches, Some(soft)),
+            EditOp::CopyArea { page, shape, source, dest, .. } => (page, AreaMode::Copy, shape, source, vec![dest], None),
+            _ => return false,
+        };
+        if page >= self.page_count() {
+            return false;
+        }
+        self.set_tool(Tool::Area(mode));
+        let a = AreaEdit::reopen(page, mode, &shape, sel, pieces);
+        self.area_shape = a.kind();
+        self.area = Some(a);
+        self.area_replace = Some(index);
+        if let Some(soft) = soft {
+            self.area_feather = soft;
+        }
+        self.show_page(page);
+        true
+    }
+
+    /// Whether the open area selection was reopened from the history.
+    pub fn area_is_reopened(&self) -> bool {
+        self.area.is_some() && self.area_replace.is_some()
+    }
+
+    /// Where the copy or cover selection stands, if one is being drawn.
+    pub fn area_status(&self) -> Option<AreaStatus> {
+        self.area.as_ref().map(|a| AreaStatus { ready: a.is_ready(), patches: a.patches().len() })
     }
 
     /// Drops an edit in progress (an open text box or an area selection).
@@ -571,6 +662,7 @@ impl Viewer {
         self.para_edit = None;
         self.new_text = None;
         self.area = None;
+        self.area_replace = None;
         open
     }
 
@@ -769,45 +861,69 @@ impl Viewer {
         let Some(page) = self.area.as_ref().map(|a| a.page) else { return };
         let Some(&(_, screen)) = page_screens.iter().find(|(p, _)| *p == page) else { return };
         let map = self.page_map(page, screen);
-        let feather = self.area_feather;
+        let mut soft = self.area_feather;
         let Some(a) = self.area.as_mut() else { return };
-        a.draw(painter, &map, svc, doc, ppp);
+        a.draw(painter, &map, svc, doc, ppp, soft);
         if !a.is_ready() {
             return;
         }
-        let mut place = false;
-        let mut cancel = false;
+        let command = self.area_command.take();
+        let mut place = command == Some(AreaCommand::Place);
+        let mut cancel = command == Some(AreaCommand::Cancel);
+        let (mut add, mut remove) = (command == Some(AreaCommand::AddPatch), command == Some(AreaCommand::RemovePatch));
         let typing = ctx.egui_wants_keyboard_input();
         egui::Area::new(egui::Id::unique("area-bar"))
             .order(egui::Order::Foreground)
             .fixed_pos(a.bar_anchor(&map))
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(4)).show(ui, |ui| {
-                    ui.set_max_width(360.0);
-                    ui.weak(match a.mode {
+                    ui.set_max_width(380.0);
+                    let hint = match a.mode {
                         AreaMode::Copy => "Drag the orange copy where it should go. Its corners resize it (hold Shift to stretch). Zoom in to line it up.",
-                        AreaMode::Cover => "Drag the orange patch onto clean background; its picture covers the blue area. The blue handles resize the area.",
-                    });
+                        AreaMode::Cover => "Drag the orange patch onto clean background. A patch smaller than the blue area repeats to fill it; add more patches to mix them. What the blue area hides is removed from the page.",
+                    };
+                    ui.add(egui::Label::new(egui::RichText::new(hint).weak()).selectable(false));
+                    if a.mode == AreaMode::Cover {
+                        ui.horizontal(|ui| {
+                            add |= ui.add_enabled(a.patches().len() < MAX_PATCHES, egui::Button::new("+ Patch")).clicked();
+                            remove |= ui.add_enabled(a.patches().len() > 1, egui::Button::new("− Patch")).clicked();
+                            ui.add(egui::Slider::new(&mut soft, 0.0..=12.0).text("smoothing").suffix(" pt"));
+                        });
+                    }
                     ui.horizontal(|ui| {
                         let label = if a.mode == AreaMode::Copy { "Place copy" } else { "Cover" };
-                        place = ui.button(label).clicked();
-                        cancel = ui.button("Cancel").clicked();
-                        ui.weak("Enter / Esc");
+                        place |= ui.button(label).clicked();
+                        cancel |= ui.button("Cancel").clicked();
+                        ui.add(egui::Label::new(egui::RichText::new("Enter / Esc").weak()).selectable(false));
                     });
                 });
             });
+        if add {
+            a.add_patch(&map);
+        }
+        if remove {
+            a.remove_patch();
+        }
         if !typing {
             place |= ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
             cancel |= ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         }
         if place {
-            let (source, dest) = a.source_dest();
-            let feather = if a.mode == AreaMode::Cover { feather } else { 0.0 };
-            self.request = Some(CanvasRequest::CopyArea { page, shape: a.shape(), source, dest, feather });
+            let shape = a.shape();
+            let replace = self.area_replace.take();
+            self.request = Some(match a.mode {
+                AreaMode::Copy => {
+                    let (source, dest) = a.source_dest();
+                    CanvasRequest::CopyArea { page, shape, source, dest, replace }
+                }
+                AreaMode::Cover => CanvasRequest::CoverArea { page, shape, dest: a.area(), patches: a.patches().to_vec(), soft, replace },
+            });
             self.area = None;
         } else if cancel {
             self.area = None;
+            self.area_replace = None;
         }
+        self.area_feather = soft;
     }
 
     /// Starts filling in a field the user clicked. Boxes and buttons change
@@ -1010,7 +1126,7 @@ impl Viewer {
             self.zoom = z;
         }
         self.viewport_size = avail;
-        if let Some(p) = self.restore_page.take() {
+        if self.canvas_shown && let Some(p) = self.restore_page.take() {
             self.go_to_page(p);
         }
 
@@ -1273,9 +1389,22 @@ impl Viewer {
                     self.click_field(p, f);
                 }
             } else if canvas_resp.clicked() {
-                match hover_link.clone() {
-                    Some(target) => self.follow(&target),
-                    None => self.selection = None,
+                // A click on an earlier change opens it for changing; it wins
+                // over a link underneath, since the change is drawn on top.
+                let edit_hit = match (pointer, under) {
+                    (Some(pos), Some((p, rect))) => {
+                        let (x, y) = self.page_point(p, rect, pos);
+                        history::hit(&self.edits, p, x, y)
+                    }
+                    _ => None,
+                };
+                match (edit_hit, hover_link.clone()) {
+                    (Some(index), _) => {
+                        self.selection = None;
+                        self.request = Some(CanvasRequest::PickEdit { index });
+                    }
+                    (None, Some(target)) => self.follow(&target),
+                    (None, None) => self.selection = None,
                 }
             }
 
@@ -1321,6 +1450,17 @@ impl Viewer {
                         painter.image(tex.id(), rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
                     } else {
                         wanted.push(key);
+                    }
+                }
+
+                // The change open in the edit pane.
+                if let Some((hp, rects)) = self.picked.and_then(|i| history::region_now(&self.edits, i))
+                    && hp == p
+                    && !self.area_is_reopened()
+                {
+                    for r in rects {
+                        let rr = self.screen_rect(p, screen, (r.x, r.y, r.w, r.h)).expand(3.0);
+                        painter.rect_stroke(rr, 2.0, Stroke::new(1.5, Color32::from_rgb(40, 120, 255)), StrokeKind::Outside);
                     }
                 }
 
@@ -1424,6 +1564,12 @@ impl Viewer {
         });
 
         self.last_offset = out.inner.min.to_vec2();
+        if !self.canvas_shown {
+            self.canvas_shown = true;
+            if self.restore_page.is_some() {
+                ui.ctx().request_repaint();
+            }
+        }
         if drag_scroll != 0.0 {
             self.pending_scroll = Some(self.last_offset + Vec2::new(0.0, drag_scroll));
             ctx.request_repaint();

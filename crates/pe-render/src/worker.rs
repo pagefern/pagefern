@@ -185,7 +185,15 @@ impl<'a> State<'a> {
             Call::Edit { doc, op } => self.edit(doc, |s| s.apply(op)),
             Call::Undo { doc } => self.edit(doc, |s| s.undo().map(|_| ())),
             Call::Redo { doc } => self.edit(doc, |s| s.redo().map(|_| ())),
+            Call::ReplaceEdit { doc, index, op } => self.edit(doc, |s| s.replace(index, op)),
+            Call::RemoveEdit { doc, index } => self.edit(doc, |s| s.remove(index)),
+            Call::History { doc } => self
+                .docs
+                .get(&doc)
+                .ok_or(RenderError::UnknownDocument)
+                .map(|d| Reply::History(d.session.as_ref().map(|s| s.history().to_vec()).unwrap_or_default())),
             Call::Save { doc, path, mode } => self.save(doc, &path, mode).map(Reply::Saved),
+            Call::SavePages { doc, pages, path } => self.session(doc).and_then(|s| s.save_pages(&pages, &path)).map(|_| Reply::Done),
             Call::Ping => Ok(Reply::Pong),
             Call::Crash => {
                 if self.allow_crash {

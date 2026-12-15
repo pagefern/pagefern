@@ -35,9 +35,18 @@ plan document for the roadmap.
 
 ## What editing does so far
 
-- Page operations from the Page menu or by right-clicking a thumbnail: rotate a page left or
-  right (this changes the file, unlike view rotation), move it up or down, insert a blank
-  page after it, delete it
+- The edit pane on the right (Edit pane ▸ in the toolbar shows or hides it) groups the
+  editing controls. Edit content holds the tools (Select, Note, Edit text, Add text, Copy
+  area, Cover area, marking selected text) with the options of the tool in use, such as the
+  font for new text or the shape, patches and smoothing of a cover. Edit page holds
+  everything that works on whole pages. Edit history lists every change
+- Page operations from Edit page, the Page menu or by right-clicking a thumbnail: rotate a
+  page left or right (this changes the file, unlike view rotation) or rotate every page;
+  move it up, down, to the start or to the end; add a blank page before or after it;
+  duplicate it; insert pages from another PDF after it (all of them or a range such as
+  1-3,5); crop it, or every page, by margins in points, and show the whole page again;
+  delete it or a list of pages; and save some pages as a new PDF. Changes to many pages at
+  once are one undo step
 - Highlight, underline or strike out the selected text (one undo step per page)
 - Notes: press Note, click the page, type the note. Hovering over a note, or over a
   highlight that carries a comment, shows its text and author
@@ -66,24 +75,40 @@ plan document for the roadmap.
   four times
 - Cover area: press Cover area, pick a shape, and drag around something to hide (a stamp, a
   smudge, a word). An orange patch appears beside it: drag it onto clean background, and the
-  page shows the blue area covered with that background as you move it. Soft edge blends
-  the patch into the page around it. Cover (or Enter) writes it into the page. Covering
-  hides what is underneath without removing it: covered text can still be selected, copied
-  and found by search
+  page shows the blue area covered with that background as you move it. A patch smaller
+  than the area repeats to fill it, each repeat taken from a different spot inside the
+  patch and every other one mirrored, so no obvious grid shows; + Patch adds more patches
+  from other clean spots and the repeats mix them. Smoothing (in points) blends the seams
+  between repeats and the edge of the area into the page. Cover (or Enter) writes it into
+  the page. Covering removes what is underneath: letters under the area leave the page's
+  text (the letters around them keep their places) and the pixels of pictures under it are
+  painted over, so covered text can't be found, selected or copied any more
+- Edit history: every change is listed in the pane, newest first. Pick one, or click it on
+  the page with Select (a note, added text, a mark or a copied or covered area), and it opens
+  again: change its text, font, size, colour or position in the pane, or for an area move
+  and reshape it on the page and add or remove patches, then Apply (or Cover / Place copy).
+  The change is made again in its old place in the list and later changes stay as they are.
+  Take out removes a change. Both are one undo step
 - Undo and redo for every change, as far back as the file was opened, including after a save
 - Save (Ctrl+S) appends the changes to the end of the file. The original bytes stay exactly
   as they were, so it is quick even on large scans and keeps existing digital signatures
   valid. Save As (Ctrl+Shift+S) writes a fresh, compact copy, except for signed files: those
   are always saved by appending, since rewriting them would break the signature
+- A document with a covered area is always saved in full, so the old bytes can't keep the
+  removed content; on a signed file this breaks the signature, and the save says so
 - Saving writes to a temporary file in the same folder and swaps it in only when complete,
   so a failed save never damages the file
 - The title bar shows ● and the status bar says "unsaved changes" until you save; opening
   another file or closing the window asks whether to save
 - Unsaved changes survive a PDFium crash: the restarted engine replays them
 
-Not yet: removing the text under a covered area, paragraphs that mix styles inside a line,
-fonts beyond the standard PDF ones for new text, Tab to the next form field, choosing
-annotation colours, and printing unsaved changes (print prints the saved file).
+Not yet: removing notes, links or form fields under a covered area (only page content is
+removed), covering text drawn inside a grouped object (refused rather than left
+half-removed), covering pictures in formats PDFium can't rewrite (refused), paragraphs that
+mix styles inside a line, fonts beyond the standard PDF ones for new text, Tab to the next
+form field, choosing annotation colours, and printing unsaved changes (print prints the
+saved file). A change made before pages were moved, added or deleted can be picked from
+the history list but not by clicking the page.
 
 ### Keyboard shortcuts
 
@@ -116,11 +141,13 @@ crates/
               LRU cache (no engine or GUI dependency, unit tested)
   pe-render   PDFium wrapper: render worker, tiles, text, characters, links, search, outline,
               editing (page operations, annotations, form filling, text replacement,
-              paragraph rewrapping, new text, copied and covered areas,
-              undo, incremental and full save);
+              paragraph rewrapping, new text, copied and covered areas with content
+              removal, duplicating, inserting, cropping, edit history with re-editing,
+              undo, incremental and full save, saving pages as a new file);
               runs in process or in a separate crash-safe process (bin: pe-render-host)
   pe-cli      command-line tool: info, render, text, search, fields, edit, sample PDFs
-  pe-app      the desktop application (binary name: pdfeditor)
+  pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
+              pane, history.rs describes and finds earlier changes
 scripts/
   fetch-pdfium.sh   downloads PDFium for Linux and macOS into ./pdfium
   fetch-pdfium.ps1  downloads PDFium for Windows into .\pdfium
@@ -217,8 +244,9 @@ the font lacks. `--paragraph OLD=>NEW` does the same for the first paragraph con
 and rewraps it. Positions are in points from the top-left corner of the page as shown.
 `--add-text PAGE:X,Y:TEXT` writes 12 pt Helvetica in black, X,Y being the top-left of the
 first line. `--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]` copies an area (shape `rect`,
-`round` or `oval`) to DX,DY, at a new size if given. `--cover PAGE:SHAPE:X,Y,W,H:FX,FY`
-covers an area with a patch of the same size taken from FX,FY. `info` shows how many digital
+`round` or `oval`) to DX,DY, at a new size if given. `--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]`
+covers an area with background taken from one or more patches (a smaller patch repeats to
+fill the area) and removes what was underneath; `--smooth PT` sets the blending. `info` shows how many digital
 signatures a file has; `edit --full` warns that it would break them.
 
 ## Tests
@@ -240,9 +268,14 @@ after a renderer crash, a digital signature that survives an appended save, note
 back, filling every kind of form field (with undo and save), refusing read-only and
 signature fields, replacing a line of text in place, finding letters an embedded font
 lacks, finding paragraphs and rewrapping one to its width, adding upright text on turned
-pages, and copying or covering areas in each shape (pixel checks that the copy matches its
-source, that corners outside an oval stay see-through, and that a cover survives a save).
-The app's own tests cover moving and resizing a selection at different zooms.
+pages, copying or covering areas in each shape (pixel checks that the copy matches its source,
+that corners outside an oval stay see-through, and that a cover survives a save), covered
+text gone from search after a save, repeated patches blending without visible seams,
+duplicating, inserting from another file, cropping (also turned pages) and saving pages as
+a new file, many-page changes undone in one step, and changing or taking out an earlier
+change (with undo, refused changes leaving the document as it was, and crash recovery).
+The app's own tests cover moving and resizing a selection at different zooms and finding
+the change under a click.
 
 To run real-world files through the renderer, put them in a folder and run:
 
