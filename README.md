@@ -168,6 +168,7 @@ the history list but not by clicking the page.
 ## Layout
 
 ```
+rust-toolchain.toml   the Rust version used for local builds, CI and releases
 crates/
   pe-core     geometry, layout, zoom, rotation, text selection, page ranges, recent files,
               LRU cache (no engine or GUI dependency, unit tested)
@@ -207,7 +208,9 @@ GitHub Actions. When a feature lands, change its entry in `docs/_data/features.y
 
 ## Building and running
 
-You need Rust 1.95 or later (edition 2024). Install it from <https://rustup.rs>.
+You need Rust 1.95 or later (edition 2024). Install it from <https://rustup.rs>. The
+repository pins the exact version that CI and releases use in `rust-toolchain.toml`;
+rustup downloads it the first time you build, so clippy gives the same answers everywhere.
 
 PDFium is loaded at run time as a shared library (`libpdfium.so`, `libpdfium.dylib`
 or `pdfium.dll`). The fetch scripts download a prebuilt one from

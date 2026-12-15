@@ -115,7 +115,7 @@ fn clear_paper(pic: &Picture) -> Vec<u8> {
     let n = (pic.width as usize) * (pic.height as usize);
     let luma = |p: &[u8]| (p[0] as f32 * 0.299 + p[1] as f32 * 0.587 + p[2] as f32 * 0.114) * p[3] as f32 / 255.0 + (255 - p[3]) as f32;
     let mut hist = [0usize; 256];
-    for p in pic.rgba.chunks_exact(4) {
+    for p in pic.rgba.as_chunks::<4>().0 {
         hist[luma(p).round().clamp(0.0, 255.0) as usize] += 1;
     }
     let mut seen = 0;
@@ -132,7 +132,7 @@ fn clear_paper(pic: &Picture) -> Vec<u8> {
     let soft = paper - 18.0;
     let ink = (paper * 0.55).min(soft - 1.0);
     let mut out = pic.rgba.clone();
-    for p in out.chunks_exact_mut(4) {
+    for p in out.as_chunks_mut::<4>().0 {
         let l = luma(p);
         let a = ((soft - l) / (soft - ink)).clamp(0.0, 1.0);
         let a = a * p[3] as f32 / 255.0;
@@ -544,7 +544,7 @@ pub(crate) fn add_image(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FP
     } else {
         orientation = Orientation::NoTransforms;
         let pic = decode_picture(data)?;
-        let alpha = pic.rgba.chunks_exact(4).any(|px| px[3] != 255);
+        let alpha = pic.rgba.as_chunks::<4>().0.iter().any(|px| px[3] != 255);
         let (w, h) = (pic.width as c_int, pic.height as c_int);
         let bitmap = unsafe { b.FPDFBitmap_Create(w, h, alpha as c_int) };
         if bitmap.is_null() {
@@ -556,7 +556,7 @@ pub(crate) fn add_image(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FP
             for y in 0..h as usize {
                 // SAFETY: the bitmap is h rows of `stride` bytes, 4 bytes a pixel.
                 let row = std::slice::from_raw_parts_mut(buf.add(y * stride), w as usize * 4);
-                for (d, s) in row.chunks_exact_mut(4).zip(pic.rgba[y * w as usize * 4..].chunks_exact(4)) {
+                for (d, s) in row.as_chunks_mut::<4>().0.iter_mut().zip(pic.rgba[y * w as usize * 4..].as_chunks::<4>().0) {
                     d.copy_from_slice(&[s[2], s[1], s[0], if alpha { s[3] } else { 255 }]);
                 }
             }

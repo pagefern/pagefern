@@ -1,0 +1,9 @@
+# The one Rust version for local builds, CI and releases. rustup picks it up
+# here automatically, and the workflows read the channel line below, so a new
+# Rust release (with new clippy lints) can't break CI by surprise. To move to a
+# newer Rust: change the channel, run `cargo clippy --workspace --all-targets
+# -- -D warnings` and `cargo test --workspace`, and commit both together.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
