@@ -1,0 +1,18 @@
+# Questions shown on the home page and marked up for search engines.
+# Answers are plain text (no HTML), one or two sentences each.
+- q: Is it free?
+  a: Yes. It is free and open source under the MIT or Apache-2.0 licence, with no account, subscription or ads.
+- q: Who built it?
+  a: AI agents wrote the code, the tests, the release pipeline and this website. A human maintainer decides what to build, tries each build and chooses what ships.
+- q: Is it affiliated with Adobe?
+  a: No. It is an independent open source project, not affiliated with, endorsed by or sponsored by Adobe. It reads and writes standard PDF files (ISO 32000), so it works alongside any other PDF software.
+- q: Does it send my files anywhere?
+  a: No. The app makes no network connections of its own; your documents stay on your computer.
+- q: Can I edit the existing text in a PDF?
+  a: Yes. Click a line or paragraph and retype it; it keeps the original font, size and colour and rewraps to the paragraph's width. If the file's embedded font lacks a letter you typed, the app tells you before you keep the change.
+- q: Can it sign PDFs?
+  a: Not yet; signing with a drawn signature or a digital certificate is coming. Today it keeps existing digital signatures valid when you save, because it appends changes instead of rewriting the file.
+- q: Which systems does it run on?
+  a: Windows 10 and 11 (x64 and ARM64), macOS 11 or later (Apple silicon and Intel) and Linux on x86_64 and ARM64.
+- q: Why does my computer warn about an unknown developer?
+  a: Early releases are not yet code-signed. On Windows choose More info, then Run anyway. On macOS right-click the app, choose Open, then Open again.

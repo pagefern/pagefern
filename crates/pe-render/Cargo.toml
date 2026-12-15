@@ -3,6 +3,8 @@ name = "pe-render"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+homepage.workspace = true
+repository.workspace = true
 
 [dependencies]
 pdfium-render.workspace = true

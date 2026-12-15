@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata: lets GNOME Software, KDE Discover and Flathub show the app. -->
+<component type="desktop-application">
+  <id>@APP_ID@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <name>@PRODUCT_NAME@</name>
+  <summary>@PRODUCT_SUMMARY@</summary>
+  <description>
+    <p>@PRODUCT_DESCRIPTION@</p>
+  </description>
+  <developer id="io.github.ysaakpr">
+    <name>@PRODUCT_VENDOR@</name>
+  </developer>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
+  <url type="homepage">@PRODUCT_HOMEPAGE@</url>
+  <url type="bugtracker">@PRODUCT_REPO@/issues</url>
+  <url type="vcs-browser">@PRODUCT_REPO@</url>
+  <provides>
+    <binary>@PKG_NAME@</binary>
+    <mediatype>application/pdf</mediatype>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@RELEASE_DATE@"/>
+  </releases>
+</component>

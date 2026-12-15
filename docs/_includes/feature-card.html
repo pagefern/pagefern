@@ -1,0 +1,6 @@
+<article class="card{% if include.f.status == 'coming-soon' %} soon{% endif %}">
+  <h3>{{ include.f.title }}</h3>
+  <p>{{ include.f.text }}</p>
+  {%- if include.f.status == 'coming-soon' %}<span class="badge">Coming soon</span>{% endif -%}
+  {%- if include.f.since %}<span class="badge since">Since {{ include.f.since }}</span>{% endif %}
+</article>

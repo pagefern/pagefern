@@ -1,0 +1,91 @@
+# nfpm config template. packaging/scripts/package-linux.sh fills the
+# placeholders (at-sign NAME at-sign) from packaging/product.env and builds
+# .deb, .rpm and Arch packages from the staged tree.
+name: @PKG_NAME@
+arch: @NFPM_ARCH@
+platform: linux
+version: @VERSION@
+version_schema: semver
+release: 1
+section: graphics
+priority: optional
+maintainer: @PRODUCT_MAINTAINER@
+description: |-
+  @PRODUCT_SUMMARY@
+  @PRODUCT_DESCRIPTION@
+vendor: @PRODUCT_VENDOR@
+homepage: @PRODUCT_HOMEPAGE@
+license: @PRODUCT_LICENSE@
+
+contents:
+  - src: @STAGE@/usr/lib/@PKG_NAME@
+    dst: /usr/lib/@PKG_NAME@
+    type: tree
+  - src: /usr/lib/@PKG_NAME@/@APP_BIN@
+    dst: /usr/bin/@PKG_NAME@
+    type: symlink
+  - src: /usr/lib/@PKG_NAME@/@CLI_BIN@
+    dst: /usr/bin/@PKG_NAME@-cli
+    type: symlink
+  - src: @STAGE@/usr/share
+    dst: /usr/share
+    type: tree
+
+# The window toolkit loads these at run time (X11 or Wayland, OpenGL or
+# Vulkan). The file dialogs use the desktop portal; printing uses CUPS lp.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libgcc-s1
+      - libxkbcommon0
+      - libgl1
+    recommends:
+      - libxkbcommon-x11-0
+      - libwayland-client0
+      - libx11-6
+      - libxcursor1
+      - libxrandr2
+      - libxi6
+      - libvulkan1
+      - xdg-desktop-portal
+      - cups-client
+  rpm:
+    # Shared-library names work across Fedora, RHEL, Rocky and openSUSE,
+    # whose package names differ.
+    depends:
+      - libc.so.6(GLIBC_2.35)(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libGL.so.1()(64bit)
+    recommends:
+      - libxkbcommon-x11.so.0()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libX11.so.6()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXrandr.so.2()(64bit)
+      - libXi.so.6()(64bit)
+      - libvulkan.so.1()(64bit)
+      - xdg-desktop-portal
+      - cups-client
+  archlinux:
+    depends:
+      - glibc
+      - libxkbcommon
+      - libglvnd
+    recommends:
+      - libxkbcommon-x11
+      - wayland
+      - libx11
+      - libxcursor
+      - libxrandr
+      - libxi
+      - vulkan-icd-loader
+      - xdg-desktop-portal
+      - cups
+
+rpm:
+  group: Applications/Productivity
+  summary: @PRODUCT_SUMMARY@
+  compression: zstd
+deb:
+  compression: zstd

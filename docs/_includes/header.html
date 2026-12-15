@@ -1,0 +1,14 @@
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="{{ '/' | relative_url }}">
+      <img src="{{ '/icon.svg' | relative_url }}" alt="" width="32" height="32">
+      <span>{{ site.product_name }}</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="{{ '/features/' | relative_url }}"{% if page.url == '/features/' %} aria-current="page"{% endif %}>Features</a>
+      <a href="{{ '/download/' | relative_url }}"{% if page.url == '/download/' %} aria-current="page"{% endif %}>Download</a>
+      <a href="{{ '/#faq' | relative_url }}">FAQ</a>
+      <a href="{{ site.repository_url }}" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>

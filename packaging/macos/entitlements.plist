@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hardened runtime entitlements, used only when the release is signed with
+     a Developer ID. PDFium is loaded with dlopen from inside the bundle and is
+     signed with the same identity, so library validation can stay on. -->
+<plist version="1.0">
+<dict>
+</dict>
+</plist>

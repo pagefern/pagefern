@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=@PRODUCT_NAME@
+GenericName=PDF Viewer and Editor
+Comment=@PRODUCT_SUMMARY@
+Exec=@EXEC@ %f
+Icon=@APP_ID@
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+Keywords=pdf;viewer;editor;forms;annotate;
+StartupWMClass=@APP_ID@

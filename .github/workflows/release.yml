@@ -1,0 +1,358 @@
+# Builds every platform package and publishes a GitHub release.
+#
+# Start a release by pushing a tag that matches the workspace version:
+#     git tag v0.2.0 && git push origin v0.2.0
+# A tag with a hyphen (v0.2.0-beta.1) publishes a pre-release.
+#
+# Run it by hand from the Actions tab (Run workflow) to build every package
+# without publishing; the files are then kept as workflow artifacts.
+#
+# Release files (Name and pkg come from packaging/product.env):
+#   Windows  x86_64, ARM64 : setup .exe installer, portable .zip
+#   macOS    Apple silicon, Intel, universal : .dmg and .zip
+#   Linux    x86_64, aarch64 : .AppImage, .deb, .rpm, Arch .pkg.tar.zst, .tar.gz
+#   SHA256SUMS.txt for all of the above
+#
+# Optional signing secrets (Settings > Secrets and variables > Actions). With
+# none set, packages are built unsigned (macOS gets an ad-hoc signature):
+#   MACOS_CERTIFICATE_P12_BASE64  Developer ID Application certificate, .p12, base64
+#   MACOS_CERTIFICATE_PASSWORD    its password
+#   MACOS_SIGN_IDENTITY           e.g. "Developer ID Application: Jane Doe (TEAMID)"
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD  notarisation (app-specific password)
+#   WINDOWS_CERTIFICATE_PFX_BASE64, WINDOWS_CERTIFICATE_PASSWORD  code signing .pfx
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to stamp on a test build (nothing is published)
+        required: false
+        default: 0.0.0-test
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  meta:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      pdfium: ${{ steps.v.outputs.pdfium }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          cargo_version=$(awk '/^\[workspace.package\]/{f=1;next} /^\[/{f=0} f && /^version *=/{gsub(/[" ]/,""); split($0,a,"="); print a[2]}' Cargo.toml)
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            publish=true
+            if [[ "$version" != "$cargo_version" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match the workspace version $cargo_version in Cargo.toml"
+              exit 1
+            fi
+          else
+            version="${INPUT_VERSION:-0.0.0-test}"
+            publish=false
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Version $version is not semver (1.2.3 or 1.2.3-beta.1)"
+            exit 1
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          pdfium=$(sed -n 's/^PDFIUM_VERSION=//p' packaging/product.env)
+          {
+            echo "version=$version"
+            echo "publish=$publish"
+            echo "prerelease=$prerelease"
+            echo "pdfium=$pdfium"
+          } >> "$GITHUB_OUTPUT"
+          echo "Version $version, publish $publish, PDFium $pdfium"
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: meta
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Built on the oldest supported Ubuntu so the binaries run on glibc 2.35+
+          - arch: x86_64
+            runner: ubuntu-22.04
+            pdfium: pdfium-linux-x64
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            pdfium: pdfium-linux-arm64
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      PDFIUM_VERSION: ${{ needs.meta.outputs.pdfium }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-linux-${{ matrix.arch }}
+
+      - name: Fetch PDFium
+        run: bash packaging/scripts/fetch-pdfium.sh "${{ matrix.pdfium }}" pdfium-pkg
+
+      - name: Build
+        run: cargo build --release --locked -p pe-app -p pe-cli
+
+      - name: Smoke test (CLI loads the bundled PDFium)
+        env:
+          PDFIUM_LIB_PATH: ${{ github.workspace }}/pdfium-pkg/lib
+        run: |
+          ./target/release/pe-cli sample "$RUNNER_TEMP/smoke.pdf" --pages 3
+          ./target/release/pe-cli info "$RUNNER_TEMP/smoke.pdf"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install packaging tools
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          sudo apt-get update -q
+          sudo apt-get install -y -q desktop-file-utils
+
+      - name: Package
+        env:
+          APPIMAGETOOL: ${{ runner.temp }}/appimagetool
+          # runs appimagetool without FUSE, which the runners lack
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: bash packaging/scripts/package-linux.sh "$VERSION" "${{ matrix.arch }}" target/release pdfium-pkg dist
+
+      - name: Check packages
+        run: |
+          set -euo pipefail
+          deb=$(ls dist/*.deb)
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb"
+          tmp=$(mktemp -d)
+          dpkg-deb -x "$deb" "$tmp"
+          desktop-file-validate "$tmp"/usr/share/applications/*.desktop
+          # the installed command finds its PDFium through the symlink
+          pkg=$(sed -n 's/^PKG_NAME=//p' packaging/product.env)
+          "$tmp/usr/lib/$pkg/pe-cli" info "$RUNNER_TEMP/smoke.pdf"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macOS (Apple silicon, Intel, universal)
+    needs: meta
+    runs-on: macos-15
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      PDFIUM_VERSION: ${{ needs.meta.outputs.pdfium }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      HAS_SIGNING_CERT: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-macos
+
+      - name: Fetch PDFium
+        run: |
+          bash packaging/scripts/fetch-pdfium.sh pdfium-mac-arm64 pdfium-arm64
+          bash packaging/scripts/fetch-pdfium.sh pdfium-mac-x64 pdfium-x64
+
+      - name: Build Apple silicon
+        run: cargo build --release --locked -p pe-app -p pe-cli --target aarch64-apple-darwin
+
+      - name: Build Intel
+        run: cargo build --release --locked -p pe-app -p pe-cli --target x86_64-apple-darwin
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          PDFIUM_LIB_PATH="$PWD/pdfium-arm64/lib" ./target/aarch64-apple-darwin/release/pe-cli sample "$RUNNER_TEMP/smoke.pdf" --pages 3
+          PDFIUM_LIB_PATH="$PWD/pdfium-arm64/lib" ./target/aarch64-apple-darwin/release/pe-cli info "$RUNNER_TEMP/smoke.pdf"
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            PDFIUM_LIB_PATH="$PWD/pdfium-x64/lib" arch -x86_64 ./target/x86_64-apple-darwin/release/pe-cli info "$RUNNER_TEMP/smoke.pdf"
+          else
+            echo "::notice::Rosetta is not available on this runner; the Intel build was not run"
+          fi
+
+      - name: Import signing certificate
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        if: env.HAS_SIGNING_CERT == 'true'
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          kc_password=$(openssl rand -hex 16)
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kc_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$kc_password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$kc_password" "$keychain"
+          read -r -a existing <<< "$(security list-keychains -d user | tr -d '"' | xargs)"
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          rm "$RUNNER_TEMP/cert.p12"
+          echo "MACOS_SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Package
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          bash packaging/scripts/package-macos.sh "$VERSION" \
+            target/aarch64-apple-darwin/release target/x86_64-apple-darwin/release \
+            pdfium-arm64 pdfium-x64 dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: meta
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-latest
+            pdfium: pdfium-win-x64
+          - arch: aarch64
+            runner: windows-11-arm
+            pdfium: pdfium-win-arm64
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      PDFIUM_VERSION: ${{ needs.meta.outputs.pdfium }}
+      HAS_SIGNING_CERT: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install rustup if the image lacks it
+        shell: pwsh
+        run: |
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            $host_triple = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
+            Invoke-WebRequest "https://static.rust-lang.org/rustup/dist/$host_triple/rustup-init.exe" -OutFile "$env:RUNNER_TEMP\rustup-init.exe"
+            & "$env:RUNNER_TEMP\rustup-init.exe" -y --default-toolchain none --profile minimal
+            "$env:USERPROFILE\.cargo\bin" >> $env:GITHUB_PATH
+          }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-windows-${{ matrix.arch }}
+
+      - name: Fetch PDFium
+        shell: bash
+        run: bash packaging/scripts/fetch-pdfium.sh "${{ matrix.pdfium }}" pdfium-pkg
+
+      - name: Build
+        run: cargo build --release --locked -p pe-app -p pe-cli
+
+      - name: Smoke test
+        shell: bash
+        env:
+          PDFIUM_LIB_PATH: ${{ github.workspace }}\pdfium-pkg\bin
+        run: |
+          ./target/release/pe-cli.exe sample "$RUNNER_TEMP/smoke.pdf" --pages 3
+          ./target/release/pe-cli.exe info "$RUNNER_TEMP/smoke.pdf"
+
+      - name: Prepare signing certificate
+        shell: pwsh
+        env:
+          CERT_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        if: env.HAS_SIGNING_CERT == 'true'
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:CERT_PFX))
+          "WINDOWS_CERT_PFX=$path" >> $env:GITHUB_ENV
+          "WINDOWS_CERT_PASSWORD=$env:CERT_PASSWORD" >> $env:GITHUB_ENV
+
+      - name: Package
+        shell: pwsh
+        run: >
+          packaging/scripts/package-windows.ps1 -Version $env:VERSION -Arch ${{ matrix.arch }}
+          -BinDir target/release -Pdfium pdfium-pkg -Out dist
+
+      - name: Remove signing certificate
+        if: always()
+        shell: pwsh
+        run: Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:RUNNER_TEMP "cert.pfx")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [meta, linux, macos, windows]
+    if: needs.meta.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          name=$(sed -n 's/^PRODUCT_NAME=//p' packaging/product.env)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            flags=(--title "$name $VERSION" --generate-notes --verify-tag)
+            [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
+            gh release create "$TAG" "${flags[@]}" dist/*
+          fi

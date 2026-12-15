@@ -392,7 +392,6 @@ impl Viewer {
     /// the page already shows.
     pub fn show_page(&mut self, page: usize) {
         let page = page.min(self.page_count().saturating_sub(1));
-        eprintln!("DBG show_page {page} off={:?} vp={:?} slot={:?}", self.last_offset, self.viewport_size, self.layout.slot(page).map(|s| s.rect));
         if let Some(slot) = self.layout.slot(page) {
             let top = self.last_offset.y;
             let bottom = top + self.viewport_size.y;
@@ -1542,7 +1541,7 @@ impl Viewer {
                 let tip = match target {
                     LinkTarget::Page { page, .. } => format!("Go to page {}", page + 1),
                     LinkTarget::Uri(u) => u,
-                    LinkTarget::Unsupported => "This link opens something pdfeditor does not follow".into(),
+                    LinkTarget::Unsupported => "This link opens something Pagefern does not follow".into(),
                 };
                 canvas_resp.on_hover_text_at_pointer(tip);
             }

@@ -1,0 +1,40 @@
+---
+title: Features of the open source PDF editor
+description: >-
+  Everything the free, open source PDF editor can do today: edit text in place,
+  fill forms, highlight and add notes, rotate, reorder and crop pages, cover and
+  remove content, unlimited undo and signature-safe saving. Plus what is coming next.
+permalink: /features/
+---
+<section class="page-head">
+  <div class="wrap">
+    <h1>Features</h1>
+    <p class="lede">What {{ site.product_name }} does today, and what is coming next. Every feature
+      listed as available works in the current code; the rest are marked coming soon.</p>
+    <nav class="toc" aria-label="Feature groups">
+      {%- for group in site.data.features %}
+      <a href="#{{ group.id }}">{{ group.group }}</a>
+      {%- endfor %}
+    </nav>
+  </div>
+</section>
+
+{%- for group in site.data.features %}
+<section class="feature-group" id="{{ group.id }}">
+  <div class="wrap">
+    <h2>{{ group.group }}</h2>
+    <div class="grid three">
+      {%- for f in group.items -%}
+        {% include feature-card.html f=f %}
+      {%- endfor %}
+    </div>
+  </div>
+</section>
+{%- endfor %}
+
+<section class="download-teaser">
+  <div class="wrap center">
+    <a class="button primary" href="{{ '/download/' | relative_url }}">Download {{ site.product_name }}</a>
+    <p class="small">Have an idea or found a problem? <a href="{{ site.repository_url }}/issues">Open an issue on GitHub</a>.</p>
+  </div>
+</section>

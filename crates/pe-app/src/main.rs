@@ -1,4 +1,4 @@
-//! pdfeditor: desktop PDF viewer (preview MVP of the editor).
+//! Pagefern: desktop PDF viewer and editor (the `pdfeditor` binary).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 //!
 //! Usage: `pdfeditor [file.pdf]`
@@ -9,11 +9,28 @@ mod history;
 mod print;
 mod viewer;
 
+/// The product name shown in the title bar.
+pub(crate) const PRODUCT_NAME: &str = "Pagefern";
+/// The id the desktop knows the app by. It matches the Linux desktop file
+/// (`packaging/linux/app.desktop.in`, installed as `APP_ID.desktop`), the
+/// macOS bundle identifier and `APP_ID` in `packaging/product.env`.
+const APP_ID: &str = "io.github.ysaakpr.pdfeditor";
+
+/// Settings stay where earlier versions kept them (the folder named after
+/// the binary), so setting the app id doesn't reset them.
+fn persistence_path() -> Option<std::path::PathBuf> {
+    let dir = eframe::storage_dir("pdfeditor")?;
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir.join("app.ron"))
+}
+
 fn options(renderer: eframe::Renderer) -> eframe::NativeOptions {
     eframe::NativeOptions {
         renderer,
+        persistence_path: persistence_path(),
         viewport: egui::ViewportBuilder::default()
-            .with_title("pdfeditor")
+            .with_title(PRODUCT_NAME)
+            .with_app_id(APP_ID)
             .with_inner_size([1200.0, 860.0])
             .with_min_inner_size([480.0, 360.0])
             .with_drag_and_drop(true),
@@ -23,7 +40,7 @@ fn options(renderer: eframe::Renderer) -> eframe::NativeOptions {
 
 fn run(renderer: eframe::Renderer, initial: Option<std::path::PathBuf>) -> eframe::Result {
     eframe::run_native(
-        "pdfeditor",
+        PRODUCT_NAME,
         options(renderer),
         Box::new(move |cc| Ok(Box::new(app::PdfEditorApp::new(cc, initial)))),
     )

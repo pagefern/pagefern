@@ -1,0 +1,18 @@
+---
+layout: null
+sitemap: false
+---
+{
+  "name": {{ site.product_name | jsonify }},
+  "short_name": {{ site.product_name | jsonify }},
+  "description": {{ site.tagline | jsonify }},
+  "start_url": {{ '/' | relative_url | jsonify }},
+  "display": "browser",
+  "background_color": "#ffffff",
+  "theme_color": "#0b4f4a",
+  "icons": [
+    { "src": {{ '/icon-192.png' | relative_url | jsonify }}, "sizes": "192x192", "type": "image/png" },
+    { "src": {{ '/icon-512.png' | relative_url | jsonify }}, "sizes": "512x512", "type": "image/png" },
+    { "src": {{ '/icon.svg' | relative_url | jsonify }}, "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

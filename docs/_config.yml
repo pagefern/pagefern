@@ -1,0 +1,45 @@
+# Website settings. The product name below and PRODUCT_NAME in
+# packaging/product.env must match.
+product_name: Pagefern
+title: Pagefern
+tagline: The open source PDF viewer and editor for the AI era
+description: >-
+  Pagefern is a free, open source PDF viewer and editor for Windows, macOS and
+  Linux. Edit the text on the page, fill forms, highlight, reorder pages and
+  cover content, with unlimited undo. Built entirely by AI.
+author: Pagefern contributors
+lang: en_US
+
+url: https://ysaakpr.github.io
+baseurl: /pdfeditor
+github_repo: ysaakpr/pdfeditor
+repository_url: https://github.com/ysaakpr/pdfeditor
+license: MIT OR Apache-2.0
+
+# Filled in by .github/workflows/pages.yml from the latest GitHub release
+latest_version: ""
+
+logo: /icon-512.png
+social:
+  name: Pagefern
+  links:
+    - https://github.com/ysaakpr/pdfeditor
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+      image: /og-image.png
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - README.md
+  - vendor
+  - .bundle
+  - _config.release.yml

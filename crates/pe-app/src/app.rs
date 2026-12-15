@@ -925,9 +925,9 @@ impl eframe::App for PdfEditorApp {
                 let name = v.info.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
                 let t = v.info.title.clone().or(name).unwrap_or_default();
                 let mark = if v.edit.dirty { "● " } else { "" };
-                format!("{mark}{t} - pdfeditor")
+                format!("{mark}{t} - {}", crate::PRODUCT_NAME)
             }
-            None => "pdfeditor".into(),
+            None => crate::PRODUCT_NAME.into(),
         };
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
 
@@ -967,7 +967,7 @@ impl eframe::App for PdfEditorApp {
                     match v.request.take() {
                         Some(CanvasRequest::OpenUri(u)) if openable_uri(&u) => self.uri_prompt = Some(u),
                         Some(CanvasRequest::OpenUri(_)) | Some(CanvasRequest::Unsupported) => {
-                            self.notice = Some("pdfeditor only opens web and mail links.".into());
+                            self.notice = Some("Pagefern only opens web and mail links.".into());
                         }
                         Some(CanvasRequest::PlaceNote { page, x, y }) => {
                             v.set_tool(Tool::Select);
@@ -1273,9 +1273,9 @@ impl PdfEditorApp {
             ui.add_space(60.0);
             ui.heading("PDFium was not found");
             ui.add_space(8.0);
-            ui.label("pdfeditor renders with Google's PDFium library, which ships as a separate file.");
+            ui.label("Pagefern renders with Google's PDFium library, which ships as a separate file.");
             ui.label("Run bash scripts/fetch-pdfium.sh (or scripts\\fetch-pdfium.ps1 on Windows) from the project folder,");
-            ui.label(format!("or set {} to the library file or its folder, then start pdfeditor again.", pe_render::PDFIUM_ENV_VAR));
+            ui.label(format!("or set {} to the library file or its folder, then start Pagefern again.", pe_render::PDFIUM_ENV_VAR));
             ui.add_space(8.0);
             ui.label(RichText::new(err).small().weak());
         });

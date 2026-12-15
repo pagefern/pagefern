@@ -1,0 +1,36 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b4f4a">
+<meta name="pe-repo" content="{{ site.github_repo }}">
+{% seo %}
+<meta name="keywords" content="PDF editor, PDF viewer, open source PDF editor, free PDF editor, edit PDF text, fill PDF forms, PDF annotation, Windows, macOS, Linux, AI-built software">
+<link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="48x48">
+<link rel="icon" href="{{ '/icon.svg' | relative_url }}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ '/apple-touch-icon.png' | relative_url }}">
+<link rel="manifest" href="{{ '/site.webmanifest' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
+{%- assign available = "" | split: "" -%}
+{%- for group in site.data.features -%}{%- for f in group.items -%}{%- if f.status == "available" -%}{%- assign available = available | push: f.title -%}{%- endif -%}{%- endfor -%}{%- endfor %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": {{ site.product_name | jsonify }},
+  "description": {{ site.description | strip | jsonify }},
+  "url": {{ '/' | absolute_url | jsonify }},
+  "image": {{ '/og-image.png' | absolute_url | jsonify }},
+  "applicationCategory": "BusinessApplication",
+  "applicationSubCategory": "PDF viewer and editor",
+  "operatingSystem": "Windows, macOS, Linux",
+  {%- if site.latest_version != "" %}
+  "softwareVersion": {{ site.latest_version | jsonify }},
+  {%- endif %}
+  "downloadUrl": {{ site.repository_url | append: '/releases/latest' | jsonify }},
+  "license": "https://opensource.org/license/mit",
+  "isAccessibleForFree": true,
+  "codeRepository": {{ site.repository_url | jsonify }},
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "featureList": {{ available | jsonify }},
+  "author": { "@type": "Organization", "name": {{ site.author | jsonify }}, "url": {{ site.repository_url | jsonify }} }
+}
+</script>

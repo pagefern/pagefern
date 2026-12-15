@@ -1,0 +1,130 @@
+# Every feature the website shows. The home page, the features page, the
+# "coming soon" list and the structured data for search engines all read
+# this file, so a feature only needs to be added here.
+#
+# status: available    works in the current code (say so only once it does)
+#         coming-soon  planned, shown under "Coming soon"
+# highlight: true      also shown on the home page (keep about eight)
+# since: "0.2.0"       optional, the first release that has it
+#
+# When a coming-soon feature lands, change its status to available (and
+# rewrite the text to say what it does now). Keep the wording plain and
+# factual: describe what the app does, not what other products lack.
+
+- group: View and read
+  id: view
+  items:
+    - title: Sharp at every zoom
+      text: Zoom from 10% to 3200% with the wheel, a pinch or a typed value. Pages are drawn in tiles on a background thread, so even large files scroll and zoom smoothly.
+      status: available
+      highlight: true
+    - title: Open anything
+      text: Open from the toolbar, by drag and drop or from the command line, including password-protected files. Each file reopens at the page you left.
+      status: available
+    - title: Continuous or two pages
+      text: Scroll one column of pages or read two side by side, with page thumbnails and the document's bookmark outline in the side panel.
+      status: available
+    - title: Search, select and copy
+      text: Find text with highlighted hits, then select across pages by dragging, double-clicking a word or triple-clicking a line, and copy it.
+      status: available
+    - title: Links that behave
+      text: Internal links jump to their page and Back returns you. Web and mail links show their address and ask before opening.
+      status: available
+    - title: Print
+      text: Choose the printer, copies, page range and shrink to fit.
+      status: available
+    - title: Crash-safe engine
+      text: The PDF engine runs in its own process. If a damaged file crashes it, the app restarts the engine, reopens your documents and keeps your unsaved changes.
+      status: available
+      highlight: true
+
+- group: Edit
+  id: edit
+  items:
+    - title: Edit the text on the page
+      text: Click a line or a whole paragraph of the document's own text and retype it. Paragraphs rewrap to their width in the original font, size and colour, and the app warns when the file's font lacks a letter you typed.
+      status: available
+      highlight: true
+    - title: Add text anywhere
+      text: Click where text should go, type, and pick one of the standard PDF fonts, a size and a colour, with a live preview on the page.
+      status: available
+    - title: Fill in forms
+      text: Fillable fields are tinted so you can see them. Type in text fields, tick check boxes and radio buttons, and pick from lists; every reader then shows the new values.
+      status: available
+      highlight: true
+    - title: Highlight, underline, strike out, notes
+      text: Mark up selected text and add sticky notes. Hover over a note to read it.
+      status: available
+    - title: Rearrange pages
+      text: Rotate, move, duplicate, crop and delete pages, add blank pages, insert pages from another PDF, and save a range of pages as a new file.
+      status: available
+      highlight: true
+    - title: Cover and remove content
+      text: Drag around a stamp, smudge or word and cover it with background taken from a clean part of the page, blended at the seams. The text and image pixels underneath are removed, not just hidden.
+      status: available
+      highlight: true
+    - title: Copy part of a page
+      text: Copy a rectangle, rounded rectangle, oval or freehand area and place it anywhere, at any size, lined up as precisely as you need. Scanned pixels are copied one to one and text stays real text, so the copy matches the original exactly.
+      status: available
+    - title: Edit history you can reopen
+      text: Every change is listed. Pick an earlier change, adjust its text, font, colour or position, and apply it again in place while later changes stay as they are.
+      status: available
+    - title: Unlimited undo
+      text: Undo and redo every change back to when the file was opened, even after saving.
+      status: available
+      highlight: true
+
+- group: Save safely
+  id: save
+  items:
+    - title: Saves that can't damage your file
+      text: Changes are written to a temporary file and swapped in only when complete, so a failed save leaves the original untouched.
+      status: available
+    - title: Keeps digital signatures valid
+      text: Save appends your changes to the end of the file and leaves the original bytes exactly as they were, so existing digital signatures stay valid. Save As writes a fresh, compact copy.
+      status: available
+      highlight: true
+
+- group: Private and open
+  id: open
+  items:
+    - title: No account, no tracking
+      text: The app makes no network connections of its own. Your files never leave your computer.
+      status: available
+    - title: Open source
+      text: Licensed MIT or Apache-2.0. Read, build and change every line.
+      status: available
+    - title: Command-line companion
+      text: Inspect, render, extract text, search, list form fields and apply edits from scripts with the bundled command-line tool.
+      status: available
+    - title: Windows, macOS and Linux
+      text: Native builds for Intel, AMD and ARM machines, including Apple silicon.
+      status: available
+
+- group: Coming soon
+  id: next
+  items:
+    - title: Shrink scanned PDFs
+      text: Make image-based PDFs far smaller with no visible loss in reading quality.
+      status: coming-soon
+    - title: Searchable scans (OCR)
+      text: Add an invisible text layer to scanned pages so they can be searched and copied.
+      status: coming-soon
+    - title: Edit scanned pages
+      text: Erase, patch and add text on scanned pages, in a font and texture that match the scan.
+      status: coming-soon
+    - title: Match the font automatically
+      text: Pick a sample of existing text and type new text that matches its font, size, colour and sharpness.
+      status: coming-soon
+    - title: Sign documents
+      text: Draw or type a signature, and sign with a digital certificate.
+      status: coming-soon
+    - title: Redaction
+      text: Remove sensitive content everywhere it hides, including notes, links, form fields and metadata.
+      status: coming-soon
+    - title: Drawing, shapes and stamps
+      text: Freehand ink, rectangles, ellipses, arrows and stamps, with your choice of colours.
+      status: coming-soon
+    - title: More fonts and scripts
+      text: New text in any installed font, including Indian and other non-Latin scripts.
+      status: coming-soon

@@ -1,0 +1,143 @@
+---
+title: Free, open source PDF viewer and editor for Windows, macOS and Linux
+description: >-
+  A free, open source PDF editor built entirely by AI. Edit the text on the page,
+  fill forms, highlight, rearrange pages and cover content on Windows, macOS and
+  Linux, with no account and no tracking.
+---
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Open source · Built entirely by AI</p>
+      <h1>The PDF viewer and editor for the AI era</h1>
+      <p class="lede">{{ site.product_name }} is a free desktop app for Windows, macOS and Linux.
+        Edit the text already on the page, fill in forms, mark up, rearrange pages and cover what
+        shouldn't be seen, with every change undoable. No account, no subscription, no tracking.</p>
+      <div class="cta">
+        <a class="button primary" id="hero-download" href="{{ '/download/' | relative_url }}">Download {{ site.product_name }}</a>
+        <a class="button" href="{{ site.repository_url }}">View the source on GitHub</a>
+      </div>
+      <p class="small" id="hero-version" data-latest-version>Windows · macOS · Linux · Intel, AMD and ARM</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <img src="{{ '/icon.svg' | relative_url }}" alt="" width="320" height="320">
+    </div>
+  </div>
+</section>
+
+<section class="why">
+  <div class="wrap">
+    <h2>Why are we still stuck with the same old PDF reader?</h2>
+    <p class="lede">PDF is the paper of the internet, yet many of us still open it in a closed,
+      decades-old reader such as Adobe Acrobat Reader. AI can now write a whole application, so a
+      PDF editor can be open, fast and yours. {{ site.product_name }} is that editor, and anyone
+      can read, check and improve every line of it.</p>
+    <div class="grid three">
+      <article class="card">
+        <h3>Open, not locked in</h3>
+        <p>MIT or Apache-2.0 licensed. Build it yourself, change it, ship it in your company. It
+          reads and writes standard PDF files, so it works alongside any other PDF software.</p>
+      </article>
+      <article class="card">
+        <h3>Edit, not just read</h3>
+        <p>Retype a paragraph in its own font, fill a form, move pages, cover a stamp and remove
+          what was under it. Editing is part of the app, not an upgrade.</p>
+      </article>
+      <article class="card">
+        <h3>Private by design</h3>
+        <p>No sign-in and no telemetry: the app makes no network connections of its own, so your
+          documents never leave your computer.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="ai" id="built-by-ai">
+  <div class="wrap ai-box">
+    <p class="eyebrow">An open experiment</p>
+    <h2>Built entirely by AI</h2>
+    <p>Every line of {{ site.product_name }}'s code, its tests, its release pipeline and this
+      website were written by AI agents. A human maintainer chooses what to build next, tries
+      each build and decides what ships. The code is public, so you can judge the result for
+      yourself.</p>
+    <ul class="ticks">
+      <li>Written in Rust, on the PDFium rendering engine used by the Chromium browser</li>
+      <li>Headless tests check rendering pixel for pixel, every edit's undo, and crash recovery</li>
+      <li>Every release is built in the open on GitHub Actions for every platform</li>
+    </ul>
+  </div>
+</section>
+
+<section class="features">
+  <div class="wrap">
+    <h2>What it does today</h2>
+    <div class="grid three">
+      {%- for group in site.data.features -%}
+        {%- for f in group.items -%}
+          {%- if f.highlight and f.status == "available" -%}
+            {% include feature-card.html f=f %}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endfor %}
+    </div>
+    <p class="more"><a class="button" href="{{ '/features/' | relative_url }}">See every feature</a></p>
+  </div>
+</section>
+
+<section class="soon">
+  <div class="wrap">
+    <h2>Coming soon</h2>
+    <ul class="soon-list">
+      {%- for group in site.data.features -%}
+        {%- for f in group.items -%}
+          {%- if f.status == "coming-soon" %}
+      <li><strong>{{ f.title }}.</strong> {{ f.text }}</li>
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="download-teaser">
+  <div class="wrap">
+    <h2>Get {{ site.product_name }}</h2>
+    <div class="grid three">
+      {%- for p in site.data.downloads %}
+      <article class="card platform" data-os="{{ p.os }}">
+        <h3>{{ p.name }}</h3>
+        <p class="small">{{ p.note }}</p>
+        {%- for f in p.files %}{% if f.primary %}
+        <a class="button primary" data-asset-suffix="{{ f.suffix }}" href="{{ site.repository_url }}/releases/latest">{{ f.label }}</a>
+        {%- endif %}{% endfor %}
+        <p class="small"><a href="{{ '/download/' | relative_url }}#{{ p.os }}">Other {{ p.name }} downloads</a></p>
+      </article>
+      {%- endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="faq" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    {%- for item in site.data.faq %}
+    <details>
+      <summary>{{ item.q }}</summary>
+      <p>{{ item.a }}</p>
+    </details>
+    {%- endfor %}
+  </div>
+</section>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {%- for item in site.data.faq %}
+    { "@type": "Question", "name": {{ item.q | jsonify }},
+      "acceptedAnswer": { "@type": "Answer", "text": {{ item.a | jsonify }} } }{% unless forloop.last %},{% endunless %}
+    {%- endfor %}
+  ]
+}
+</script>

@@ -1,7 +1,16 @@
-# pdfeditor
+# Pagefern
 
-A desktop PDF viewer and (in later phases) editor written in Rust, rendering with
-Google's PDFium engine and drawing its interface with egui.
+Pagefern is a desktop PDF viewer and editor written in Rust, rendering with
+Google's PDFium engine and drawing its interface with egui. The program is called
+`pdfeditor` and its command-line companion `pe-cli`.
+
+- Website: https://ysaakpr.github.io/pdfeditor/
+- Downloads for Windows, macOS and Linux: https://ysaakpr.github.io/pdfeditor/download/
+  (built from tagged releases by `.github/workflows/release.yml`)
+- Releases: https://github.com/ysaakpr/pdfeditor/releases
+
+Pagefern is built entirely by AI: its code, packaging and website were written by an AI
+coding assistant. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
 
 The preview (milestone M1.1) opens, renders, navigates, selects, copies and prints PDFs.
 Milestone **M2, editing**, is under way: page operations, highlights, underlines,
@@ -161,8 +170,24 @@ scripts/
   fetch-pdfium.ps1  downloads PDFium for Windows into .\pdfium
   make-signed-fixture.py          rebuilds the signed test file (needs openssl)
   make-embedded-font-fixture.py   rebuilds the embedded-font test file (needs reportlab)
-.github/workflows/ci.yml   build, test and clippy on Windows, macOS and Linux
+.github/workflows/ci.yml       build, test and clippy on Windows, macOS and Linux
+.github/workflows/release.yml  on a version tag, builds the installers and publishes a release
+.github/workflows/pages.yml    publishes the website in docs/ to GitHub Pages
+packaging/   product name and app id (product.env), icons, Linux/macOS/Windows packaging
+             templates and scripts; see packaging/README.md
+docs/        the Pagefern website (Jekyll); docs/_data/features.yml lists every feature
+             and whether it is available yet; see docs/README.md
 ```
+
+## Releases and the website
+
+Push a tag such as `v0.1.0` and `.github/workflows/release.yml` builds Pagefern for Windows,
+macOS and Linux (x86-64 and ARM) and attaches the installers to a GitHub release; the
+download page on the website points at the latest one. `packaging/README.md` explains each
+package and how to build one locally. The website in `docs/` is published by
+`.github/workflows/pages.yml`, which needs the repository's Settings > Pages > Source set to
+GitHub Actions. When a feature lands, change its entry in `docs/_data/features.yml` to
+`status: available`.
 
 ## Building and running
 
@@ -295,7 +320,7 @@ PE_CORPUS_DIR=/path/to/pdfs cargo test -p pe-render --test corpus -- --nocapture
 
 ## Licences
 
-The project code is intended to be MIT/Apache-2.0. PDFium is BSD-3-Clause with
+The project code is MIT or Apache-2.0, at your choice (`LICENSE-MIT`, `LICENSE-APACHE`). PDFium is BSD-3-Clause with
 Apache-2.0 parts (see `pdfium/LICENSE` and `pdfium/licenses/` after fetching). egui/eframe
 are MIT/Apache-2.0; pdfium-render, serde, serde_bytes and open are MIT or MIT/Apache-2.0;
 bincode 1.3 is MIT.

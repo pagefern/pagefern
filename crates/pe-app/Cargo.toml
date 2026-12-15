@@ -3,7 +3,9 @@ name = "pe-app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Desktop PDF viewer and editor (preview MVP)."
+homepage.workspace = true
+repository.workspace = true
+description = "Pagefern, a desktop PDF viewer and editor."
 
 [[bin]]
 name = "pdfeditor"

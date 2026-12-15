@@ -1,0 +1,54 @@
+# Download buttons. "suffix" is matched against the end of each file name in
+# the latest GitHub release, so it must follow the names that
+# packaging/scripts/package-*.sh give the files.
+- os: windows
+  name: Windows
+  note: Windows 10 and 11
+  files:
+    - label: Installer, Intel and AMD (x64)
+      suffix: -windows-x86_64-setup.exe
+      primary: true
+    - label: Installer, ARM64
+      suffix: -windows-aarch64-setup.exe
+    - label: Portable zip, x64
+      suffix: -windows-x86_64-portable.zip
+    - label: Portable zip, ARM64
+      suffix: -windows-aarch64-portable.zip
+
+- os: macos
+  name: macOS
+  note: macOS 11 Big Sur or later
+  files:
+    - label: Universal (Apple silicon and Intel)
+      suffix: -macos-universal.dmg
+      primary: true
+    - label: Apple silicon only
+      suffix: -macos-arm64.dmg
+    - label: Intel only
+      suffix: -macos-x86_64.dmg
+
+- os: linux
+  name: Linux
+  note: x86_64 and ARM64, glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and newer)
+  files:
+    - label: AppImage, x86_64 (any distribution)
+      suffix: -x86_64.AppImage
+      primary: true
+    - label: AppImage, ARM64
+      suffix: -aarch64.AppImage
+    - label: Debian and Ubuntu (.deb, amd64)
+      suffix: _amd64.deb
+    - label: Debian and Ubuntu (.deb, arm64)
+      suffix: _arm64.deb
+    - label: Fedora, RHEL, openSUSE (.rpm, x86_64)
+      suffix: .x86_64.rpm
+    - label: Fedora, RHEL, openSUSE (.rpm, aarch64)
+      suffix: .aarch64.rpm
+    - label: Arch Linux (x86_64)
+      suffix: -x86_64.pkg.tar.zst
+    - label: Arch Linux (aarch64)
+      suffix: -aarch64.pkg.tar.zst
+    - label: Portable tar.gz, x86_64
+      suffix: -linux-x86_64.tar.gz
+    - label: Portable tar.gz, aarch64
+      suffix: -linux-aarch64.tar.gz

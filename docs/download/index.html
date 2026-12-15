@@ -1,0 +1,67 @@
+---
+title: Download for Windows, macOS and Linux
+description: >-
+  Download the free, open source PDF viewer and editor: Windows installer and
+  portable zip, macOS universal disk image, and Linux AppImage, .deb, .rpm, Arch
+  and tar.gz packages for x86_64 and ARM64.
+permalink: /download/
+---
+<section class="page-head">
+  <div class="wrap">
+    <h1>Download {{ site.product_name }}</h1>
+    <p class="lede" data-latest-version>Every release is built on GitHub Actions for every platform.
+      The links below always point at the latest release.</p>
+    <p class="small"><a href="{{ site.repository_url }}/releases/latest">Release notes and checksums</a> ·
+      <a href="{{ site.repository_url }}/releases">Older releases</a></p>
+  </div>
+</section>
+
+{%- for p in site.data.downloads %}
+<section class="platform-section" id="{{ p.os }}" data-os="{{ p.os }}">
+  <div class="wrap">
+    <h2>{{ p.name }}</h2>
+    <p class="small">{{ p.note }}</p>
+    <ul class="files">
+      {%- for f in p.files %}
+      <li><a class="button{% if f.primary %} primary{% endif %}" data-asset-suffix="{{ f.suffix }}"
+             href="{{ site.repository_url }}/releases/latest">{{ f.label }}</a>
+          <span class="size small" data-size-for="{{ f.suffix }}"></span></li>
+      {%- endfor %}
+    </ul>
+    {%- if p.os == "windows" %}
+    <p>Run the installer, or unzip the portable version anywhere and start <code>pdfeditor.exe</code>.
+      While releases are not yet code-signed, Windows may show "Windows protected your PC": choose
+      <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+    {%- elsif p.os == "macos" %}
+    <p>Open the disk image and drag {{ site.product_name }} to Applications. While releases are not
+      yet notarised by Apple, the first time you open it right-click the app, choose
+      <strong>Open</strong>, then <strong>Open</strong> again. Or run:</p>
+    <pre><code>xattr -dr com.apple.quarantine "/Applications/{{ site.product_name }}.app"</code></pre>
+    {%- elsif p.os == "linux" %}
+    <p>Install the package for your distribution, or use the AppImage, which runs anywhere:</p>
+    <pre><code># Debian, Ubuntu, Mint, Pop!_OS
+sudo apt install ./{{ site.product_name | downcase }}_*.deb
+# Fedora, RHEL, Rocky, openSUSE
+sudo dnf install ./{{ site.product_name | downcase }}-*.rpm
+# Arch, Manjaro, EndeavourOS
+sudo pacman -U ./{{ site.product_name | downcase }}-*.pkg.tar.zst
+# AppImage, no install
+chmod +x {{ site.product_name }}-*.AppImage && ./{{ site.product_name }}-*.AppImage</code></pre>
+    <p>The packages install the <code>{{ site.product_name | downcase }}</code> command and a
+      <code>{{ site.product_name | downcase }}-cli</code> command-line tool.</p>
+    {%- endif %}
+  </div>
+</section>
+{%- endfor %}
+
+<section class="platform-section">
+  <div class="wrap">
+    <h2>Build from source</h2>
+    <p>You need Rust 1.95 or later. The build script downloads the PDFium library.</p>
+    <pre><code>git clone {{ site.repository_url }}.git
+cd {{ site.github_repo | split: '/' | last }}
+bash scripts/fetch-pdfium.sh
+cargo run --release -p pe-app</code></pre>
+    <p class="small">See the <a href="{{ site.repository_url }}#readme">README</a> for Windows steps and details.</p>
+  </div>
+</section>
