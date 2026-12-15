@@ -53,8 +53,9 @@ fn a_rectangle_is_copied_exactly_and_undone() {
     let after = svc.render_blocking(doc, 0, SCALE).unwrap();
     assert!(diff(&before, source, &after, dest) < 4.0, "copy matches: {}", diff(&before, source, &after, dest));
     assert!(diff(&before, source, &after, source) < 0.5, "the source is untouched");
-    // Text stays text: the copy is a picture, the original words are still there once.
-    assert_eq!(svc.search(doc, "short heading", false).unwrap().len(), 1);
+    // Drawn text is copied as text, so the copy is as sharp as the original
+    // at any zoom: the words are now found twice.
+    assert_eq!(svc.search(doc, "short heading", false).unwrap().len(), 2);
 
     svc.undo(doc).unwrap();
     assert_eq!(svc.render_blocking(doc, 0, SCALE).unwrap().pixels, before.pixels);
@@ -105,7 +106,8 @@ fn an_area_is_covered_with_clean_background_on_a_turned_page() {
     svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Rect, source: clean, dest: cover, feather: 1.0, redact: false }).unwrap();
     let after = svc.render_blocking(doc, 0, SCALE).unwrap();
     let inner = PageRect { x: cover.x + 1.5, y: cover.y + 1.5, w: cover.w - 3.0, h: cover.h - 3.0 };
-    assert!(diff(&after, inner, &before, PageRect { x: clean.x + 1.5, y: clean.y + 1.5, ..inner }) < 2.0);
+    let d = diff(&after, inner, &before, PageRect { x: clean.x + 1.5, y: clean.y + 1.5, ..inner });
+    assert!(d < 2.0);
 
     let dir = std::env::temp_dir().join(format!("pe-area-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -127,4 +129,60 @@ fn shapes_measure_coverage() {
     // Feathering widens the soft edge.
     assert!(AreaShape::Rect.coverage(3.0, 50.0, 100.0, 100.0, 8.0) < 1.0);
     assert_eq!(AreaShape::Rect.coverage(3.0, 50.0, 100.0, 100.0, 0.0), 1.0);
+}
+
+/// Mean difference, per channel, between pixel blocks of two renders, with
+/// a block's corner given in pixels.
+fn block_diff(a: &RgbaImage, (ax, ay): (usize, usize), b: &RgbaImage, (bx, by): (usize, usize), (w, h): (usize, usize)) -> f32 {
+    let mut total = 0u64;
+    for y in 0..h {
+        for x in 0..w {
+            let i = ((ay + y) * a.width as usize + ax + x) * 4;
+            let j = ((by + y) * b.width as usize + bx + x) * 4;
+            total += (0..3).map(|c| (a.pixels[i + c] as i32 - b.pixels[j + c] as i32).unsigned_abs() as u64).sum::<u64>();
+        }
+    }
+    total as f32 / (w * h * 3) as f32
+}
+
+#[test]
+fn a_scan_is_copied_and_patched_pixel_for_pixel() {
+    use pe_render::testpdf::{NOISY_SCAN_SCALE as S, build_noisy_scan};
+    let svc = service();
+    let doc = svc.open_bytes(build_noisy_scan(), None).unwrap().id;
+    let before = svc.render_blocking(doc, 0, S).unwrap();
+    // Positions off the scan's pixel grid on purpose: the copy snaps to it.
+    let source = PageRect { x: 20.3, y: 15.7, w: 80.2, h: 40.1 };
+    let dest = PageRect { x: 150.6, y: 110.2, w: 80.2, h: 40.1 };
+    let px = |v: f32| (v * S).round() as usize;
+    let size = (px(source.x + source.w) - px(source.x) - 2, px(source.y + source.h) - px(source.y) - 2);
+    let from = (px(source.x) + 1, px(source.y) + 1);
+    let to = (px(dest.x) + 1, px(dest.y) + 1);
+    assert!(block_diff(&before, from, &before, to, size) > 20.0, "the two places differ to start with");
+
+    svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Rect, source, dest, feather: 0.0, redact: false }).unwrap();
+    let after = svc.render_blocking(doc, 0, S).unwrap();
+    let d = block_diff(&before, from, &after, to, size);
+    assert!(d < 0.05, "the copy keeps the scan's own pixels: {d}");
+    svc.undo(doc).unwrap();
+
+    svc.edit(doc, EditOp::CoverArea { page: 0, shape: AreaShape::Rect, dest, patches: vec![source], soft: 0.0 }).unwrap();
+    let after = svc.render_blocking(doc, 0, S).unwrap();
+    let d = block_diff(&before, from, &after, to, size);
+    assert!(d < 0.05, "the patch keeps the scan's own pixels: {d}");
+}
+
+#[test]
+fn copied_text_stays_sharp_when_zoomed_in() {
+    let svc = service();
+    let doc = svc.open_bytes(build_paragraph(), None).unwrap().id;
+    let source = PageRect { x: 70.0, y: 52.0, w: 150.0, h: 26.0 };
+    let dest = PageRect { x: 300.0, y: 400.0, w: 150.0, h: 26.0 };
+    svc.edit(doc, EditOp::CopyArea { page: 0, shape: AreaShape::Rect, source, dest, feather: 0.0, redact: false }).unwrap();
+    // Far finer than any picture we'd store: only a copy of the drawing matches.
+    let zoom = 16.0;
+    let img = svc.render_blocking(doc, 0, zoom).unwrap();
+    let px = |v: f32| (v * zoom).round() as usize;
+    let d = block_diff(&img, (px(source.x), px(source.y)), &img, (px(dest.x), px(dest.y)), (px(source.w), px(source.h)));
+    assert!(d < 0.5, "copy matches the original at 1152 dpi: {d}");
 }

@@ -33,10 +33,9 @@ const FIELD_SIGNATURE: c_int = 7;
 const FIELD_FLAG_READONLY: c_int = 1;
 const FIELD_FLAG_COMBO_EDIT: c_int = 1 << 18;
 const RENDER_ANNOT: c_int = 0x01;
-/// Pixels per point for copied areas (288 dpi), before any enlargement.
+/// Pixels per point for small pictures standing in for letters (288 dpi).
 const COPY_SCALE: f32 = 4.0;
-/// Largest side of a copied area's picture, in pixels.
-const COPY_MAX_PX: f32 = 4096.0;
+const RENDER_NO_SMOOTH_IMAGE: c_int = 0x2000;
 
 /// Collects what PDFium writes during a save.
 #[repr(C)]
@@ -456,7 +455,7 @@ impl<'a> Session<'a> {
             }
             EditOp::CopyArea { page, shape, source, dest, feather, redact } => {
                 let doc = self.raw;
-                self.with_page(*page, |p| copy_area(b, doc, p, shape, *source, *dest, *feather, *redact))
+                self.with_page(*page, |p| copy_area(b, doc, p, *page as c_int, shape, *source, *dest, *feather, *redact))
             }
             EditOp::CoverArea { page, shape, dest, patches, soft } => {
                 let doc = self.raw;
@@ -756,29 +755,45 @@ fn replace_paragraph(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FPDF_
     Ok(())
 }
 
-/// Renders the shown-page area `area` at `scale` pixels per point into a new
-/// BGRA bitmap, on white. The caller destroys it.
-fn render_area(b: &dyn PdfiumLibraryBindings, p: FPDF_PAGE, area: PageRect, scale: f32) -> Result<(FPDF_BITMAP, c_int, c_int)> {
-    let (pw_pt, ph_pt) = (unsafe { b.FPDF_GetPageWidthF(p) }, unsafe { b.FPDF_GetPageHeightF(p) });
-    let (w, h) = ((area.w * scale).ceil().max(1.0) as c_int, (area.h * scale).ceil().max(1.0) as c_int);
+/// Renders the shown-page area `area` into a new w × h BGRA bitmap on white,
+/// so that the bitmap spans the area exactly (no rounding of its edges). The
+/// caller destroys it. With `grid`, the area's pixels line up one to one with
+/// that picture's own pixels, and they are copied unchanged.
+fn render_exact(b: &dyn PdfiumLibraryBindings, p: FPDF_PAGE, area: PageRect, w: c_int, h: c_int, grid: Option<&PixelGrid>) -> Result<FPDF_BITMAP> {
     let bitmap = unsafe { b.FPDFBitmap_Create(w, h, 1) };
     if bitmap.is_null() {
         return Err(RenderError::Pdfium("not enough memory to copy that area".into()));
     }
+    let (sx, sy) = (w as f32 / area.w, h as f32 / area.h);
+    // The page is first laid out as shown, in points from its top-left corner.
+    let mut m = FS_MATRIX { a: sx, b: 0.0, c: 0.0, d: sy, e: -area.x * sx, f: -area.y * sy };
+    if let Some(g) = grid {
+        // PDFium draws a picture over the whole pixels its corners touch, so
+        // a corner landing a hair past a pixel edge (rounding) stretches the
+        // picture by a pixel. Pull its corners a fiftieth of a pixel inside
+        // whole pixel edges; every pixel then maps onto exactly one.
+        let fit = |lo: f32, hi: f32, at: f32, s: f32| {
+            let (l, r) = (((lo - at) * s).round(), ((lo + hi - at) * s).round());
+            let a = (r - l - 0.04) / hi;
+            (a, l + 0.02 - lo * a)
+        };
+        (m.a, m.e) = fit(g.img.x, g.img.w, area.x, sx);
+        (m.d, m.f) = fit(g.img.y, g.img.h, area.y, sy);
+    }
+    let clip = FS_RECTF { left: 0.0, top: 0.0, right: w as f32, bottom: h as f32 };
+    let flags = RENDER_ANNOT | if grid.is_some() { RENDER_NO_SMOOTH_IMAGE } else { 0 };
     unsafe {
         b.FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xFFFF_FFFF);
-        b.FPDF_RenderPageBitmap(
-            bitmap,
-            p,
-            (-area.x * scale).round() as c_int,
-            (-area.y * scale).round() as c_int,
-            (pw_pt * scale).round() as c_int,
-            (ph_pt * scale).round() as c_int,
-            0,
-            RENDER_ANNOT,
-        );
+        b.FPDF_RenderPageBitmapWithMatrix(bitmap, p, &m, &clip, flags);
     }
-    Ok((bitmap, w, h))
+    Ok(bitmap)
+}
+
+/// Renders the shown-page area `area` at about `scale` pixels per point (the
+/// pixel grid spans the area exactly). The caller destroys the bitmap.
+fn render_area(b: &dyn PdfiumLibraryBindings, p: FPDF_PAGE, area: PageRect, scale: f32) -> Result<(FPDF_BITMAP, c_int, c_int)> {
+    let (w, h) = ((area.w * scale).round().max(1.0) as c_int, (area.h * scale).round().max(1.0) as c_int);
+    Ok((render_exact(b, p, area, w, h, None)?, w, h))
 }
 
 /// Makes an image object showing `bitmap` stretched over the shown-page
@@ -802,11 +817,114 @@ fn image_over(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, geom: &Geom, bi
     Ok(img)
 }
 
+/// A picture's pixel grid on the shown page: the corner of one pixel and the
+/// size of a pixel, in points.
+#[derive(Clone, Copy, Debug)]
+struct PixelGrid {
+    ox: f32,
+    oy: f32,
+    px: f32,
+    py: f32,
+    /// The whole picture, shown.
+    img: PageRect,
+}
+
+impl PixelGrid {
+    fn snap_x(&self, x: f32) -> f32 {
+        self.ox + ((x - self.ox) / self.px).round() * self.px
+    }
+
+    fn snap_y(&self, y: f32) -> f32 {
+        self.oy + ((y - self.oy) / self.py).round() * self.py
+    }
+
+    /// `r` moved and sized to whole pixels of the grid (at least one).
+    fn snap(&self, r: PageRect) -> PageRect {
+        let (x0, y0) = (self.snap_x(r.x), self.snap_y(r.y));
+        let x1 = self.snap_x(r.x + r.w).max(x0 + self.px);
+        let y1 = self.snap_y(r.y + r.h).max(y0 + self.py);
+        PageRect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+    }
+
+    /// Pixels across and down `r`, once snapped.
+    fn count(&self, r: PageRect) -> (c_int, c_int) {
+        ((r.w / self.px).round().max(1.0) as c_int, (r.h / self.py).round().max(1.0) as c_int)
+    }
+}
+
+/// Shown point of PDF user-space point (x, y).
+fn shown_point(geom: &Geom, x: f32, y: f32) -> (f32, f32) {
+    geom.rot.to_display(geom.w0, geom.h0, x, geom.h0 - y)
+}
+
+/// The pixel grid of the finest upright picture on the page that lies under
+/// `area` (a scan, say), if there is one. Copying on that grid, one pixel to
+/// one, keeps its pixels exactly as they are.
+fn picture_grid(b: &dyn PdfiumLibraryBindings, p: FPDF_PAGE, geom: &Geom, area: PageRect) -> Option<PixelGrid> {
+    let mut best: Option<PixelGrid> = None;
+    let n = unsafe { b.FPDFPage_CountObjects(p) };
+    for i in 0..n {
+        let o = unsafe { b.FPDFPage_GetObject(p, i) };
+        if o.is_null() || unsafe { b.FPDFPageObj_GetType(o) } != PAGEOBJ_IMAGE {
+            continue;
+        }
+        let (mut l, mut bt, mut r, mut t) = (0f32, 0f32, 0f32, 0f32);
+        if unsafe { b.FPDFPageObj_GetBounds(o, &mut l, &mut bt, &mut r, &mut t) } == 0 {
+            continue;
+        }
+        let s = geom.rect_from_pdf(l, bt, r, t);
+        if s.x >= area.x + area.w || s.y >= area.y + area.h || s.x + s.w <= area.x || s.y + s.h <= area.y {
+            continue;
+        }
+        let (mut pw, mut ph) = (0u32, 0u32);
+        let mut m = FS_MATRIX { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: 0.0, f: 0.0 };
+        if unsafe { b.FPDFImageObj_GetImagePixelSize(o, &mut pw, &mut ph) } == 0 || pw == 0 || ph == 0 || unsafe { b.FPDFPageObj_GetMatrix(o, &mut m) } == 0 {
+            continue;
+        }
+        // Image space is a unit square; pixel (0, 0) sits at its top-left.
+        let corner = shown_point(geom, m.c + m.e, m.d + m.f);
+        let along = shown_point(geom, m.a + m.c + m.e, m.b + m.d + m.f);
+        let down = shown_point(geom, m.e, m.f);
+        let (ax, ay) = (along.0 - corner.0, along.1 - corner.1);
+        let (dx, dy) = (down.0 - corner.0, down.1 - corner.1);
+        let flat = |v: f32, len: f32| v.abs() <= len * 1e-3;
+        let (px, py) = if flat(ay, ax.abs()) && flat(dx, dy.abs()) {
+            (ax.abs() / pw as f32, dy.abs() / ph as f32)
+        } else if flat(ax, ay.abs()) && flat(dy, dx.abs()) {
+            (dx.abs() / ph as f32, ay.abs() / pw as f32)
+        } else {
+            continue; // turned at an angle: no grid to line up with
+        };
+        if !(0.01..=4.0).contains(&px) || !(0.01..=4.0).contains(&py) {
+            continue;
+        }
+        if best.is_none_or(|g| px * py < g.px * g.py) {
+            let (xs, ys) = ([corner.0, along.0, down.0], [corner.1, along.1, down.1]);
+            let (x0, y0) = (xs.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MAX, f32::min));
+            let (x1, y1) = (xs.iter().copied().fold(f32::MIN, f32::max), ys.iter().copied().fold(f32::MIN, f32::max));
+            best = Some(PixelGrid { ox: corner.0, oy: corner.1, px, py, img: PageRect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } });
+        }
+    }
+    best
+}
+
+/// Pixels per point to use for an area with no picture under it, and the
+/// largest picture to make, in pixels.
+const VECTOR_SCALE: f32 = 8.0;
+const COPY_MAX_PIXELS: f32 = 16_000_000.0;
+
+/// About `want` pixels per point, lowered if an area of `w` × `h` points
+/// would need more pixels than we allow.
+fn budget_scale(want: f32, w: f32, h: f32) -> f32 {
+    want.min((COPY_MAX_PIXELS / (w * h).max(1.0)).sqrt())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn copy_area(
     b: &dyn PdfiumLibraryBindings,
     doc: FPDF_DOCUMENT,
     p: FPDF_PAGE,
+    index: c_int,
     shape: &AreaShape,
     source: PageRect,
     dest: PageRect,
@@ -817,11 +935,193 @@ fn copy_area(
         return Err(RenderError::Pdfium("the area is too small".into()));
     }
     let geom = Geom::of(b, p);
-    // Enough pixels that the placed picture is as sharp as the page around it.
-    let enlarge = (dest.w / source.w).max(dest.h / source.h).max(1.0);
-    let scale = (COPY_SCALE * enlarge).min(COPY_MAX_PX / source.w.max(source.h));
+    let (kx, ky) = (dest.w / source.w, dest.h / source.h);
+    if let Some(g) = picture_grid(b, p, &geom, source) {
+        let (w, h) = g.count(g.snap(source));
+        if (w as f32) * (h as f32) <= COPY_MAX_PIXELS {
+            // Take whole pixels of the picture, one to one, and put them back
+            // on the same grid when the size is unchanged, so they line up
+            // with the pixels around them.
+            let src = g.snap(source);
+            let mut dst = PageRect { x: dest.x + (src.x - source.x) * kx, y: dest.y + (src.y - source.y) * ky, w: src.w * kx, h: src.h * ky };
+            if (kx - 1.0).abs() < 0.01 && (ky - 1.0).abs() < 0.01 {
+                dst = PageRect { x: g.snap_x(dst.x), y: g.snap_y(dst.y), w: src.w, h: src.h };
+            }
+            let bitmap = render_exact(b, p, src, w, h, Some(&g))?;
+            return place_patch(b, doc, p, &geom, shape, dst, (bitmap, w, h), feather / g.px, redact);
+        }
+    }
+    // Drawn content: copy the drawing itself where we can.
+    if !redact && copy_vector(b, doc, p, index, &geom, shape, source, dest, feather)? {
+        return Ok(());
+    }
+    // Otherwise enough pixels that the copy stays sharp when zoomed in.
+    let scale = budget_scale(VECTOR_SCALE * kx.max(ky).max(1.0), source.w, source.h);
     let (bitmap, w, h) = render_area(b, p, source, scale)?;
-    place_patch(b, doc, p, &geom, shape, dest, (bitmap, w, h), feather * scale, redact)
+    place_patch(b, doc, p, &geom, shape, dest, (bitmap, w, h), feather * w as f32 / source.w, redact)
+}
+
+const PAGEOBJ_FORM: c_int = 5;
+const FILL_WINDING: c_int = 2;
+const ANNOT_LINK: c_int = 2;
+const ANNOT_POPUP: c_int = 16;
+
+/// Whether `obj`, or anything inside it if it is a group, is a picture.
+fn holds_picture(b: &dyn PdfiumLibraryBindings, obj: FPDF_PAGEOBJECT, depth: u32) -> bool {
+    match unsafe { b.FPDFPageObj_GetType(obj) } {
+        PAGEOBJ_IMAGE => true,
+        PAGEOBJ_FORM if depth < 8 => {
+            let n = unsafe { b.FPDFFormObj_CountObjects(obj) }.max(0);
+            (0..n).any(|i| {
+                let o = unsafe { b.FPDFFormObj_GetObject(obj, i as c_ulong) };
+                !o.is_null() && holds_picture(b, o, depth + 1)
+            })
+        }
+        _ => false,
+    }
+}
+
+/// `r` on the shown page as a PDF user-space box: (left, bottom, right, top).
+fn pdf_box(geom: &Geom, r: PageRect) -> (f32, f32, f32, f32) {
+    let (ax, ay) = geom.to_pdf(r.x, r.y);
+    let (bx, by) = geom.to_pdf(r.x + r.w, r.y + r.h);
+    (ax.min(bx), ay.min(by), ax.max(bx), ay.max(by))
+}
+
+/// Copies `source` to `dest` as the page's own drawing, so text stays text
+/// and lines stay lines, as sharp as the original at any zoom. Returns false,
+/// having changed nothing, where that can't be done faithfully: a page with
+/// pictures (the copy would carry a second copy of each), or annotations such
+/// as filled-in fields over the area. Those areas are copied as pixels.
+#[allow(clippy::too_many_arguments)]
+fn copy_vector(
+    b: &dyn PdfiumLibraryBindings,
+    doc: FPDF_DOCUMENT,
+    p: FPDF_PAGE,
+    index: c_int,
+    geom: &Geom,
+    shape: &AreaShape,
+    source: PageRect,
+    dest: PageRect,
+    feather: f32,
+) -> Result<bool> {
+    let n = unsafe { b.FPDFPage_CountObjects(p) };
+    if (0..n).any(|i| {
+        let o = unsafe { b.FPDFPage_GetObject(p, i) };
+        !o.is_null() && holds_picture(b, o, 0)
+    }) {
+        return Ok(false);
+    }
+    let (sl, sb, sr, st) = pdf_box(geom, source);
+    for i in 0..unsafe { b.FPDFPage_GetAnnotCount(p) } {
+        let a = unsafe { b.FPDFPage_GetAnnot(p, i) };
+        if a.is_null() {
+            continue;
+        }
+        let kind = unsafe { b.FPDFAnnot_GetSubtype(a) } as c_int;
+        let mut r = FS_RECTF { left: 0.0, bottom: 0.0, right: 0.0, top: 0.0 };
+        let got = unsafe { b.FPDFAnnot_GetRect(a, &mut r) } != 0;
+        unsafe { b.FPDFPage_CloseAnnot(a) };
+        let (l, rt) = (r.left.min(r.right), r.left.max(r.right));
+        let (bt, t) = (r.bottom.min(r.top), r.bottom.max(r.top));
+        if got && kind != ANNOT_LINK && kind != ANNOT_POPUP && l < sr && rt > sl && bt < st && t > sb {
+            return Ok(false);
+        }
+    }
+    let (sw, sh) = (sr - sl, st - sb);
+    // Snapshot the page as a group in a scratch document, then put it on a
+    // scratch page the size of the source area: a group made from that page
+    // shows only what lies inside the area.
+    let scratch = unsafe { b.FPDF_CreateNewDocument() };
+    if scratch.is_null() {
+        return Ok(false);
+    }
+    let made = (|| {
+        let x1 = unsafe { b.FPDF_NewXObjectFromPage(scratch, doc, index) };
+        if x1.is_null() {
+            return None;
+        }
+        let whole = unsafe { b.FPDF_NewFormObjectFromXObject(x1) };
+        unsafe { b.FPDF_CloseXObject(x1) };
+        if whole.is_null() {
+            return None;
+        }
+        let tp = unsafe { b.FPDFPage_New(scratch, 0, sw as f64, sh as f64) };
+        if tp.is_null() {
+            unsafe { b.FPDFPageObj_Destroy(whole) };
+            return None;
+        }
+        let m = FS_MATRIX { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: -sl, f: -sb };
+        let ok = unsafe { b.FPDFPageObj_SetMatrix(whole, &m) } != 0;
+        unsafe { b.FPDFPage_InsertObject(tp, whole) };
+        let ok = ok && unsafe { b.FPDFPage_GenerateContent(tp) } != 0;
+        unsafe { b.FPDF_ClosePage(tp) };
+        if !ok {
+            return None;
+        }
+        let x2 = unsafe { b.FPDF_NewXObjectFromPage(doc, scratch, 0) };
+        if x2.is_null() {
+            return None;
+        }
+        let part = unsafe { b.FPDF_NewFormObjectFromXObject(x2) };
+        unsafe { b.FPDF_CloseXObject(x2) };
+        (!part.is_null()).then_some(part)
+    })();
+    unsafe { b.FPDF_CloseDocument(scratch) };
+    let Some(part) = made else { return Ok(false) };
+
+    // For a shape other than a plain rectangle, keep what was at the
+    // destination outside the shape: a picture of it, see-through inside.
+    let plain = matches!(shape, AreaShape::Rect) && feather < 0.01;
+    let frame = if plain {
+        None
+    } else {
+        let scale = budget_scale(VECTOR_SCALE, dest.w, dest.h);
+        let made = render_area(b, p, dest, scale).and_then(|(bm, w, h)| {
+            unsafe {
+                let buf = b.FPDFBitmap_GetBuffer(bm) as *mut u8;
+                let stride = b.FPDFBitmap_GetStride(bm) as usize;
+                let soft = feather * w as f32 / dest.w;
+                for y in 0..h as usize {
+                    // SAFETY: the bitmap is h rows of `stride` bytes, 4 bytes a pixel.
+                    let row = std::slice::from_raw_parts_mut(buf.add(y * stride), w as usize * 4);
+                    for x in 0..w as usize {
+                        let inside = shape.coverage(x as f32 + 0.5, y as f32 + 0.5, w as f32, h as f32, soft);
+                        row[x * 4 + 3] = ((1.0 - inside) * 255.0).round() as u8;
+                    }
+                }
+            }
+            image_over(b, doc, geom, bm, dest)
+        });
+        match made {
+            Ok(img) => Some(img),
+            Err(e) => {
+                unsafe { b.FPDFPageObj_Destroy(part) };
+                return Err(e);
+            }
+        }
+    };
+    let (dl, db, dr, dt) = pdf_box(geom, dest);
+    let m = FS_MATRIX { a: (dr - dl) / sw, b: 0.0, c: 0.0, d: (dt - db) / sh, e: dl, f: db };
+    // The copy brings its paper too: white under it, so it hides what was at
+    // the destination just as the source area shows nothing behind it.
+    let paper = unsafe { b.FPDFPageObj_CreateNewRect(dl, db, dr - dl, dt - db) };
+    unsafe {
+        if !paper.is_null() {
+            b.FPDFPageObj_SetFillColor(paper, 255, 255, 255, 255);
+            b.FPDFPath_SetDrawMode(paper, FILL_WINDING, 0);
+            b.FPDFPage_InsertObject(p, paper);
+        }
+        b.FPDFPageObj_SetMatrix(part, &m);
+        b.FPDFPage_InsertObject(p, part);
+        if let Some(img) = frame {
+            b.FPDFPage_InsertObject(p, img);
+        }
+    }
+    if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
+        return Err(RenderError::Pdfium("could not write the page".into()));
+    }
+    Ok(true)
 }
 
 /// Covers `dest` with `patches` repeated (see [`crate::patch`]), removing
@@ -842,28 +1142,53 @@ fn cover_area(
         return Err(RenderError::Pdfium("use at most 16 patches".into()));
     }
     let geom = Geom::of(b, p);
-    let scale = COPY_SCALE.min(COPY_MAX_PX / dest.w.max(dest.h));
+    // On a scan, work in the scan's own pixels so the patches carry its grain
+    // unchanged; elsewhere, at a fine fixed scale.
+    let grid = picture_grid(b, p, &geom, dest).filter(|g| {
+        let (w, h) = g.count(g.snap(dest));
+        (w as f32) * (h as f32) <= COPY_MAX_PIXELS
+    });
+    let (dest, w, h) = match grid {
+        Some(g) => {
+            let d = g.snap(dest);
+            let (w, h) = g.count(d);
+            (d, w, h)
+        }
+        None => {
+            let scale = budget_scale(VECTOR_SCALE, dest.w, dest.h);
+            (dest, (dest.w * scale).round().max(1.0) as c_int, (dest.h * scale).round().max(1.0) as c_int)
+        }
+    };
+    let (sx, sy) = (w as f32 / dest.w, h as f32 / dest.h);
     let mut pictures: Vec<(usize, usize, Vec<u8>)> = Vec::new();
     for &r in patches {
         // A patch bigger than the area is only used up to the area's size.
         let r = PageRect { w: r.w.min(dest.w), h: r.h.min(dest.h), ..r };
-        let (bm, w, h) = render_area(b, p, r, scale)?;
-        let mut px = vec![0u8; w as usize * h as usize * 4];
+        let (r, pw, ph) = match grid {
+            Some(g) => {
+                let r = g.snap(r);
+                let (pw, ph) = g.count(r);
+                (r, pw.min(w), ph.min(h))
+            }
+            None => (r, (r.w * sx).round().max(1.0) as c_int, (r.h * sy).round().max(1.0) as c_int),
+        };
+        let r = PageRect { w: pw as f32 / sx, h: ph as f32 / sy, ..r };
+        let bm = render_exact(b, p, r, pw, ph, grid.as_ref())?;
+        let mut px = vec![0u8; pw as usize * ph as usize * 4];
         unsafe {
             let buf = b.FPDFBitmap_GetBuffer(bm) as *const u8;
             let stride = b.FPDFBitmap_GetStride(bm) as usize;
-            for y in 0..h as usize {
-                // SAFETY: the bitmap is h rows of `stride` bytes, 4 bytes a pixel.
-                let row = std::slice::from_raw_parts(buf.add(y * stride), w as usize * 4);
-                px[y * w as usize * 4..][..w as usize * 4].copy_from_slice(row);
+            for y in 0..ph as usize {
+                // SAFETY: the bitmap is ph rows of `stride` bytes, 4 bytes a pixel.
+                let row = std::slice::from_raw_parts(buf.add(y * stride), pw as usize * 4);
+                px[y * pw as usize * 4..][..pw as usize * 4].copy_from_slice(row);
             }
             b.FPDFBitmap_Destroy(bm);
         }
-        pictures.push((w as usize, h as usize, px));
+        pictures.push((pw as usize, ph as usize, px));
     }
-    let (w, h) = ((dest.w * scale).ceil().max(1.0) as c_int, (dest.h * scale).ceil().max(1.0) as c_int);
     let list: Vec<crate::patch::Patch> = pictures.iter().map(|(w, h, px)| crate::patch::Patch { width: *w, height: *h, pixels: px }).collect();
-    let seam = (crate::patch::seam_width(soft) * scale).round() as usize;
+    let seam = (crate::patch::seam_width(soft) * sx).round() as usize;
     let filled = crate::patch::tile(&list, w as usize, h as usize, seam);
     let bitmap = unsafe { b.FPDFBitmap_Create(w, h, 1) };
     if bitmap.is_null() {
@@ -878,7 +1203,7 @@ fn cover_area(
             row.copy_from_slice(&filled[y * w as usize * 4..][..w as usize * 4]);
         }
     }
-    place_patch(b, doc, p, &geom, shape, dest, (bitmap, w, h), soft * scale, true)
+    place_patch(b, doc, p, &geom, shape, dest, (bitmap, w, h), soft * sx, true)
 }
 
 /// Cuts `shape` out of a w × h BGRA picture (softening its edge by `soft`

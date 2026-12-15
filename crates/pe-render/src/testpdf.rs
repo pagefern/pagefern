@@ -296,3 +296,30 @@ pub fn build_scan() -> Vec<u8> {
     o[6] = stream_bytes(&format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8"), &pixels);
     write_objects(&o, 1, None)
 }
+
+/// Pixels per point of the picture in [`build_noisy_scan`] (300 dpi).
+pub const NOISY_SCAN_SCALE: f32 = 300.0 / 72.0;
+
+/// A small "scan" with grain: a 288 × 216 point page that is one 300 dpi
+/// greyscale picture of random noise with dark bars, so any blurring or
+/// shifting of its pixels shows.
+pub fn build_noisy_scan() -> Vec<u8> {
+    let (w, h) = ((288.0 * NOISY_SCAN_SCALE).round() as usize, (216.0 * NOISY_SCAN_SCALE).round() as usize);
+    let mut seed: u32 = 12345;
+    let mut pixels = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let grain = 190 + (seed >> 26) as u8; // 190..253
+            let bar = (y / 25) % 3 == 1 && (x / 17) % 2 == 0;
+            pixels[y * w + x] = if bar { grain / 5 } else { grain };
+        }
+    }
+    let mut o: Vec<Vec<u8>> = vec![Vec::new(); 6];
+    o[1] = b"<< /Type /Catalog /Pages 2 0 R >>".to_vec();
+    o[2] = b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec();
+    o[3] = b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 288 216] /Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>".to_vec();
+    o[4] = stream("", "q 288 0 0 216 0 0 cm /Im1 Do Q\n");
+    o[5] = stream_bytes(&format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8"), &pixels);
+    write_objects(&o, 1, None)
+}

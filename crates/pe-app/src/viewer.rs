@@ -1411,8 +1411,13 @@ impl Viewer {
             // ---- drawing ----
             let mut wanted: Vec<TileKey> = Vec::new();
             for &(p, screen) in &page_screens {
-                painter.rect_filled(screen.translate(Vec2::new(2.0, 3.0)), 2.0, Color32::from_black_alpha(60));
+                // A soft shadow all round and a thin border on every side, so
+                // each page's edge shows clearly against the canvas. The border
+                // sits just outside the page, where page pictures never reach.
+                painter.rect_filled(screen.expand(3.0).translate(Vec2::new(0.0, 1.0)), 4.0, Color32::from_black_alpha(28));
+                painter.rect_filled(screen.expand(1.5).translate(Vec2::new(0.0, 0.5)), 2.0, Color32::from_black_alpha(40));
                 painter.rect_filled(screen, 0.0, Color32::WHITE);
+                painter.rect_stroke(screen, 0.0, Stroke::new(1.5, Color32::from_gray(150)), StrokeKind::Outside);
 
                 // Low-resolution placeholder, stretched, until sharp tiles land.
                 if let Some(t) = self.thumbs.get(&p) {

@@ -13,7 +13,8 @@ plan document for the roadmap.
 
 - Open a PDF from the toolbar, with Ctrl+O, by drag and drop, or from the command line
 - Password-protected files (asks for the password)
-- Continuous scrolling, or two pages side by side ("Two pages")
+- Continuous scrolling, or two pages side by side ("Two pages"). Each page has a thin border
+  on all four sides and a soft shadow, so its edges stand out from the background
 - Zoom from 10 % to 3200 %: buttons, typed percentage, Ctrl+wheel or pinch (anchored at the
   pointer), Fit width, Fit page, 100 %
 - Sharp rendering at every zoom: pages are drawn in 512 px tiles on a background thread,
@@ -71,16 +72,23 @@ plan document for the roadmap.
   and drag around part of a page. An orange copy appears beside it: drag it into place and
   drag its corner handles to resize it (Shift stretches it freely). Zoom in as far as you
   like to line it up; positions are kept in page units, so zooming never moves anything.
-  Place copy (or Enter) writes it into the page as a picture, sharp enough to enlarge up to
-  four times
+  Place copy (or Enter) writes it into the page, matching the original exactly:
+  - on a scan, the copy takes whole pixels of the scan, one to one, and puts them back on
+    the scan's own pixel grid, so grain, blur and colour are unchanged
+  - on a drawn page (real text and lines, no pictures), the copy is the drawing itself, so
+    it stays as sharp as the original at any zoom and its text can be found and selected.
+    Letters cut by the area's edge are still found whole by search
+  - elsewhere (a page mixing pictures and drawing, or a filled-in field under the area) it
+    is a picture at 576 dpi
 - Cover area: press Cover area, pick a shape, and drag around something to hide (a stamp, a
   smudge, a word). An orange patch appears beside it: drag it onto clean background, and the
   page shows the blue area covered with that background as you move it. A patch smaller
   than the area repeats to fill it, each repeat taken from a different spot inside the
   patch and every other one mirrored, so no obvious grid shows; + Patch adds more patches
   from other clean spots and the repeats mix them. Smoothing (in points) blends the seams
-  between repeats and the edge of the area into the page. Cover (or Enter) writes it into
-  the page. Covering removes what is underneath: letters under the area leave the page's
+  between repeats and the edge of the area into the page. On a scan, patches are cut from
+  the scan's own pixels on its pixel grid, so the cover carries the same grain and
+  sharpness as the paper around it. Cover (or Enter) writes it into the page. Covering removes what is underneath: letters under the area leave the page's
   text (the letters around them keep their places) and the pixels of pictures under it are
   painted over, so covered text can't be found, selected or copied any more
 - Edit history: every change is listed in the pane, newest first. Pick one, or click it on
@@ -269,7 +277,9 @@ back, filling every kind of form field (with undo and save), refusing read-only 
 signature fields, replacing a line of text in place, finding letters an embedded font
 lacks, finding paragraphs and rewrapping one to its width, adding upright text on turned
 pages, copying or covering areas in each shape (pixel checks that the copy matches its source,
-that corners outside an oval stay see-through, and that a cover survives a save), covered
+that corners outside an oval stay see-through, and that a cover survives a save), a
+copy and a patch on a grainy 300 dpi scan matching their source pixel for pixel, copied
+text matching the original at 1,152 dpi, covered
 text gone from search after a save, repeated patches blending without visible seams,
 duplicating, inserting from another file, cropping (also turned pages) and saving pages as
 a new file, many-page changes undone in one step, and changing or taking out an earlier
