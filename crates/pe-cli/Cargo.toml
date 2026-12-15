@@ -1,0 +1,14 @@
+[package]
+name = "pe-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Headless companion tool: inspect, render, search PDFs."
+
+[[bin]]
+name = "pe-cli"
+path = "src/main.rs"
+
+[dependencies]
+pe-render = { path = "../pe-render" }
+anyhow.workspace = true

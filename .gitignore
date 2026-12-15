@@ -1,0 +1,4 @@
+target/
+pdfium/
+*.png
+!docs/*.png

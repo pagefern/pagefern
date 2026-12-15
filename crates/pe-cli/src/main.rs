@@ -1,0 +1,407 @@
+//! `pe-cli`: headless access to the rendering path.
+//!
+//! ```text
+//! pe-cli info   <file.pdf> [--password PW]
+//! pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]
+//! pe-cli text   <file.pdf> --page N
+//! pe-cli search <file.pdf> <query> [--case]
+//! pe-cli sample <out.pdf> [--pages N] [--form | --paragraph]
+//! pe-cli fields <file.pdf>
+//! pe-cli paragraphs <file.pdf> [--page N]
+//! pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE]
+//!               [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW]
+//!               [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT]
+//!               [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]]
+//!               [--cover PAGE:SHAPE:X,Y,W,H:FROMX,FROMY] [--full]
+//! ```
+//!
+//! `edit` applies the changes in the order given and saves incrementally
+//! (the input's bytes, then the changes), or as a fresh file with `--full`.
+//! `--fill` takes text for text fields, `on` or `off` for check boxes, the
+//! option's label for combo and list boxes, and the button's number (1, 2,
+//! ...) for a radio group. `--replace` changes the first piece of text that
+//! contains OLD, keeping its font; it warns when the file's copy of the font
+//! lacks some of the new letters. `--paragraph` does the same for the first
+//! paragraph containing OLD and rewraps it to its width (`\n` breaks a line).
+//!
+//! Positions are in points from the page's top-left corner, as the page is
+//! shown. `--add-text` writes 12 pt Helvetica, black, with X,Y the top-left
+//! of the first line. `--copy-area` copies the rectangle X,Y,W,H in SHAPE
+//! (`rect`, `round` or `oval`) to DX,DY, at the size DW,DH if given.
+//! `--cover` hides the rectangle under a patch of the same size and shape
+//! taken from FROMX,FROMY, with a 1 pt soft edge. Covered text is hidden,
+//! not removed: it can still be selected and found.
+
+use anyhow::{bail, Context, Result};
+use pe_render::{testpdf, AreaShape, DocId, EditOp, FieldKind, FieldValue, MarkupKind, PageRect, RenderService, SaveMode, StdFont};
+use std::path::PathBuf;
+use std::time::Instant;
+
+fn usage() -> ! {
+    eprintln!(
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FROMX,FROMY] [--full]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+    );
+    std::process::exit(2)
+}
+
+struct Args {
+    positional: Vec<String>,
+    flags: Vec<(String, Option<String>)>,
+}
+
+impl Args {
+    fn parse() -> Self {
+        let mut positional = Vec::new();
+        let mut flags = Vec::new();
+        let mut it = std::env::args().skip(1).peekable();
+        while let Some(a) = it.next() {
+            if let Some(name) = a.strip_prefix("--") {
+                let first = positional.first().map(String::as_str);
+                let takes_value = !(matches!(name, "case" | "full" | "form") || (name == "paragraph" && first == Some("sample")));
+                let v = if takes_value { it.next() } else { None };
+                flags.push((name.to_owned(), v));
+            } else {
+                positional.push(a);
+            }
+        }
+        Self { positional, flags }
+    }
+    fn flag(&self, name: &str) -> Option<&str> {
+        self.flags.iter().find(|(n, _)| n == name).and_then(|(_, v)| v.as_deref())
+    }
+    fn has(&self, name: &str) -> bool {
+        self.flags.iter().any(|(n, _)| n == name)
+    }
+}
+
+/// Parses "1,3-5" (1-based) into zero-based page indices.
+fn parse_pages(spec: &str, count: usize) -> Result<Vec<usize>> {
+    let mut out = Vec::new();
+    for part in spec.split(',').filter(|s| !s.is_empty()) {
+        let (a, b) = match part.split_once('-') {
+            Some((a, b)) => (a.trim().parse::<usize>()?, b.trim().parse::<usize>()?),
+            None => {
+                let n = part.trim().parse::<usize>()?;
+                (n, n)
+            }
+        };
+        if a == 0 || b < a || b > count {
+            bail!("page range {part} is outside 1-{count}");
+        }
+        out.extend((a - 1)..b);
+    }
+    Ok(out)
+}
+
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let Some(cmd) = args.positional.first().map(String::as_str) else { usage() };
+
+    if cmd == "sample" {
+        let out = args.positional.get(1).unwrap_or_else(|| usage());
+        if args.has("form") {
+            std::fs::write(out, testpdf::build_form())?;
+            println!("wrote {out} (a one-page form)");
+            return Ok(());
+        }
+        if args.has("paragraph") {
+            std::fs::write(out, testpdf::build_paragraph())?;
+            println!("wrote {out} (a page with a heading and a paragraph)");
+            return Ok(());
+        }
+        let n: usize = args.flag("pages").unwrap_or("10").parse()?;
+        std::fs::write(out, testpdf::build(&testpdf::letter_pages(n), true))?;
+        println!("wrote {out} ({n} pages)");
+        return Ok(());
+    }
+
+    let file = PathBuf::from(args.positional.get(1).unwrap_or_else(|| usage()));
+    let svc = RenderService::start(None).context("starting PDFium")?;
+    let t0 = Instant::now();
+    let info = svc
+        .open_file(&file, args.flag("password").map(str::to_owned))
+        .with_context(|| format!("opening {}", file.display()))?;
+    let open_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+    match cmd {
+        "info" => {
+            println!("file:   {}", file.display());
+            println!("title:  {}", info.title.as_deref().unwrap_or("-"));
+            println!("pages:  {}", info.page_count);
+            if info.signature_count > 0 {
+                println!("signed: {} signature(s)", info.signature_count);
+            }
+            println!("opened in {open_ms:.1} ms");
+            for (i, s) in info.page_sizes.iter().enumerate().take(20) {
+                println!(
+                    "  page {:>4}: {:.1} x {:.1} pt ({:.0} x {:.0} mm)",
+                    i + 1,
+                    s.width,
+                    s.height,
+                    s.width / 72.0 * 25.4,
+                    s.height / 72.0 * 25.4
+                );
+            }
+            if info.page_count > 20 {
+                println!("  ... {} more", info.page_count - 20);
+            }
+            if !info.outline.is_empty() {
+                println!("outline:");
+                for o in &info.outline {
+                    let target = o.page.map(|p| format!("p.{}", p + 1)).unwrap_or_default();
+                    println!("  {}{} {}", "  ".repeat(o.depth), o.title, target);
+                }
+            }
+        }
+        "render" => {
+            let dpi: f32 = args.flag("dpi").unwrap_or("150").parse()?;
+            let out = PathBuf::from(args.flag("out").unwrap_or("."));
+            std::fs::create_dir_all(&out)?;
+            let pages = match args.flag("pages") {
+                Some(spec) => parse_pages(spec, info.page_count)?,
+                None => (0..info.page_count).collect(),
+            };
+            let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("page");
+            for p in pages {
+                let t = Instant::now();
+                let img = svc.render_blocking(info.id, p, dpi / 72.0)?;
+                let ms = t.elapsed().as_secs_f64() * 1000.0;
+                let path = out.join(format!("{stem}-{:04}.png", p + 1));
+                img.save_png(&path)?;
+                println!("page {:>4}: {}x{} px in {ms:.1} ms -> {}", p + 1, img.width, img.height, path.display());
+            }
+        }
+        "text" => {
+            let page: usize = args.flag("page").unwrap_or("1").parse()?;
+            if page == 0 || page > info.page_count {
+                bail!("page {page} is outside 1-{}", info.page_count);
+            }
+            println!("{}", svc.page_text(info.id, page - 1)?);
+        }
+        "search" => {
+            let q = args.positional.get(2).unwrap_or_else(|| usage());
+            let hits = svc.search(info.id, q, args.has("case"))?;
+            for h in &hits {
+                let r = h.rects.first();
+                match r {
+                    Some(r) => println!("page {:>4}  at ({:.0}, {:.0}) pt", h.page + 1, r.x, r.y),
+                    None => println!("page {:>4}", h.page + 1),
+                }
+            }
+            println!("{} match(es)", hits.len());
+        }
+        "fields" => {
+            for page in 0..info.page_count {
+                for f in svc.page_fields(info.id, page)? {
+                    let value = match &f.kind {
+                        FieldKind::CheckBox | FieldKind::Radio => if f.checked { "on".to_owned() } else { "off".to_owned() },
+                        _ => f.value.clone(),
+                    };
+                    let mut extra = String::new();
+                    if !f.options.is_empty() {
+                        extra.push_str(&format!("  options: {}", f.options.join(" | ")));
+                    }
+                    if f.read_only {
+                        extra.push_str("  read-only");
+                    }
+                    println!("page {:>3}  #{:<3} {:<20} {:<28} = {value:?}{extra}", page + 1, f.index, f.name, format!("{:?}", f.kind));
+                }
+            }
+        }
+        "paragraphs" => {
+            let pages: Vec<usize> = match args.flag("page") {
+                Some(p) => parse_pages(p, info.page_count)?,
+                None => (0..info.page_count).collect(),
+            };
+            for page in pages {
+                for para in svc.page_paragraphs(info.id, page)? {
+                    let r = para.rect;
+                    println!(
+                        "page {:>3}  {:>3} line(s)  {} {:.1} pt  at {:.0},{:.0} {:.0}x{:.0}  {:?}",
+                        page + 1,
+                        para.lines,
+                        para.font,
+                        para.size,
+                        r.x,
+                        r.y,
+                        r.w,
+                        r.h,
+                        para.text
+                    );
+                }
+            }
+        }
+        "edit" => {
+            let out = PathBuf::from(args.positional.get(2).unwrap_or_else(|| usage()));
+            let page_arg = |v: &str| -> Result<usize> {
+                let n: usize = v.trim().parse().with_context(|| format!("{v} is not a page number"))?;
+                if n == 0 {
+                    bail!("pages count from 1");
+                }
+                Ok(n - 1)
+            };
+            for (name, value) in &args.flags {
+                let v = value.as_deref().unwrap_or_default();
+                let op = match name.as_str() {
+                    "highlight" => {
+                        let hit = svc.search(info.id, v, false)?.into_iter().next();
+                        let hit = hit.with_context(|| format!("\"{v}\" is not in the document"))?;
+                        EditOp::Markup { page: hit.page, kind: MarkupKind::Highlight, rects: hit.rects, color: [255, 226, 0, 255] }
+                    }
+                    "note" => {
+                        let (p, text) = v.split_once(':').context("--note takes PAGE:TEXT")?;
+                        EditOp::Note { page: page_arg(p)?, x: 72.0, y: 72.0, text: text.to_owned(), color: [255, 196, 0] }
+                    }
+                    "rotate" => EditOp::RotatePage { page: page_arg(v)?, quarter_turns: 1 },
+                    "delete" => EditOp::DeletePage { page: page_arg(v)? },
+                    "fill" => fill_op(&svc, info.id, info.page_count, v)?,
+                    "replace" => replace_op(&svc, info.id, info.page_count, v)?,
+                    "paragraph" => paragraph_op(&svc, info.id, info.page_count, v)?,
+                    "add-text" => {
+                        let mut parts = v.splitn(3, ':');
+                        let (p, at, text) = match (parts.next(), parts.next(), parts.next()) {
+                            (Some(p), Some(at), Some(t)) => (p, at, t),
+                            _ => bail!("--add-text takes PAGE:X,Y:TEXT"),
+                        };
+                        let [x, y] = numbers::<2>(at, "--add-text X,Y")?;
+                        let text = text.replace("\\n", "\n");
+                        let missing = StdFont::missing(&text);
+                        if !missing.is_empty() {
+                            bail!("the standard fonts have no {missing}");
+                        }
+                        EditOp::AddText { page: page_arg(p)?, x, y, text, font: StdFont::Sans, size: 12.0, color: [0, 0, 0] }
+                    }
+                    "copy-area" | "cover" => area_op(name == "cover", v, page_arg)?,
+                    _ => continue,
+                };
+                svc.edit(info.id, op)?;
+            }
+            let mode = if args.has("full") { SaveMode::Full } else { SaveMode::Incremental };
+            if mode == SaveMode::Full && info.signature_count > 0 {
+                eprintln!("warning: a full save breaks this file's {} digital signature(s); leave out --full to keep them", info.signature_count);
+            }
+            let state = svc.save(info.id, &out, mode)?;
+            println!("saved {} ({} change(s), {:?})", out.display(), state.changes, mode);
+        }
+        _ => usage(),
+    }
+    Ok(())
+}
+
+/// Turns `OLD=>NEW` into a text change on the first run that contains OLD.
+fn replace_op(svc: &RenderService, doc: DocId, pages: usize, spec: &str) -> Result<EditOp> {
+    let (old, new) = spec.split_once("=>").context("--replace takes OLD=>NEW")?;
+    for page in 0..pages {
+        for run in svc.page_text_runs(doc, page)? {
+            if !run.text.contains(old) {
+                continue;
+            }
+            let text = run.text.replace(old, new);
+            let missing = svc.missing_glyphs(doc, page, run.index, new)?;
+            if !missing.is_empty() {
+                eprintln!(
+                    "warning: the font {} on page {} carries only some letters; these may not show: {missing}",
+                    run.font,
+                    page + 1
+                );
+            }
+            return Ok(EditOp::ReplaceText { page, index: run.index, text });
+        }
+    }
+    bail!("\"{old}\" is not in any one piece of text")
+}
+
+/// Turns `OLD=>NEW` into a rewrite of the first paragraph that contains OLD.
+fn paragraph_op(svc: &RenderService, doc: DocId, pages: usize, spec: &str) -> Result<EditOp> {
+    let (old, new) = spec.split_once("=>").context("--paragraph takes OLD=>NEW")?;
+    let new = new.replace("\\n", "\n");
+    for page in 0..pages {
+        for para in svc.page_paragraphs(doc, page)? {
+            if !para.text.contains(old) {
+                continue;
+            }
+            let missing = svc.missing_glyphs(doc, page, para.indices[0], &new)?;
+            if !missing.is_empty() {
+                eprintln!("warning: the font {} on page {} carries only some letters; these may not show: {missing}", para.font, page + 1);
+            }
+            return Ok(EditOp::ReplaceParagraph { page, indices: para.indices, text: para.text.replace(old, &new) });
+        }
+    }
+    bail!("\"{old}\" is not in any one paragraph")
+}
+
+/// Parses exactly N comma-separated numbers.
+fn numbers<const N: usize>(s: &str, what: &str) -> Result<[f32; N]> {
+    let v: Vec<f32> = s.split(',').map(|n| n.trim().parse::<f32>()).collect::<Result<_, _>>().with_context(|| format!("{what}: {s} is not {N} numbers"))?;
+    v.try_into().map_err(|_| anyhow::anyhow!("{what}: {s} is not {N} numbers"))
+}
+
+/// Turns `PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]` (copy) or
+/// `PAGE:SHAPE:X,Y,W,H:FROMX,FROMY` (cover) into an area change.
+fn area_op(cover: bool, spec: &str, page_arg: impl Fn(&str) -> Result<usize>) -> Result<EditOp> {
+    let what = if cover { "--cover PAGE:SHAPE:X,Y,W,H:FROMX,FROMY" } else { "--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]" };
+    let parts: Vec<&str> = spec.split(':').collect();
+    let [p, shape, rect, to] = parts[..] else { bail!("{what}") };
+    let shape = match shape {
+        "rect" => AreaShape::Rect,
+        "round" => AreaShape::RoundRect { radius: 0.2 },
+        "oval" => AreaShape::Ellipse,
+        other => bail!("{other} is not a shape: use rect, round or oval"),
+    };
+    let [x, y, w, h] = numbers::<4>(rect, what)?;
+    let area = PageRect { x, y, w, h };
+    let to: Vec<f32> = to.split(',').map(|n| n.trim().parse::<f32>()).collect::<Result<_, _>>().context(what.to_string())?;
+    let other = match to[..] {
+        [a, b] => PageRect { x: a, y: b, w, h },
+        [a, b, c, d] if !cover => PageRect { x: a, y: b, w: c, h: d },
+        _ => bail!("{what}"),
+    };
+    let (source, dest, feather) = if cover { (other, area, 1.0) } else { (area, other, 0.0) };
+    Ok(EditOp::CopyArea { page: page_arg(p)?, shape, source, dest, feather })
+}
+
+/// Turns `NAME=VALUE` into a field change (see the module docs).
+fn fill_op(svc: &RenderService, doc: DocId, pages: usize, spec: &str) -> Result<EditOp> {
+    let (name, value) = spec.split_once('=').context("--fill takes NAME=VALUE")?;
+    for page in 0..pages {
+        let fields = svc.page_fields(doc, page)?;
+        let group: Vec<_> = fields.iter().filter(|f| f.name == name).collect();
+        let Some(first) = group.first() else { continue };
+        let (index, value) = match &first.kind {
+            FieldKind::Text { .. } => (first.index, FieldValue::Text(value.replace("\\n", "\n"))),
+            FieldKind::CheckBox => {
+                let on = match value.to_ascii_lowercase().as_str() {
+                    "on" | "yes" | "true" | "1" => true,
+                    "off" | "no" | "false" | "0" => false,
+                    _ => bail!("{name} is a check box: use on or off"),
+                };
+                (first.index, FieldValue::Checked(on))
+            }
+            FieldKind::Radio => {
+                let n: usize = value.parse().with_context(|| format!("{name} is a radio group: give the button's number"))?;
+                let w = group.get(n.wrapping_sub(1)).with_context(|| format!("{name} has {} buttons", group.len()))?;
+                (w.index, FieldValue::Checked(true))
+            }
+            FieldKind::ComboBox { .. } | FieldKind::ListBox { .. } => {
+                let i = first.options.iter().position(|o| o == value).with_context(|| format!("{name} has no option {value:?}"))?;
+                (first.index, FieldValue::Choice(i))
+            }
+            other => bail!("{name} is a {other:?} field, which can't be filled in"),
+        };
+        return Ok(EditOp::SetField { page, index, value });
+    }
+    bail!("there is no field named {name}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_pages;
+
+    #[test]
+    fn page_specs() {
+        assert_eq!(parse_pages("1,3-5", 10).unwrap(), vec![0, 2, 3, 4]);
+        assert!(parse_pages("0", 10).is_err());
+        assert!(parse_pages("4-2", 10).is_err());
+        assert!(parse_pages("11", 10).is_err());
+    }
+}

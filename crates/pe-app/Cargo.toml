@@ -1,0 +1,21 @@
+[package]
+name = "pe-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Desktop PDF viewer and editor (preview MVP)."
+
+[[bin]]
+name = "pdfeditor"
+path = "src/main.rs"
+
+[dependencies]
+pe-core = { path = "../pe-core" }
+pe-render = { path = "../pe-render" }
+eframe.workspace = true
+egui.workspace = true
+rfd.workspace = true
+anyhow.workspace = true
+log.workspace = true
+env_logger.workspace = true
+open.workspace = true

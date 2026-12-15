@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["crates/pe-core", "crates/pe-render", "crates/pe-cli", "crates/pe-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+
+[workspace.dependencies]
+ttf-parser = "0.25"
+pdfium-render = { version = "0.9.7", default-features = false, features = ["pdfium_latest", "image_latest", "thread_safe"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+anyhow = "1"
+thiserror = "2"
+crossbeam-channel = "0.5"
+log = "0.4"
+env_logger = "0.11"
+eframe = { version = "0.38", default-features = true, features = ["glow", "persistence"] }
+egui = "0.38"
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+bincode = "1.3"
+serde_bytes = "0.11"
+open = "5"

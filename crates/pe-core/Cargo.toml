@@ -1,0 +1,9 @@
+[package]
+name = "pe-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Engine- and GUI-independent viewer model: geometry, layout, zoom, caching."
+
+[dependencies]
+serde.workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "pe-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pdfium-render.workspace = true
+ttf-parser.workspace = true
+image.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+crossbeam-channel.workspace = true
+log.workspace = true
+serde.workspace = true
+bincode.workspace = true
+serde_bytes.workspace = true
+pe-core = { path = "../pe-core" }
+
+[[bin]]
+name = "pe-render-host"
+path = "src/bin/pe-render-host.rs"
