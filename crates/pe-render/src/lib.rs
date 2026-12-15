@@ -32,6 +32,7 @@ mod protocol;
 mod worker;
 #[doc(hidden)]
 pub mod patch;
+pub mod stamp;
 pub mod testpdf;
 
 pub use host::{HOST_FLAG, HostExe, run_host_if_requested};
@@ -312,6 +313,22 @@ pub enum EditOp {
     /// bottom as the page is shown, in points). All zero shows the whole
     /// sheet again. Nothing is deleted: the cropped-off part is only hidden.
     CropPage { page: usize, margins: [f32; 4] },
+    /// Adds a picture over `rect`. `data` is a PNG or JPEG file: a JPEG
+    /// goes into the PDF as it is (turned as the photo says); a PNG keeps
+    /// its see-through parts. See [`stamp`].
+    AddImage {
+        page: usize,
+        rect: PageRect,
+        #[serde(with = "serde_bytes")]
+        data: Vec<u8>,
+    },
+    /// Adds a drawing over `rect`, such as a signature drawn with the mouse
+    /// or a name typed in a handwriting font. Each stroke is a list of
+    /// points as fractions (0 to 1) of `rect`'s width and height from its
+    /// top-left corner. Strokes are drawn as smooth round-ended lines `pen`
+    /// × `rect`'s height wide; `filled` strokes are closed outlines, filled
+    /// (nonzero winding), and `pen` is not used.
+    AddInk { page: usize, rect: PageRect, strokes: Vec<Vec<(f32, f32)>>, pen: f32, color: [u8; 3], filled: bool },
     /// Several operations that undo and redo together, as one step.
     Batch { ops: Vec<EditOp> },
 }

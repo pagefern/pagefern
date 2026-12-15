@@ -5,6 +5,7 @@ use pe_core::selection::{self, Box2};
 use pe_core::{tiles_in_view, FitMode, Layout, LayoutMode, LruCache, PixelRect, Rotation, Selection, TextPos, Zoom};
 use pe_render::{AreaShape, Comment, DocInfo, EditOp, EditState, FieldKind, FieldValue, FormField, Link, LinkTarget, PageRect, Paragraph, RenderError, RenderService, SearchHit, StdFont, TileKey, TileResult};
 use crate::area::{AreaEdit, AreaMode, MAX_PATCHES, PageMap, ShapeKind};
+use crate::place::{Placer, Stamp, StampKind};
 use crate::history;
 use std::collections::{HashMap, HashSet};
 
@@ -50,6 +51,9 @@ pub enum CanvasRequest {
     /// earlier area was reopened.
     CopyArea { page: usize, shape: AreaShape, source: PageRect, dest: PageRect, replace: Option<usize> },
     CoverArea { page: usize, shape: AreaShape, dest: PageRect, patches: Vec<PageRect>, soft: f32, replace: Option<usize> },
+    /// The user placed a picture or a signature (`op` adds it), in place of
+    /// the change `replace` when an earlier one was reopened.
+    Place { op: EditOp, replace: Option<usize> },
     /// A click landed on an earlier change: open it in the edit pane.
     PickEdit { index: usize },
 }
@@ -84,6 +88,10 @@ pub enum Tool {
     AddText,
     /// Copy an area, or cover one with a patch.
     Area(AreaMode),
+    /// Add a picture.
+    Image,
+    /// Add a signature or initials: drawn, typed or a picture.
+    Sign,
 }
 
 /// A paragraph of the page's own text being changed on the canvas.
@@ -192,6 +200,15 @@ pub struct Viewer {
     pub picked: Option<usize>,
     /// The change the open area selection was reopened from.
     area_replace: Option<usize>,
+    /// A picture or signature being placed.
+    place: Option<Placer>,
+    /// The change the open picture or signature was reopened from.
+    place_replace: Option<usize>,
+    /// Place or Cancel for the picture or signature, asked for outside the
+    /// canvas (the edit pane).
+    pub place_command: Option<AreaCommand>,
+    /// The pages on screen and the visible part of the canvas, as last drawn.
+    last_view: Option<(Vec<(usize, Rect)>, Rect)>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -260,6 +277,10 @@ impl Viewer {
             edits: Vec::new(),
             picked: None,
             area_replace: None,
+            place: None,
+            place_replace: None,
+            place_command: None,
+            last_view: None,
         }
     }
 
@@ -289,6 +310,7 @@ impl Viewer {
         self.para_edit = None;
         self.new_text = None;
         self.area = None;
+        self.place = None;
         self.failed_pages.clear();
         self.selection = None;
         self.search_hits.clear();
@@ -616,6 +638,8 @@ impl Viewer {
             self.new_text = None;
             self.area = None;
             self.area_replace = None;
+            self.place = None;
+            self.place_replace = None;
             self.tool = tool;
         }
     }
@@ -644,9 +668,92 @@ impl Viewer {
         true
     }
 
-    /// Whether the open area selection was reopened from the history.
+    /// Whether the open area selection, picture or signature was reopened
+    /// from the history.
     pub fn area_is_reopened(&self) -> bool {
-        self.area.is_some() && self.area_replace.is_some()
+        (self.area.is_some() && self.area_replace.is_some()) || (self.place.is_some() && self.place_replace.is_some())
+    }
+
+    /// Opens the earlier picture or signature at `index` in the history on
+    /// its page, to move, resize and place again. Returns false for other
+    /// changes.
+    pub fn reopen_place(&mut self, index: usize) -> bool {
+        let Some((page, rect, stamp)) = self.edits.get(index).and_then(Stamp::from_op) else { return false };
+        if page >= self.page_count() {
+            return false;
+        }
+        let (tool, kind) = match stamp {
+            Stamp::Picture { .. } => (Tool::Image, StampKind::Picture),
+            Stamp::Ink { .. } => (Tool::Sign, StampKind::Signature),
+        };
+        self.set_tool(tool);
+        self.place = Some(Placer::new(page, rect, stamp, kind));
+        self.place_replace = Some(index);
+        self.show_page(page);
+        true
+    }
+
+    /// Starts placing `stamp` on the page in view, in the middle of the part
+    /// that shows, `height` points high (at most `max_frac` of the page's
+    /// width wide).
+    pub fn start_place(&mut self, stamp: Stamp, kind: StampKind, height: f32, max_frac: f32) {
+        let mut page = self.current_page.min(self.page_count().saturating_sub(1));
+        let (w, h) = self.sizes.get(page).copied().unwrap_or((612.0, 792.0));
+        let mut map = PageMap { min: Pos2::ZERO, zoom: 1.0, w, h, rot: self.rotation };
+        let mut at = (w / 2.0, h / 2.0);
+        if let Some((screens, view)) = &self.last_view {
+            // The page that shows most, and the middle of what shows of it.
+            let best = screens.iter().map(|&(p, r)| (p, r, r.intersect(*view))).max_by(|a, b| a.2.area().total_cmp(&b.2.area()));
+            if let Some((p, r, shown)) = best
+                && shown.is_positive()
+            {
+                page = p;
+                map = self.page_map(p, r);
+                at = map.to_page(shown.center());
+            }
+        }
+        let (w, _) = self.sizes.get(page).copied().unwrap_or((612.0, 792.0));
+        self.place = Some(Placer::centred(page, &map, at, stamp, kind, height, w * max_frac));
+        self.place_replace = None;
+    }
+
+    /// Whether a picture or signature is being placed, and what it is.
+    pub fn placing(&self) -> Option<StampKind> {
+        self.place.as_ref().map(|p| p.kind)
+    }
+
+    /// Enter places and Esc cancels the copy, cover, picture or signature
+    /// being placed, unless a text field is being typed in. Read before the
+    /// panels are drawn, so a button or check box that still has keyboard
+    /// focus from a click doesn't take the key as a click of its own.
+    pub fn keys_for_open_edit(&mut self, ctx: &egui::Context) {
+        let place = self.place.is_some();
+        let area = self.area.as_ref().is_some_and(|a| a.is_ready());
+        if !(place || area) || ctx.text_edit_focused() {
+            return;
+        }
+        let command = if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)) {
+            AreaCommand::Place
+        } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            AreaCommand::Cancel
+        } else {
+            return;
+        };
+        ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        if place {
+            self.place_command = Some(command);
+        } else {
+            self.area_command = Some(command);
+        }
+    }
+
+    /// The picture or signature being placed.
+    pub fn placer_mut(&mut self) -> Option<&mut Placer> {
+        self.place.as_mut()
     }
 
     /// Where the copy or cover selection stands, if one is being drawn.
@@ -657,11 +764,13 @@ impl Viewer {
     /// Drops an edit in progress (an open text box or an area selection).
     /// Returns false when there was none.
     pub fn cancel_open_edit(&mut self) -> bool {
-        let open = self.para_edit.is_some() || self.new_text.is_some() || self.area.is_some();
+        let open = self.para_edit.is_some() || self.new_text.is_some() || self.area.is_some() || self.place.is_some();
         self.para_edit = None;
         self.new_text = None;
         self.area = None;
         self.area_replace = None;
+        self.place = None;
+        self.place_replace = None;
         open
     }
 
@@ -870,7 +979,7 @@ impl Viewer {
         let mut place = command == Some(AreaCommand::Place);
         let mut cancel = command == Some(AreaCommand::Cancel);
         let (mut add, mut remove) = (command == Some(AreaCommand::AddPatch), command == Some(AreaCommand::RemovePatch));
-        let typing = ctx.egui_wants_keyboard_input();
+        let typing = ctx.text_edit_focused();
         egui::Area::new(egui::Id::unique("area-bar"))
             .order(egui::Order::Foreground)
             .fixed_pos(a.bar_anchor(&map))
@@ -923,6 +1032,64 @@ impl Viewer {
             self.area_replace = None;
         }
         self.area_feather = soft;
+    }
+
+    /// Draws the picture or signature being placed and its Place and Cancel bar.
+    fn place_overlay(&mut self, ctx: &egui::Context, painter: &egui::Painter, page_screens: &[(usize, Rect)]) {
+        let Some(page) = self.place.as_ref().map(|p| p.page) else { return };
+        let Some(&(_, screen)) = page_screens.iter().find(|(p, _)| *p == page) else { return };
+        let map = self.page_map(page, screen);
+        let Some(pl) = self.place.as_mut() else { return };
+        pl.draw(painter, &map);
+        let command = self.place_command.take();
+        let mut place = command == Some(AreaCommand::Place);
+        let mut cancel = command == Some(AreaCommand::Cancel);
+        let typing = ctx.text_edit_focused();
+        let (at, pivot) = pl.bar_anchor(&map, painter.clip_rect(), 90.0);
+        egui::Area::new(egui::Id::unique("place-bar"))
+            .order(egui::Order::Foreground)
+            .pivot(pivot)
+            .fixed_pos(at)
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(4)).show(ui, |ui| {
+                    ui.set_max_width(380.0);
+                    let hint = format!(
+                        "Drag the {} into place, or click where it should go. Its corners resize it (hold Shift to stretch).",
+                        pl.kind.noun()
+                    );
+                    ui.add(egui::Label::new(egui::RichText::new(hint).weak()).selectable(false));
+                    if pl.color_mut().is_some() {
+                        ui.horizontal(|ui| {
+                            if let Some(c) = pl.color_mut() {
+                                ui.color_edit_button_srgb(c);
+                                ui.label("colour");
+                            }
+                            if let Some(mut pt) = pl.pen_points()
+                                && ui.add(egui::Slider::new(&mut pt, 0.3..=6.0).text("pen").suffix(" pt").fixed_decimals(1)).changed()
+                            {
+                                pl.set_pen_points(pt);
+                            }
+                        });
+                    }
+                    ui.horizontal(|ui| {
+                        place |= ui.button(format!("Place {}", pl.kind.noun())).clicked();
+                        cancel |= ui.button("Cancel").clicked();
+                        ui.add(egui::Label::new(egui::RichText::new("Enter / Esc").weak()).selectable(false));
+                    });
+                });
+            });
+        if !typing {
+            place |= ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+            cancel |= ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        }
+        if place {
+            let op = pl.stamp.op(pl.page, pl.rect);
+            self.request = Some(CanvasRequest::Place { op, replace: self.place_replace.take() });
+            self.place = None;
+        } else if cancel {
+            self.place = None;
+            self.place_replace = None;
+        }
     }
 
     /// Starts filling in a field the user clicked. Boxes and buttons change
@@ -1228,6 +1395,13 @@ impl Viewer {
                         _ => CursorIcon::Crosshair,
                     };
                     ctx.set_cursor_icon(icon);
+                } else if matches!(self.tool, Tool::Image | Tool::Sign) {
+                    let icon = match &self.place {
+                        Some(pl) if pl.page == p => pl.cursor(&self.page_map(p, rect), pos),
+                        Some(_) => CursorIcon::Crosshair,
+                        None => CursorIcon::Default,
+                    };
+                    ctx.set_cursor_icon(icon);
                 } else if self.tool == Tool::Note {
                     ctx.set_cursor_icon(CursorIcon::Crosshair);
                 } else if !self.dragging {
@@ -1329,6 +1503,48 @@ impl Viewer {
                     }
                     if !canvas_resp.dragged() && !a.release() {
                         self.area = None;
+                    }
+                }
+            } else if matches!(self.tool, Tool::Image | Tool::Sign) {
+                // A drag moves or resizes the box; a click elsewhere on a
+                // page brings the box there.
+                if canvas_resp.drag_started_by(egui::PointerButton::Primary)
+                    && let (Some(pos), Some((p, rect))) = (press, press_page)
+                {
+                    self.selection = None;
+                    let map = self.page_map(p, rect);
+                    if let Some(pl) = self.place.as_mut()
+                        && !(pl.page == p && pl.press(&map, pos))
+                    {
+                        pl.move_to(p, &map, map.to_page(pos));
+                        pl.press(&map, pos);
+                    }
+                }
+                if canvas_resp.clicked()
+                    && let (Some(pos), Some((p, rect))) = (pointer, under)
+                {
+                    let map = self.page_map(p, rect);
+                    if let Some(pl) = self.place.as_mut()
+                        && !(pl.page == p && pl.rect.contains(map.to_page(pos).0, map.to_page(pos).1))
+                    {
+                        pl.move_to(p, &map, map.to_page(pos));
+                    }
+                }
+                let shift = ui.input(|i| i.modifiers.shift);
+                if let Some(pl) = self.place.as_mut()
+                    && pl.is_dragging()
+                    && let Some(slot) = self.layout.slot(pl.page)
+                {
+                    let screen = Rect::from_min_size(to_screen(slot.rect.x, slot.rect.y), Vec2::new(slot.rect.w, slot.rect.h));
+                    let (w, h) = self.sizes[pl.page];
+                    let map = PageMap { min: screen.min, zoom: self.layout.zoom(), w, h, rot: self.rotation };
+                    if canvas_resp.dragged()
+                        && let Some(pos) = pointer
+                    {
+                        pl.drag(&map, pos, shift);
+                    }
+                    if !canvas_resp.dragged() {
+                        pl.release();
                     }
                 }
             } else if self.tool == Tool::AddText {
@@ -1536,6 +1752,8 @@ impl Viewer {
             self.para_editor(&ctx, svc, &page_screens);
             self.new_text_editor(&ctx, &painter, &page_screens);
             self.area_overlay(&ctx, &painter, svc, &page_screens, ppp);
+            self.place_overlay(&ctx, &painter, &page_screens);
+            self.last_view = Some((page_screens.clone(), view_screen));
 
             if let Some(target) = hover_link.filter(|_| !self.dragging && hover_field.is_none()) {
                 let tip = match target {

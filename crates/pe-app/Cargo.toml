@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 homepage.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 description = "Pagefern, a desktop PDF viewer and editor."
 
 [[bin]]
@@ -21,3 +22,4 @@ anyhow.workspace = true
 log.workspace = true
 env_logger.workspace = true
 open.workspace = true
+serde.workspace = true

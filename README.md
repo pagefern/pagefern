@@ -100,10 +100,25 @@ plan document for the roadmap.
   sharpness as the paper around it. Cover (or Enter) writes it into the page. Covering removes what is underneath: letters under the area leave the page's
   text (the letters around them keep their places) and the pixels of pictures under it are
   painted over, so covered text can't be found, selected or copied any more
+- Add picture: press Add picture and choose a PNG or JPEG, or drop the picture file onto an
+  open document. It appears in an orange box in the middle of the view: drag it into place
+  and drag a corner to resize it (it keeps its shape; Shift stretches it freely), then
+  Place (or Enter). Esc cancels. "Make white paper see-through" turns the white background
+  of a scanned logo or stamp transparent and trims it to what is drawn. A JPEG is stored
+  exactly as it is; a PNG keeps its transparency
+- Sign: press Sign and make a signature (or, with Initials, your initials) in one of three
+  ways: draw it on the pad with the mouse or a pen (fine, medium or bold), type your name
+  in a handwriting font found on the computer or in a font file you choose, or use a photo
+  of your signature on paper (its paper is made see-through). Pick black, blue or dark
+  blue, then Place on the page, move and size it like a picture, and press Place (or
+  Enter). Drawn and typed signatures are stored as vector ink, so they stay sharp at any
+  zoom and print size. "Keep this signature for next time" remembers it on this computer
+  only, and Use saved signature places it again. This is a visual signature, a picture of
+  your hand; signing with a digital certificate is planned next
 - Edit history: every change is listed in the pane, newest first. Pick one, or click it on
   the page with Select (a note, added text, a mark or a copied or covered area), and it opens
-  again: change its text, font, size, colour or position in the pane, or for an area move
-  and reshape it on the page and add or remove patches, then Apply (or Cover / Place copy).
+  again: change its text, font, size, colour or position in the pane, or for an area, a
+  picture or a signature move and reshape it on the page and add or remove patches, then Apply (or Cover / Place copy).
   The change is made again in its old place in the list and later changes stay as they are.
   Take out removes a change. Both are one undo step
 - Undo and redo for every change, as far back as the file was opened, including after a save
@@ -148,7 +163,7 @@ the history list but not by clicking the page.
 | Ctrl+S / Ctrl+Shift+S | Save / Save As |
 | Ctrl+Shift+H | Highlight the selected text |
 | Esc | Also closes an open text box or area selection; a second Esc leaves the tool |
-| Enter | Places a copy or cover while an area is selected |
+| Enter | Places a copy, cover, picture or signature that is being placed |
 
 ## Layout
 
@@ -159,12 +174,13 @@ crates/
   pe-render   PDFium wrapper: render worker, tiles, text, characters, links, search, outline,
               editing (page operations, annotations, form filling, text replacement,
               paragraph rewrapping, new text, copied and covered areas with content
-              removal, duplicating, inserting, cropping, edit history with re-editing,
+              removal, pictures and vector signatures (stamp.rs), duplicating, inserting, cropping, edit history with re-editing,
               undo, incremental and full save, saving pages as a new file);
               runs in process or in a separate crash-safe process (bin: pe-render-host)
   pe-cli      command-line tool: info, render, text, search, fields, edit, sample PDFs
   pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
-              pane, history.rs describes and finds earlier changes
+              pane, app/sign.rs the signature maker, place.rs moves and sizes a picture
+              or signature on the page, history.rs describes and finds earlier changes
 scripts/
   fetch-pdfium.sh   downloads PDFium for Linux and macOS into ./pdfium
   fetch-pdfium.ps1  downloads PDFium for Windows into .\pdfium
@@ -279,7 +295,11 @@ and rewraps it. Positions are in points from the top-left corner of the page as 
 first line. `--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]` copies an area (shape `rect`,
 `round` or `oval`) to DX,DY, at a new size if given. `--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]`
 covers an area with background taken from one or more patches (a smaller patch repeats to
-fill the area) and removes what was underneath; `--smooth PT` sets the blending. `info` shows how many digital
+fill the area) and removes what was underneath; `--smooth PT` sets the blending. `--add-image PAGE:X,Y,W[,H]:FILE`
+places a PNG or JPEG, W points wide and H high (or in proportion). `--sign-text
+PAGE:X,Y,H:FONTFILE:NAME` writes NAME in a handwriting font file as dark blue outlines H
+points high. `--sign-ink PAGE:X,Y,W,H:U V,U V;U V,...` draws strokes inside the box, each
+point given as fractions of the box (strokes separated by `;`). `info` shows how many digital
 signatures a file has; `edit --full` warns that it would break them.
 
 ## Tests
@@ -307,7 +327,9 @@ copy and a patch on a grainy 300 dpi scan matching their source pixel for pixel,
 text matching the original at 1,152 dpi, covered
 text gone from search after a save, repeated patches blending without visible seams,
 duplicating, inserting from another file, cropping (also turned pages) and saving pages as
-a new file, many-page changes undone in one step, and changing or taking out an earlier
+a new file, many-page changes undone in one step, pictures landing in their box with their
+transparency kept through a save (a JPEG stored as it is, a non-picture file refused),
+drawn and typed signatures drawn as vector ink at the right thickness, and changing or taking out an earlier
 change (with undo, refused changes leaving the document as it was, and crash recovery).
 The app's own tests cover moving and resizing a selection at different zooms and finding
 the change under a click.

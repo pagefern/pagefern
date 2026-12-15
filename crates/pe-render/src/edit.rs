@@ -520,6 +520,13 @@ impl<'a> Session<'a> {
                 unsafe { b.FPDFPage_SetCropBox(p, nl, nb, nr, nt) };
                 Ok(())
             }),
+            EditOp::AddImage { page, rect, data } => {
+                let doc = self.raw;
+                self.with_page(*page, |p| crate::stamp::add_image(b, doc, p, *rect, data))
+            }
+            EditOp::AddInk { page, rect, strokes, pen, color, filled } => {
+                self.with_page(*page, |p| crate::stamp::add_ink(b, p, *rect, strokes, *pen, *color, *filled))
+            }
             EditOp::Batch { ops } => {
                 if ops.is_empty() {
                     return Err(RenderError::Pdfium("nothing to do".into()));
@@ -1638,7 +1645,7 @@ pub(crate) struct Geom {
 }
 
 impl Geom {
-    fn of(b: &dyn PdfiumLibraryBindings, p: FPDF_PAGE) -> Self {
+    pub(crate) fn of(b: &dyn PdfiumLibraryBindings, p: FPDF_PAGE) -> Self {
         let rot = Rotation::from_quarter_turns(unsafe { b.FPDFPage_GetRotation(p) });
         let w = unsafe { b.FPDF_GetPageWidthF(p) };
         let h = unsafe { b.FPDF_GetPageHeightF(p) };

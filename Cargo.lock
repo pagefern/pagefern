@@ -2654,6 +2654,7 @@ dependencies = [
  "pe-core",
  "pe-render",
  "rfd",
+ "serde",
 ]
 
 [[package]]

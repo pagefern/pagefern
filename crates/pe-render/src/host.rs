@@ -195,7 +195,7 @@ impl Proxy {
     }
 
     pub(crate) fn restart_count(&self) -> u64 {
-        self.restarts.load(Ordering::Relaxed)
+        self.restarts.load(Ordering::SeqCst)
     }
 
     fn spawn(self: &Arc<Self>, st: &mut State) -> io::Result<()> {
@@ -313,6 +313,17 @@ impl Proxy {
         }
         log::warn!("render host exited unexpectedly; restarting");
 
+        // Count the restart before anyone hears of the crash: a caller woken by
+        // the failed reply below may read the count straight away (on Windows it
+        // usually does, before this thread gets to run again).
+        let now = Instant::now();
+        st.recent_restarts.retain(|t| now.duration_since(*t) < RESTART_WINDOW);
+        let giving_up = st.recent_restarts.len() >= MAX_RESTARTS;
+        if !giving_up {
+            st.recent_restarts.push_back(now);
+            self.restarts.fetch_add(1, Ordering::SeqCst);
+        }
+
         match st.busy.take() {
             Some(Busy::Tile { handle, key }) => {
                 st.failed_pages.insert((key.doc, key.page));
@@ -334,15 +345,11 @@ impl Proxy {
             None => {}
         }
 
-        let now = Instant::now();
-        st.recent_restarts.retain(|t| now.duration_since(*t) < RESTART_WINDOW);
-        if st.recent_restarts.len() >= MAX_RESTARTS {
+        if giving_up {
             log::error!("render host crashed {MAX_RESTARTS} times in {RESTART_WINDOW:?}; giving up");
             Self::give_up(&mut st);
             return;
         }
-        st.recent_restarts.push_back(now);
-        self.restarts.fetch_add(1, Ordering::Relaxed);
         if let Err(e) = self.spawn(&mut st) {
             log::error!("could not restart the render host: {e}");
             Self::give_up(&mut st);

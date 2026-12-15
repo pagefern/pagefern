@@ -42,9 +42,9 @@ impl ShapeKind {
 /// Corner radius of the rounded rectangle, as a fraction of the shorter side.
 const ROUND: f32 = 0.2;
 /// Grab distance around a handle, in screen pixels.
-const HANDLE_GRAB: f32 = 8.0;
+pub(crate) const HANDLE_GRAB: f32 = 8.0;
 /// Smallest selection, in points.
-const MIN_SIDE: f32 = 2.0;
+pub(crate) const MIN_SIDE: f32 = 2.0;
 
 /// Where one page is on screen.
 pub struct PageMap {
@@ -67,7 +67,7 @@ impl PageMap {
         self.rot.to_page(self.w, self.h, d.x, d.y)
     }
 
-    fn clamp(&self, (x, y): (f32, f32)) -> (f32, f32) {
+    pub(crate) fn clamp(&self, (x, y): (f32, f32)) -> (f32, f32) {
         (x.clamp(0.0, self.w), y.clamp(0.0, self.h))
     }
 }
@@ -433,7 +433,7 @@ impl AreaEdit {
 }
 
 /// `r` moved, unchanged in size, to lie on the page.
-fn fit_page(map: &PageMap, r: PageRect) -> PageRect {
+pub(crate) fn fit_page(map: &PageMap, r: PageRect) -> PageRect {
     PageRect { x: r.x.clamp(0.0, (map.w - r.w).max(0.0)), y: r.y.clamp(0.0, (map.h - r.h).max(0.0)), ..r }
 }
 
@@ -442,7 +442,7 @@ fn rect_from(a: (f32, f32), b: (f32, f32)) -> PageRect {
 }
 
 /// The eight handles, clockwise from the top-left corner.
-fn handles(r: PageRect) -> [(f32, f32); 8] {
+pub(crate) fn handles(r: PageRect) -> [(f32, f32); 8] {
     let (x0, y0, x1, y1) = (r.x, r.y, r.x + r.w, r.y + r.h);
     let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
     [(x0, y0), (cx, y0), (x1, y0), (x1, cy), (x1, y1), (cx, y1), (x0, y1), (x0, cy)]
@@ -450,7 +450,7 @@ fn handles(r: PageRect) -> [(f32, f32); 8] {
 
 /// Moves handle `i` of `r` by `(dx, dy)`. Corners keep the proportions
 /// when `keep` is set; the opposite side or corner stays put.
-fn resize(r: PageRect, i: u8, dx: f32, dy: f32, keep: bool) -> PageRect {
+pub(crate) fn resize(r: PageRect, i: u8, dx: f32, dy: f32, keep: bool) -> PageRect {
     let (mut x0, mut y0, mut x1, mut y1) = (r.x, r.y, r.x + r.w, r.y + r.h);
     let (left, top, right, bottom) = match i {
         0 => (true, true, false, false),
@@ -513,7 +513,7 @@ fn outline(kind: ShapeKind, poly: &[(f32, f32)], r: PageRect) -> Vec<(f32, f32)>
     }
 }
 
-fn stroke_outline(painter: &egui::Painter, map: &PageMap, pts: &[(f32, f32)], color: Color32, closed: bool) {
+pub(crate) fn stroke_outline(painter: &egui::Painter, map: &PageMap, pts: &[(f32, f32)], color: Color32, closed: bool) {
     if pts.len() < 2 {
         return;
     }
@@ -525,7 +525,7 @@ fn stroke_outline(painter: &egui::Painter, map: &PageMap, pts: &[(f32, f32)], co
     painter.add(line(1.5, color));
 }
 
-fn draw_handles(painter: &egui::Painter, map: &PageMap, r: PageRect, color: Color32) {
+pub(crate) fn draw_handles(painter: &egui::Painter, map: &PageMap, r: PageRect, color: Color32) {
     for (x, y) in handles(r) {
         let c = map.to_screen(x, y);
         let sq = Rect::from_center_size(c, Vec2::splat(7.0));

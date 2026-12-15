@@ -40,6 +40,8 @@ pub fn describe(op: &EditOp) -> String {
             format!("Covered area, {} patch{} {}", patches.len(), if patches.len() == 1 { "" } else { "es" }, p(page))
         }
         EditOp::DuplicatePage { page } => format!("Duplicated {}", p(page)),
+        EditOp::AddImage { page, .. } => format!("Picture {}", p(page)),
+        EditOp::AddInk { page, filled, .. } => format!("{} signature {}", if *filled { "Typed" } else { "Drawn" }, p(page)),
         EditOp::InsertPages { at, path, pages, .. } => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let which = if pages.trim().is_empty() { "all pages".to_string() } else { format!("pages {}", pages.trim()) };
@@ -89,6 +91,7 @@ pub fn region(op: &EditOp) -> Option<(usize, Vec<PageRect>)> {
         }
         EditOp::CopyArea { page, dest, .. } => Some((*page, vec![*dest])),
         EditOp::CoverArea { page, dest, .. } => Some((*page, vec![*dest])),
+        EditOp::AddImage { page, rect, .. } | EditOp::AddInk { page, rect, .. } => Some((*page, vec![*rect])),
         _ => None,
     }
 }
@@ -143,5 +146,10 @@ mod tests {
         assert_eq!(describe(&cover(1.0)), "Covered area, 0 patches p.1");
         let long = EditOp::ReplaceText { page: 2, index: 0, text: "a fairly long piece of replacement text".into() };
         assert_eq!(describe(&long), "Text → “a fairly long piece of …” p.3");
+        let r = PageRect { x: 1.0, y: 2.0, w: 30.0, h: 10.0 };
+        let ink = EditOp::AddInk { page: 0, rect: r, strokes: vec![], pen: 0.05, color: [0; 3], filled: false };
+        assert_eq!(describe(&ink), "Drawn signature p.1");
+        assert_eq!(region(&ink), Some((0, vec![r])));
+        assert_eq!(describe(&EditOp::AddImage { page: 4, rect: r, data: vec![] }), "Picture p.5");
     }
 }

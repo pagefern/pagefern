@@ -8,9 +8,11 @@ use pe_render::{DocId, DocInfo, EditOp, EditState, HostExe, MarkupKind, RenderEr
 use std::path::PathBuf;
 
 mod pane;
+mod sign;
 
 const RECENT_KEY: &str = "recent-files";
 const PANE_KEY: &str = "edit-pane";
+const SIGN_KEY: &str = "saved-signatures";
 
 /// Starts the PDF engine in its own process, so a file that crashes PDFium
 /// does not take the app down. `PDFEDITOR_IN_PROCESS=1` runs it in the app
@@ -180,7 +182,10 @@ impl PdfEditorApp {
             confirm: None,
             allow_close: false,
             edit_pane: cc.storage.and_then(|s| eframe::get_value::<bool>(s, PANE_KEY)).unwrap_or(true),
-            page_pane: pane::PagePane::default(),
+            page_pane: pane::PagePane {
+                sign: sign::SignPanel::with_saved(cc.storage.and_then(|s| eframe::get_value::<sign::SavedMarks>(s, SIGN_KEY)).unwrap_or_default()),
+                ..Default::default()
+            },
         }
     }
 
@@ -255,7 +260,10 @@ impl PdfEditorApp {
         let Some(op) = v.edits.get(index).cloned() else { return };
         v.picked = Some(index);
         self.edit_pane = true;
+        // A reopened picture is the one placed, paper already cleared or not.
+        self.page_pane.picture_original = None;
         if !v.reopen_area(index)
+            && !v.reopen_place(index)
             && let Some((page, _)) = crate::history::region_now(&v.edits, index)
         {
             v.show_page(page);
@@ -894,6 +902,7 @@ impl eframe::App for PdfEditorApp {
         self.remember_position();
         eframe::set_value(storage, RECENT_KEY, &self.recent);
         eframe::set_value(storage, PANE_KEY, &self.edit_pane);
+        eframe::set_value(storage, SIGN_KEY, &self.page_pane.sign.saved);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -904,7 +913,16 @@ impl eframe::App for PdfEditorApp {
         }
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| { let p = f.path(); (!p.as_os_str().is_empty()).then(|| p.to_path_buf()) }).collect());
         if let Some(p) = dropped.into_iter().next() {
-            self.open(p, None);
+            // A picture dropped on an open document is added to it; anything
+            // else is opened.
+            match self.viewer.as_mut() {
+                Some(v) if pane::is_picture(&p) => {
+                    if let Err(e) = pane::start_picture(&mut self.page_pane, v, &p) {
+                        self.error = Some(e);
+                    }
+                }
+                _ => self.open(p, None),
+            }
         }
 
         // Deliver finished tiles to the viewer.
@@ -952,6 +970,9 @@ impl eframe::App for PdfEditorApp {
             return;
         }
 
+        if let Some(v) = self.viewer.as_mut() {
+            v.keys_for_open_edit(ui.ctx());
+        }
         if self.sidebar && self.viewer.is_some() {
             egui::Panel::left("sidebar").default_size(220.0).show(ui, |ui| self.sidebar(ui));
         }
@@ -991,6 +1012,7 @@ impl eframe::App for PdfEditorApp {
                         Some(CanvasRequest::CoverArea { page, shape, dest, patches, soft, replace }) => {
                             self.edit_or_replace(replace, EditOp::CoverArea { page, shape, dest, patches, soft });
                         }
+                        Some(CanvasRequest::Place { op, replace }) => self.edit_or_replace(replace, op),
                         Some(CanvasRequest::PickEdit { index }) => self.pick_edit(index),
                         None => {}
                     }

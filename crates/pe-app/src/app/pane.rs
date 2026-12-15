@@ -1,8 +1,11 @@
 //! The edit pane on the right: the editing tools in groups ("Edit content"
 //! and "Edit page"), with the chosen tool's own options under them.
 
+use super::sign::SignPanel;
 use super::{Action, PdfEditorApp};
 use crate::area::{AreaMode, ShapeKind};
+use crate::place::{Stamp, StampKind};
+use std::sync::Arc;
 use crate::viewer::{AreaCommand, Tool};
 use egui::RichText;
 use pe_render::{EditOp, FieldValue, MarkupKind, RenderService, StdFont};
@@ -20,17 +23,40 @@ pub struct PagePane {
     /// The earlier change open for changing: its place in the history and
     /// the change as being edited.
     pub draft: Option<(usize, EditOp)>,
+    /// The Sign tool's panel.
+    pub sign: SignPanel,
+    /// Clear the paper around a picture being added.
+    pub picture_clear: bool,
+    /// The picture being placed, as read from its file.
+    pub picture_original: Option<Arc<Vec<u8>>>,
 }
 
 impl Default for PagePane {
     fn default() -> Self {
-        Self { insert_range: String::new(), crop: [36.0; 4], delete_range: String::new(), extract_range: String::new(), draft: None }
+        Self {
+            insert_range: String::new(),
+            crop: [36.0; 4],
+            delete_range: String::new(),
+            extract_range: String::new(),
+            draft: None,
+            sign: SignPanel::default(),
+            picture_clear: false,
+            picture_original: None,
+        }
     }
 }
 
 /// Every tool, in the order the pane and the toolbar list them.
-pub(super) const TOOLS: [Tool; 6] =
-    [Tool::Select, Tool::Note, Tool::EditText, Tool::AddText, Tool::Area(AreaMode::Copy), Tool::Area(AreaMode::Cover)];
+pub(super) const TOOLS: [Tool; 8] = [
+    Tool::Select,
+    Tool::Note,
+    Tool::EditText,
+    Tool::AddText,
+    Tool::Image,
+    Tool::Sign,
+    Tool::Area(AreaMode::Copy),
+    Tool::Area(AreaMode::Cover),
+];
 
 /// What a tool is called.
 pub(super) fn tool_name(t: Tool) -> &'static str {
@@ -41,6 +67,8 @@ pub(super) fn tool_name(t: Tool) -> &'static str {
         Tool::AddText => "Add text",
         Tool::Area(AreaMode::Copy) => "Copy area",
         Tool::Area(AreaMode::Cover) => "Cover area",
+        Tool::Image => "Add picture",
+        Tool::Sign => "Sign",
     }
 }
 
@@ -65,6 +93,48 @@ fn row(ui: &mut egui::Ui, buttons: &[(&str, bool, &str)]) -> Option<usize> {
         }
     });
     hit
+}
+
+/// The picture in `data` (its paper cleared when `clear`), and how high it
+/// lands: its size at 150 dpi, at least an inch.
+fn picture_stamp(data: &Arc<Vec<u8>>, clear: bool) -> Result<(Stamp, f32), pe_render::RenderError> {
+    let data = if clear { Arc::new(pe_render::stamp::clear_background(data)?) } else { data.clone() };
+    let (w, h) = pe_render::stamp::picture_size(&data)?;
+    let height = (h as f32 * 72.0 / 150.0).max(72.0);
+    Ok((Stamp::Picture { data, aspect: w as f32 / h as f32 }, height))
+}
+
+/// Reads the picture at `path` and puts it on the page in view to place, or
+/// swaps it into the picture already being placed.
+pub(super) fn start_picture(pp: &mut PagePane, v: &mut crate::viewer::Viewer, path: &std::path::Path) -> Result<(), String> {
+    let data = Arc::new(std::fs::read(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?);
+    let (stamp, height) = picture_stamp(&data, pp.picture_clear).map_err(|e| format!("Could not use that picture: {e}"))?;
+    pp.picture_original = Some(data);
+    if v.tool != Tool::Image {
+        v.set_tool(Tool::Image);
+    }
+    if v.placing() == Some(StampKind::Picture)
+        && let Some(pl) = v.placer_mut()
+    {
+        pl.set_stamp(stamp);
+    } else {
+        v.start_place(stamp, StampKind::Picture, height, 0.5);
+    }
+    Ok(())
+}
+
+/// Whether `path` names a picture the Add picture tool takes.
+pub(super) fn is_picture(path: &std::path::Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["png", "jpg", "jpeg"].contains(&e.to_ascii_lowercase().as_str()))
+}
+
+/// Place and Cancel for the picture or signature being placed.
+fn place_buttons(ui: &mut egui::Ui, v: &mut crate::viewer::Viewer, label: &str) {
+    match row(ui, &[(label, true, "Enter"), ("Cancel", true, "Esc")]) {
+        Some(0) => v.place_command = Some(AreaCommand::Place),
+        Some(1) => v.place_command = Some(AreaCommand::Cancel),
+        _ => {}
+    }
 }
 
 fn hint(ui: &mut egui::Ui, text: &str) {
@@ -100,11 +170,13 @@ impl PdfEditorApp {
         let has_sel = v.selection.is_some_and(|s| !s.is_empty());
         let mut tool = v.tool;
 
-        let tools: [(Tool, &str, &str); 6] = [
+        let tools: [(Tool, &str, &str); 8] = [
             (Tool::Select, "🖱 Select", "Select text, follow links and fill in form fields"),
             (Tool::Note, "🗒 Note", "Click a page to add a note there"),
             (Tool::EditText, "✏ Edit text", "Click a paragraph or line of the page's own text to change it, keeping its font"),
             (Tool::AddText, "🔤 Add text", "Click a page and type new text there"),
+            (Tool::Image, "🖼 Add picture", "Put a photo, logo or other PNG or JPEG picture on the page"),
+            (Tool::Sign, "✍ Sign", "Draw, type or pick a picture of your signature or initials and place it on the page"),
             (Tool::Area(AreaMode::Copy), "⧉ Copy area", "Draw around part of a page, then place and resize the copy"),
             (Tool::Area(AreaMode::Cover), "🩹 Cover area", "Draw around something to hide, then cover it with clean background"),
         ];
@@ -152,6 +224,52 @@ impl PdfEditorApp {
                         ui.color_edit_button_srgb(&mut v.text_color);
                         ui.label("colour");
                     });
+                }
+                Tool::Image => {
+                    let placing = v.placing() == Some(StampKind::Picture);
+                    if !placing {
+                        hint(ui, "Choose a PNG or JPEG picture. It appears on the page in view, to drag into place and resize.");
+                    }
+                    if ui.button(if placing { "Choose another picture…" } else { "Choose picture…" }).clicked()
+                        && let Some(path) = rfd::FileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg"]).pick_file()
+                        && let Err(e) = start_picture(&mut self.page_pane, v, &path)
+                    {
+                        self.error = Some(e);
+                    }
+                    // A picture reopened from the edit history has no file
+                    // to go back to, so its paper can't be changed.
+                    let can_clear = !placing || self.page_pane.picture_original.is_some();
+                    let clear = ui
+                        .add_enabled(can_clear, egui::Checkbox::new(&mut self.page_pane.picture_clear, "Make white paper see-through"))
+                        .on_hover_text("For a photo or scan of a signature, stamp or logo on paper: clears the paper and keeps the ink");
+                    if clear.changed()
+                        && placing
+                        && let Some(data) = self.page_pane.picture_original.clone()
+                    {
+                        match picture_stamp(&data, self.page_pane.picture_clear) {
+                            Ok((stamp, _)) => {
+                                if let Some(pl) = v.placer_mut() {
+                                    pl.set_stamp(stamp);
+                                }
+                            }
+                            Err(e) => self.error = Some(format!("Could not change the picture: {e}")),
+                        }
+                    }
+                    if placing {
+                        hint(ui, "Drag the picture into place, or click where it should go. Its corners resize it; hold Shift to stretch.");
+                        place_buttons(ui, v, "Place picture");
+                    }
+                }
+                Tool::Sign => {
+                    hint(ui, "This puts your signature on the page as it looks on paper. It is not a certificate signature.");
+                    if let Some((stamp, kind, height)) = self.page_pane.sign.ui(ui) {
+                        v.start_place(stamp, kind, height, SignPanel::max_width());
+                    }
+                    if let Some(kind) = v.placing() {
+                        ui.add_space(4.0);
+                        hint(ui, &format!("Drag the {} into place, or click where it should go. Its corners resize it.", kind.noun()));
+                        place_buttons(ui, v, &format!("Place {}", kind.noun()));
+                    }
                 }
                 Tool::Area(mode) => {
                     let status = v.area_status();
@@ -538,6 +656,12 @@ fn draft_fields(ui: &mut egui::Ui, op: &mut EditOp, pages: usize, reopened: bool
             }
             ui.add(egui::Slider::new(soft, 0.0..=12.0).text("smoothing").suffix(" pt"));
             true
+        }
+        EditOp::AddImage { .. } | EditOp::AddInk { .. } => {
+            if reopened {
+                hint(ui, "It is open on the page: move or resize it there (and change a signature's ink on its bar), then press Place.");
+            }
+            false
         }
         EditOp::CopyArea { .. } => {
             if reopened {

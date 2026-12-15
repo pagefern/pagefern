@@ -13,6 +13,8 @@
 //!               [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT]
 //!               [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]]
 //!               [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]]
+//!               [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME]
+//!               [--sign-ink PAGE:X,Y,W,H:U V,U V;U V,...]
 //!               [--smooth PT] [--full]
 //! ```
 //!
@@ -37,6 +39,10 @@
 //! letters under it leave the page and pixels of pictures under it are
 //! painted over, so the covered text can't be found or copied. A file with
 //! covered content is always saved in full, so the old bytes don't keep it.
+//! `--add-image` places a PNG or JPEG picture at X,Y, W points wide (and H
+//! high, or in proportion). `--sign-text` writes NAME in a handwriting font
+//! file as dark blue outlines H points high; `--sign-ink` draws strokes
+//! (points as fractions of the box, strokes split by `;`) as a pen would.
 //!
 //! `sample --scan` writes a page that is one greyscale picture with
 //! invisible text over it, like a scanned page after OCR.
@@ -48,7 +54,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--smooth PT] [--full]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -288,6 +294,43 @@ fn main() -> Result<()> {
                         EditOp::AddText { page: page_arg(p)?, x, y, text, font: StdFont::Sans, size: 12.0, color: [0, 0, 0] }
                     }
                     "copy-area" | "cover" => area_op(name == "cover", v, smooth, page_arg)?,
+                    "add-image" => {
+                        // PAGE:X,Y,W[,H]:FILE; with no height the picture keeps its proportions.
+                        let mut parts = v.splitn(3, ':');
+                        let (p, at, file) = match (parts.next(), parts.next(), parts.next()) {
+                            (Some(p), Some(at), Some(f)) => (p, at, f),
+                            _ => bail!("--add-image takes PAGE:X,Y,W[,H]:FILE"),
+                        };
+                        let data = std::fs::read(file).with_context(|| format!("can't read {file}"))?;
+                        let n: Vec<f32> = at.split(',').map(|x| x.trim().parse()).collect::<Result<_, _>>().context("--add-image X,Y,W[,H]")?;
+                        let (pw, ph) = pe_render::stamp::picture_size(&data)?;
+                        let (x, y, w) = match n[..] {
+                            [x, y, w] | [x, y, w, _] => (x, y, w),
+                            _ => bail!("--add-image takes PAGE:X,Y,W[,H]:FILE"),
+                        };
+                        let h = n.get(3).copied().unwrap_or(w * ph as f32 / pw as f32);
+                        EditOp::AddImage { page: page_arg(p)?, rect: PageRect { x, y, w, h }, data }
+                    }
+                    "sign-text" => {
+                        // PAGE:X,Y,H:FONTFILE:NAME, a name in a handwriting font, H points high.
+                        let parts: Vec<&str> = v.splitn(4, ':').collect();
+                        let [p, at, font, name] = parts[..] else { bail!("--sign-text takes PAGE:X,Y,H:FONTFILE:NAME") };
+                        let [x, y, h] = numbers::<3>(at, "--sign-text X,Y,H")?;
+                        let data = std::fs::read(font).with_context(|| format!("can't read {font}"))?;
+                        let f = pe_render::stamp::text_outline(&data, name).context("that font has none of those letters")?;
+                        EditOp::AddInk { page: page_arg(p)?, rect: PageRect { x, y, w: h * f.aspect, h }, strokes: f.strokes, pen: 0.0, color: [20, 40, 120], filled: true }
+                    }
+                    "sign-ink" => {
+                        // PAGE:X,Y,W,H:x y,x y;x y,... strokes as fractions of the box.
+                        let parts: Vec<&str> = v.splitn(3, ':').collect();
+                        let [p, at, pts] = parts[..] else { bail!("--sign-ink takes PAGE:X,Y,W,H:STROKES") };
+                        let [x, y, w, h] = numbers::<4>(at, "--sign-ink X,Y,W,H")?;
+                        let strokes = pts
+                            .split(';')
+                            .map(|s| s.split(',').map(|q| numbers::<2>(&q.replace(' ', ","), "a point").map(|[u, v]| (u, v))).collect::<Result<Vec<_>>>())
+                            .collect::<Result<Vec<_>>>()?;
+                        EditOp::AddInk { page: page_arg(p)?, rect: PageRect { x, y, w, h }, strokes, pen: 0.04, color: [0, 0, 0], filled: false }
+                    }
                     _ => continue,
                 };
                 removes |= svc.edit(info.id, op)?.1.removes_content;
