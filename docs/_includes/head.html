@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#0b4f4a">
 <meta name="pe-repo" content="{{ site.github_repo }}">
 {% seo %}
-<meta name="keywords" content="PDF editor, PDF viewer, open source PDF editor, free PDF editor, edit PDF text, fill PDF forms, PDF annotation, Windows, macOS, Linux, AI-built software">
+<meta name="keywords" content="{{ page.keywords | default: 'PDF editor, PDF viewer, open source PDF editor, free PDF editor, edit PDF text, fill PDF forms, PDF annotation, Windows, macOS, Linux, AI-built software' | escape }}">
 <link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="48x48">
 <link rel="icon" href="{{ '/icon.svg' | relative_url }}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{ '/apple-touch-icon.png' | relative_url }}">

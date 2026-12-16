@@ -65,6 +65,13 @@
     - title: Copy part of a page
       text: Copy a rectangle, rounded rectangle, oval or freehand area and place it anywhere, at any size, lined up as precisely as you need. Scanned pixels are copied one to one and text stays real text, so the copy matches the original exactly.
       status: available
+    - title: Match the font automatically
+      text: Drag a box around a line of existing text and type new words in the same look. Smart text finds the closest installed font, the size and the ink and paper colours, and copies how blurry, grainy or heavily inked a scan or photocopy is. Sliders fine-tune every part, and the text can be placed anywhere. It all runs on your computer.
+      status: available
+      highlight: true
+    - title: Edit scanned pages
+      text: Erase with background from the scan, copy parts of it pixel for pixel, and add new words with smart text in a font and texture that match the scan.
+      status: available
     - title: Add pictures
       text: Put a photo, logo or stamp on the page by choosing a PNG or JPEG or dropping it onto the document, then move and size it. The white paper around a scanned logo can be made see-through, and a PNG keeps its transparency.
       status: available
@@ -115,12 +122,6 @@
       status: coming-soon
     - title: Searchable scans (OCR)
       text: Add an invisible text layer to scanned pages so they can be searched and copied.
-      status: coming-soon
-    - title: Edit scanned pages
-      text: Erase, patch and add text on scanned pages, in a font and texture that match the scan.
-      status: coming-soon
-    - title: Match the font automatically
-      text: Pick a sample of existing text and type new text that matches its font, size, colour and sharpness.
       status: coming-soon
     - title: Sign with a certificate
       text: Sign with a digital certificate so readers can check who signed and that nothing changed since, and check the signatures already in a file.

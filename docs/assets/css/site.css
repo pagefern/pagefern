@@ -156,3 +156,37 @@ h3 { font-size: 1.15rem; margin: 0 0 .4em; }
   .ai-box { padding: 28px; }
   section { padding: 48px 0; }
 }
+
+/* Feature and platform pages (_layouts/feature.html) */
+.crumbs { padding-top: 20px; font-size: .9rem; color: var(--muted); }
+.crumbs a { color: var(--muted); }
+.crumbs span[aria-current] { color: var(--text); }
+.feature-head { padding-top: 24px; }
+.feature-body { padding-top: 24px; }
+.prose { max-width: 820px; }
+.prose h2 { margin-top: 1.6em; }
+.prose h2:first-child { margin-top: 0; }
+.prose li { margin: .35em 0; }
+.prose table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: .95rem; }
+.prose th, .prose td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.steps { counter-reset: step; list-style: none; padding-left: 0; }
+.steps li { counter-increment: step; position: relative; padding-left: 44px; margin: .8em 0; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--brand); color: #fff; font-weight: 700; font-size: .9rem;
+  display: flex; align-items: center; justify-content: center;
+}
+@media (prefers-color-scheme: dark) { .steps li::before { color: #052a26; } }
+.planned { border: 1px dashed var(--border); border-radius: var(--radius); padding: 12px 16px; color: var(--muted); }
+.planned .badge { margin: 0 8px 0 0; }
+.planned-item { padding: 0 0 8px; }
+.related, .guides { background: var(--bg-soft); }
+.link-card { display: block; text-decoration: none; color: var(--text); transition: transform .1s ease, border-color .2s ease; }
+.link-card:hover { transform: translateY(-2px); border-color: var(--accent); color: var(--text); }
+.link-card h3 { color: var(--brand); }
+.card h3 a { color: inherit; text-decoration: none; }
+.card h3 a:hover { color: var(--brand); text-decoration: underline; }
+.platforms { margin-top: 20px; }
+.center-block { margin-left: auto; margin-right: auto; }
+.footer-guides { line-height: 1.9; }

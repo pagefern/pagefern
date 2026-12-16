@@ -42,6 +42,7 @@ pub fn describe(op: &EditOp) -> String {
         EditOp::DuplicatePage { page } => format!("Duplicated {}", p(page)),
         EditOp::AddImage { page, .. } => format!("Picture {}", p(page)),
         EditOp::AddInk { page, filled, .. } => format!("{} signature {}", if *filled { "Typed" } else { "Drawn" }, p(page)),
+        EditOp::AddSmartText { page, text, .. } => format!("Smart text {} {}", clip(text), p(page)),
         EditOp::InsertPages { at, path, pages, .. } => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let which = if pages.trim().is_empty() { "all pages".to_string() } else { format!("pages {}", pages.trim()) };
@@ -91,7 +92,9 @@ pub fn region(op: &EditOp) -> Option<(usize, Vec<PageRect>)> {
         }
         EditOp::CopyArea { page, dest, .. } => Some((*page, vec![*dest])),
         EditOp::CoverArea { page, dest, .. } => Some((*page, vec![*dest])),
-        EditOp::AddImage { page, rect, .. } | EditOp::AddInk { page, rect, .. } => Some((*page, vec![*rect])),
+        EditOp::AddImage { page, rect, .. } | EditOp::AddInk { page, rect, .. } | EditOp::AddSmartText { page, rect, .. } => {
+            Some((*page, vec![*rect]))
+        }
         _ => None,
     }
 }

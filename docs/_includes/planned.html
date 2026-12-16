@@ -1,0 +1,14 @@
+{%- comment -%}
+  Shows a note about a planned feature only while that feature is still
+  marked coming-soon in _data/features.yml, so a feature page never says
+  "planned" about something that has shipped.
+  Use: {% include planned.html title="Sign with a certificate" text="..." %}
+  `title` must match the item's title in features.yml.
+{%- endcomment -%}
+{%- assign planned_show = false -%}
+{%- for group in site.data.features -%}{%- for f in group.items -%}
+  {%- if f.title == include.title and f.status == "coming-soon" -%}{%- assign planned_show = true -%}{%- endif -%}
+{%- endfor -%}{%- endfor -%}
+{%- if planned_show %}
+<p class="planned"><span class="badge">Coming soon</span> {{ include.text }} <a href="{{ '/features/coming-soon/' | relative_url }}#{{ include.title | slugify }}">See what's planned</a>.</p>
+{%- endif -%}

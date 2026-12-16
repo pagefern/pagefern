@@ -6,8 +6,10 @@
 use crate::area::{HANDLE_GRAB, PageMap, draw_handles, fit_page, handles, resize, stroke_outline};
 use egui::epaint::{Mesh, Vertex};
 use egui::{Color32, CursorIcon, Pos2, Shape, Stroke, TextureHandle, TextureOptions};
+use pe_render::smart::{self, TextLook};
 use pe_render::stamp::{decode_picture, rasterize_ink};
 use pe_render::{EditOp, PageRect};
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 /// What is being placed.
@@ -17,13 +19,31 @@ pub enum Stamp {
     Picture { data: Arc<Vec<u8>>, aspect: f32 },
     /// A drawn or typed mark, as [`EditOp::AddInk`] has it.
     Ink { strokes: Vec<Vec<(f32, f32)>>, aspect: f32, pen: f32, color: [u8; 3], filled: bool },
+    /// Text in the look of a sample (see [`pe_render::smart`]). `natural`
+    /// is the size, in points, of the box `look` draws `text` in; a box
+    /// made bigger or smaller scales the look with it.
+    Smart { text: String, look: Box<TextLook>, natural: (f32, f32) },
 }
 
 impl Stamp {
     pub fn aspect(&self) -> f32 {
         match self {
             Stamp::Picture { aspect, .. } | Stamp::Ink { aspect, .. } => aspect.clamp(0.01, 100.0),
+            Stamp::Smart { natural, .. } => (natural.0 / natural.1.max(0.01)).clamp(0.01, 100.0),
         }
+    }
+
+    /// Smart text in `look`, at its own size.
+    pub fn smart(text: &str, look: TextLook) -> Result<Stamp, pe_render::RenderError> {
+        let natural = smart::text_box(&look, text)?;
+        Ok(Stamp::Smart { text: text.to_owned(), look: Box::new(look), natural })
+    }
+
+    /// The look smart text has in a box `h` points high.
+    pub fn smart_look(&self, h: f32) -> Option<TextLook> {
+        let Stamp::Smart { look, natural, .. } = self else { return None };
+        let k = h / natural.1.max(0.01);
+        Some(TextLook { size: look.size * k, blur: look.blur * k, spread: look.spread * k, ..(**look).clone() })
     }
 
     /// The change that adds it to `page` over `rect`.
@@ -32,6 +52,9 @@ impl Stamp {
             Stamp::Picture { data, .. } => EditOp::AddImage { page, rect, data: data.as_ref().clone() },
             Stamp::Ink { strokes, pen, color, filled, .. } => {
                 EditOp::AddInk { page, rect, strokes: strokes.clone(), pen: *pen, color: *color, filled: *filled }
+            }
+            Stamp::Smart { text, .. } => {
+                EditOp::AddSmartText { page, rect, text: text.clone(), look: self.smart_look(rect.h).expect("smart text") }
             }
         }
     }
@@ -47,6 +70,9 @@ impl Stamp {
                 *rect,
                 Stamp::Ink { strokes: strokes.clone(), aspect: rect.w / rect.h.max(0.01), pen: *pen, color: *color, filled: *filled },
             )),
+            EditOp::AddSmartText { page, rect, text, look } => {
+                Some((*page, *rect, Stamp::Smart { text: text.clone(), look: Box::new(look.clone()), natural: (rect.w, rect.h) }))
+            }
             _ => None,
         }
     }
@@ -58,6 +84,7 @@ pub enum StampKind {
     Picture,
     Signature,
     Initials,
+    Text,
 }
 
 impl StampKind {
@@ -66,6 +93,7 @@ impl StampKind {
             StampKind::Picture => "picture",
             StampKind::Signature => "signature",
             StampKind::Initials => "initials",
+            StampKind::Text => "text",
         }
     }
 }
@@ -78,7 +106,7 @@ enum Grab {
 
 /// The picture shown while placing, and what it was drawn for.
 struct Preview {
-    key: (usize, usize, [u8; 3]),
+    key: u64,
     tex: TextureHandle,
 }
 
@@ -127,11 +155,21 @@ impl Placer {
         self.preview = None;
     }
 
+    /// Changes smart text: its words and look, at the look's own size,
+    /// keeping the box's top-left corner.
+    pub fn set_smart(&mut self, text: &str, look: TextLook) -> Result<(), pe_render::RenderError> {
+        let stamp = Stamp::smart(text, look)?;
+        let Stamp::Smart { natural, .. } = &stamp else { unreachable!() };
+        self.rect = PageRect { w: natural.0, h: natural.1, ..self.rect };
+        self.stamp = stamp;
+        Ok(())
+    }
+
     /// The ink's colour, for drawn and typed marks.
     pub fn color_mut(&mut self) -> Option<&mut [u8; 3]> {
         match &mut self.stamp {
             Stamp::Ink { color, .. } => Some(color),
-            Stamp::Picture { .. } => None,
+            Stamp::Picture { .. } | Stamp::Smart { .. } => None,
         }
     }
 
@@ -228,12 +266,15 @@ impl Placer {
             }
             _ => {
                 let size_px = |side: f32| (side * map.zoom).round().clamp(1.0, 2400.0) as usize;
-                let key = match &self.stamp {
-                    Stamp::Ink { color, .. } => (size_px(r.w), size_px(r.h), *color),
-                    Stamp::Picture { .. } => (0, 0, [0; 3]),
-                };
+                let mut hash = std::collections::hash_map::DefaultHasher::new();
+                match &self.stamp {
+                    Stamp::Ink { color, .. } => (size_px(r.w), size_px(r.h), *color).hash(&mut hash),
+                    Stamp::Picture { data, .. } => (data.len(), data.as_ptr() as usize).hash(&mut hash),
+                    Stamp::Smart { text, look, .. } => smart_key(text, look, &mut hash),
+                }
+                let key = hash.finish();
                 if self.preview.as_ref().is_none_or(|p| p.key != key)
-                    && let Some(img) = self.picture(key)
+                    && let Some(img) = self.picture(map)
                 {
                     let tex = painter.ctx().load_texture("place-preview", img, TextureOptions::LINEAR);
                     self.preview = Some(Preview { key, tex });
@@ -256,7 +297,7 @@ impl Placer {
 
     /// The preview picture: the picture itself (made smaller when big), or
     /// typed outlines drawn at the size shown.
-    fn picture(&self, (w, h, color): (usize, usize, [u8; 3])) -> Option<egui::ColorImage> {
+    fn picture(&self, map: &PageMap) -> Option<egui::ColorImage> {
         match &self.stamp {
             Stamp::Picture { data, .. } => {
                 let pic = decode_picture(data).ok()?;
@@ -268,9 +309,22 @@ impl Placer {
                 let (w, h) = (((pw as f32 * s) as usize).max(1), ((ph as f32 * s) as usize).max(1));
                 Some(egui::ColorImage::from_rgba_unmultiplied([w, h], &shrink(&pic.rgba, pw, ph, w, h)))
             }
-            Stamp::Ink { strokes, pen, filled, .. } => {
-                let px = rasterize_ink(strokes, *pen, *filled, color, w, h);
+            Stamp::Ink { strokes, pen, filled, color, .. } => {
+                let size_px = |side: f32| (side * map.zoom).round().clamp(1.0, 2400.0) as usize;
+                let (w, h) = (size_px(self.rect.w), size_px(self.rect.h));
+                let px = rasterize_ink(strokes, *pen, *filled, *color, w, h);
                 Some(egui::ColorImage::from_rgba_unmultiplied([w, h], &px))
+            }
+            Stamp::Smart { text, look, natural } => {
+                // Drawn as placed, but no finer than about 4 million pixels.
+                let mut look = (**look).clone();
+                let ppp = look.pixels_per_point();
+                let fit = (4.0e6 / (natural.0 * natural.1 * ppp * ppp).max(1.0)).sqrt();
+                if fit < 1.0 {
+                    look.dpi = ppp * fit * 72.0;
+                }
+                let (img, ..) = smart::render_look(&look, text).ok()?;
+                Some(egui::ColorImage::from_rgba_unmultiplied([img.width as usize, img.height as usize], &img.pixels))
             }
         }
     }
@@ -289,6 +343,20 @@ impl Placer {
             (Pos2::new(left, bottom + 10.0), egui::Align2::LEFT_TOP)
         }
     }
+}
+
+/// Hashes what decides how smart text looks (a font carried in the PDF by
+/// its size and first bytes, not all of it).
+fn smart_key(text: &str, look: &TextLook, h: &mut impl Hasher) {
+    text.hash(h);
+    match &look.font {
+        smart::FontSource::File { path, index } => (path, index).hash(h),
+        smart::FontSource::Embedded { name, data } => (name, data.len(), &data[..data.len().min(256)]).hash(h),
+    }
+    for v in [look.size, look.dpi, look.blur, look.spread, look.noise, look.line_gap] {
+        v.to_bits().hash(h);
+    }
+    (look.color, look.paper).hash(h);
 }
 
 /// An RGBA picture `sw` × `sh` made `w` × `h` (smaller) by averaging boxes

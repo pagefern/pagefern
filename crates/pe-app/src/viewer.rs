@@ -56,6 +56,8 @@ pub enum CanvasRequest {
     Place { op: EditOp, replace: Option<usize> },
     /// A click landed on an earlier change: open it in the edit pane.
     PickEdit { index: usize },
+    /// The user picked a sample of the page's text for smart text.
+    SmartSample { page: usize, rect: PageRect },
 }
 
 /// What the edit pane can ask of a copy or cover selection.
@@ -75,6 +77,9 @@ pub struct AreaStatus {
     pub patches: usize,
 }
 
+/// A point on a page, in points.
+type Point = (f32, f32);
+
 /// What a click or drag on a page does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tool {
@@ -92,6 +97,8 @@ pub enum Tool {
     Image,
     /// Add a signature or initials: drawn, typed or a picture.
     Sign,
+    /// Pick a sample of the page's text, then type new text in its look.
+    SmartText,
 }
 
 /// A paragraph of the page's own text being changed on the canvas.
@@ -209,6 +216,10 @@ pub struct Viewer {
     pub place_command: Option<AreaCommand>,
     /// The pages on screen and the visible part of the canvas, as last drawn.
     last_view: Option<(Vec<(usize, Rect)>, Rect)>,
+    /// The smart text sample being dragged out: its page and corners.
+    smart_drag: Option<(usize, Point, Point)>,
+    /// The sample smart text copies its look from.
+    pub smart_sample: Option<(usize, PageRect)>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -281,6 +292,8 @@ impl Viewer {
             place_replace: None,
             place_command: None,
             last_view: None,
+            smart_drag: None,
+            smart_sample: None,
         }
     }
 
@@ -640,6 +653,8 @@ impl Viewer {
             self.area_replace = None;
             self.place = None;
             self.place_replace = None;
+            self.smart_drag = None;
+            self.smart_sample = None;
             self.tool = tool;
         }
     }
@@ -685,6 +700,7 @@ impl Viewer {
         let (tool, kind) = match stamp {
             Stamp::Picture { .. } => (Tool::Image, StampKind::Picture),
             Stamp::Ink { .. } => (Tool::Sign, StampKind::Signature),
+            Stamp::Smart { .. } => (Tool::SmartText, StampKind::Text),
         };
         self.set_tool(tool);
         self.place = Some(Placer::new(page, rect, stamp, kind));
@@ -715,6 +731,15 @@ impl Viewer {
         let (w, _) = self.sizes.get(page).copied().unwrap_or((612.0, 792.0));
         self.place = Some(Placer::centred(page, &map, at, stamp, kind, height, w * max_frac));
         self.place_replace = None;
+    }
+
+    /// Starts placing `stamp` over `rect` on `page`, kept on the page.
+    pub fn place_at(&mut self, page: usize, rect: PageRect, stamp: Stamp, kind: StampKind) {
+        let Some(&(w, h)) = self.sizes.get(page) else { return };
+        let map = PageMap { min: Pos2::ZERO, zoom: 1.0, w, h, rot: self.rotation };
+        self.place = Some(Placer::new(page, crate::area::fit_page(&map, rect), stamp, kind));
+        self.place_replace = None;
+        self.show_page(page);
     }
 
     /// Whether a picture or signature is being placed, and what it is.
@@ -1032,6 +1057,20 @@ impl Viewer {
             self.area_replace = None;
         }
         self.area_feather = soft;
+    }
+
+    /// Outlines the smart text sample, and the one being dragged out.
+    fn smart_overlay(&self, painter: &egui::Painter, page_screens: &[(usize, Rect)]) {
+        if self.tool != Tool::SmartText {
+            return;
+        }
+        let drag = self.smart_drag.map(|(p, a, b)| (p, PageRect { x: a.0.min(b.0), y: a.1.min(b.1), w: (a.0 - b.0).abs(), h: (a.1 - b.1).abs() }));
+        for (page, r) in drag.into_iter().chain(self.smart_sample) {
+            let Some(&(_, screen)) = page_screens.iter().find(|(p, _)| *p == page) else { continue };
+            let map = self.page_map(page, screen);
+            let corners = [(r.x, r.y), (r.x + r.w, r.y), (r.x + r.w, r.y + r.h), (r.x, r.y + r.h)];
+            crate::area::stroke_outline(painter, &map, &corners, Color32::from_rgb(120, 80, 230), true);
+        }
     }
 
     /// Draws the picture or signature being placed and its Place and Cancel bar.
@@ -1357,6 +1396,8 @@ impl Viewer {
             let mut hover_field: Option<(usize, FormField)> = None;
             let mut hover_para: Option<(usize, Paragraph)> = None;
             let plain = matches!(self.tool, Tool::Select | Tool::Note);
+            // Smart text places like a picture once its look is picked.
+            let placing_tool = matches!(self.tool, Tool::Image | Tool::Sign) || (self.tool == Tool::SmartText && self.place.is_some());
             if let (Some(pos), Some((p, rect))) = (pointer, under)
                 && (canvas_resp.hovered() || canvas_resp.dragged())
             {
@@ -1395,7 +1436,9 @@ impl Viewer {
                         _ => CursorIcon::Crosshair,
                     };
                     ctx.set_cursor_icon(icon);
-                } else if matches!(self.tool, Tool::Image | Tool::Sign) {
+                } else if self.tool == Tool::SmartText && !placing_tool {
+                    ctx.set_cursor_icon(CursorIcon::Crosshair);
+                } else if placing_tool {
                     let icon = match &self.place {
                         Some(pl) if pl.page == p => pl.cursor(&self.page_map(p, rect), pos),
                         Some(_) => CursorIcon::Crosshair,
@@ -1505,7 +1548,34 @@ impl Viewer {
                         self.area = None;
                     }
                 }
-            } else if matches!(self.tool, Tool::Image | Tool::Sign) {
+            } else if self.tool == Tool::SmartText && !placing_tool {
+                // A drag picks the sample.
+                if canvas_resp.drag_started_by(egui::PointerButton::Primary)
+                    && let (Some(pos), Some((p, rect))) = (press, press_page)
+                {
+                    self.selection = None;
+                    let at = self.page_map(p, rect).to_page(pos);
+                    self.smart_drag = Some((p, at, at));
+                }
+                if let Some((p, _, end)) = self.smart_drag.as_mut()
+                    && let Some(pos) = pointer
+                    && let Some(slot) = self.layout.slot(*p)
+                {
+                    let screen = Rect::from_min_size(to_screen(slot.rect.x, slot.rect.y), Vec2::new(slot.rect.w, slot.rect.h));
+                    let (w, h) = self.sizes[*p];
+                    let map = PageMap { min: screen.min, zoom: self.layout.zoom(), w, h, rot: self.rotation };
+                    *end = map.clamp(map.to_page(pos));
+                }
+                if !canvas_resp.dragged()
+                    && let Some((p, a, b)) = self.smart_drag.take()
+                {
+                    let rect = PageRect { x: a.0.min(b.0), y: a.1.min(b.1), w: (a.0 - b.0).abs(), h: (a.1 - b.1).abs() };
+                    if rect.w >= 4.0 && rect.h >= 4.0 {
+                        self.smart_sample = Some((p, rect));
+                        self.request = Some(CanvasRequest::SmartSample { page: p, rect });
+                    }
+                }
+            } else if placing_tool {
                 // A drag moves or resizes the box; a click elsewhere on a
                 // page brings the box there.
                 if canvas_resp.drag_started_by(egui::PointerButton::Primary)
@@ -1753,6 +1823,7 @@ impl Viewer {
             self.new_text_editor(&ctx, &painter, &page_screens);
             self.area_overlay(&ctx, &painter, svc, &page_screens, ppp);
             self.place_overlay(&ctx, &painter, &page_screens);
+            self.smart_overlay(&painter, &page_screens);
             self.last_view = Some((page_screens.clone(), view_screen));
 
             if let Some(target) = hover_link.filter(|_| !self.dragging && hover_field.is_none()) {

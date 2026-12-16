@@ -181,6 +181,7 @@ impl<'a> State<'a> {
             Call::PageTextRuns { doc, page } => self.page_text_runs(doc, page).map(Reply::TextRuns),
             Call::PageParagraphs { doc, page } => self.page_paragraphs(doc, page).map(Reply::Paragraphs),
             Call::RenderArea { doc, page, rect, scale } => self.render_area(doc, page, rect, scale).map(Reply::Image),
+            Call::SampleInfo { doc, page, rect } => self.sample_info(doc, page, rect).map(Reply::Sample),
             Call::MissingGlyphs { doc, page, index, text } => self.missing_glyphs(doc, page, index, &text).map(Reply::Missing),
             Call::Edit { doc, op } => self.edit(doc, |s| s.apply(op)),
             Call::Undo { doc } => self.edit(doc, |s| s.undo().map(|_| ())),
@@ -458,6 +459,76 @@ impl<'a> State<'a> {
         let tw = ((rect.w * scale).ceil().max(1.0) as u32).min(w - x0).min(4096);
         let th = ((rect.h * scale).ceil().max(1.0) as u32).min(h - y0).min(4096);
         self.render_region(doc, page, Rotation::NONE, w, h, x0, y0, tw, th)
+    }
+
+    /// What lies under a sample: text objects (with their fonts) and the
+    /// resolution of a scanned picture.
+    fn sample_info(&mut self, doc: DocId, page: usize, rect: PageRect) -> Result<crate::smart::SampleInfo> {
+        let g = self.geom(doc, page)?;
+        let p = self.page(doc, page)?;
+        let overlap = |r: PageRect| {
+            let w = (r.x + r.w).min(rect.x + rect.w) - r.x.max(rect.x);
+            let h = (r.y + r.h).min(rect.y + rect.h) - r.y.max(rect.y);
+            if w <= 0.0 || h <= 0.0 { 0.0 } else { w * h / (r.w * r.h).max(1e-3) }
+        };
+        let mut info = crate::smart::SampleInfo::default();
+        let mut best_area = 0.0f32;
+        for obj in p.objects().iter() {
+            let Ok(q) = obj.bounds() else { continue };
+            let r = shown(&g, q.to_rect());
+            if let Some(t) = obj.as_text_object() {
+                let text = t.text();
+                if text.trim().is_empty() || overlap(r) < 0.5 || info.runs.len() >= 64 {
+                    continue;
+                }
+                let font = t.font();
+                let embedded = font.is_embedded().unwrap_or(false);
+                // One copy of each font program is enough.
+                let name = strip_subset_tag(font.name());
+                let data = if embedded && !info.runs.iter().any(|r: &crate::smart::SampleRun| r.font == name && !r.data.is_empty()) {
+                    font.data().ok().filter(|d| d.len() < 16 << 20).unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                let color = obj.fill_color().map_or([0, 0, 0], |c| [c.red(), c.green(), c.blue()]);
+                let visible = t.render_mode() != PdfPageTextRenderMode::Invisible;
+                info.runs.push(crate::smart::SampleRun { text, font: name, size: t.scaled_font_size().value, color, data, visible });
+            } else if let Some(i) = obj.as_image_object() {
+                // The scan: the biggest picture under the sample's middle.
+                let (cx, cy) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+                if cx < r.x || cy < r.y || cx > r.x + r.w || cy > r.y + r.h || r.w * r.h <= best_area {
+                    continue;
+                }
+                if let (Ok(pw), Ok(ph)) = (i.width(), i.height()) {
+                    let dpi = ((pw as f32 * ph as f32) / (r.w * r.h).max(1e-3)).sqrt() * 72.0;
+                    if dpi.is_finite() && dpi > 20.0 {
+                        best_area = r.w * r.h;
+                        info.native_dpi = Some(dpi.min(2400.0));
+                    }
+                }
+            }
+        }
+        // The words, in reading order, from the page's text layer.
+        let chars = self.page_chars(doc, page)?;
+        let mut last_y: Option<f32> = None;
+        for c in chars {
+            let (cx, cy) = (c.rect.x + c.rect.w / 2.0, c.rect.y + c.rect.h / 2.0);
+            if c.rect.w <= 0.0 || cx < rect.x || cy < rect.y || cx > rect.x + rect.w || cy > rect.y + rect.h {
+                continue;
+            }
+            if c.ch == '\r' || c.ch == '\n' {
+                continue;
+            }
+            if let Some(y) = last_y
+                && (cy - y).abs() > c.rect.h * 0.6
+                && !info.text.ends_with('\n')
+            {
+                info.text.push('\n');
+            }
+            last_y = Some(cy);
+            info.text.push(c.ch);
+        }
+        Ok(info)
     }
 
     fn page_paragraphs(&mut self, doc: DocId, page: usize) -> Result<Vec<Paragraph>> {

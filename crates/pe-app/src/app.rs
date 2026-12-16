@@ -9,6 +9,7 @@ use std::path::PathBuf;
 
 mod pane;
 mod sign;
+mod smart;
 
 const RECENT_KEY: &str = "recent-files";
 const PANE_KEY: &str = "edit-pane";
@@ -397,6 +398,7 @@ impl PdfEditorApp {
                 }
                 self.recent.opened(&path);
                 self.viewer = Some(viewer);
+                self.page_pane.smart.reset();
                 self.notice = None;
                 self.page_input = "1".into();
                 self.search.searched_for.clear();
@@ -1014,6 +1016,10 @@ impl eframe::App for PdfEditorApp {
                         }
                         Some(CanvasRequest::Place { op, replace }) => self.edit_or_replace(replace, op),
                         Some(CanvasRequest::PickEdit { index }) => self.pick_edit(index),
+                        Some(CanvasRequest::SmartSample { page, rect }) => {
+                            self.page_pane.smart.pick(svc, v.info.id, page, rect, ui.ctx());
+                            self.edit_pane = true;
+                        }
                         None => {}
                     }
                 } else {

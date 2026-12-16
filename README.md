@@ -37,6 +37,9 @@ that build the next features.
   add blank pages, and extract pages into a new PDF
 - **Cover and remove content:** hide a stamp, smudge or word with matching background; the
   text and image pixels underneath are removed, not just hidden
+- **Smart text that matches the page:** drag a box around existing text and type new words
+  in the same look; it finds the closest font, size and colours and copies the blur, grain
+  and ink spread of a scan or photocopy, with sliders to fine-tune (all offline)
 - **Edit scanned PDFs:** copy and cover areas of a scan pixel for pixel, so edits match the
   original grain and sharpness
 - **Fast PDF viewer:** smooth zoom from 10 % to 3200 %, search, text selection, bookmarks,
@@ -48,8 +51,7 @@ that build the next features.
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms
   and apply edits
 
-Coming next: smart edit that matches the font and scan quality of existing text, signing
-with a digital certificate, smaller scanned PDFs (compression), searchable scans (OCR) and
+Coming next: signing with a digital certificate, smaller scanned PDFs (compression), searchable scans (OCR) and
 full redaction. See the [features page](https://pagefern.github.io/pagefern/features/).
 
 The desktop program is called `pdfeditor` and its command-line companion `pe-cli`. Pagefern
@@ -153,6 +155,17 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   zoom and print size. "Keep this signature for next time" remembers it on this computer
   only, and Use saved signature places it again. This is a visual signature, a picture of
   your hand; signing with a digital certificate is planned next
+- Smart text: choose ✨ Smart text and drag a box around a line or two of the page's text.
+  Pagefern reads the sample's font, size, ink and paper colours and how sharp it is: for
+  typed text in the PDF it starts from the font named in the file, and for a scan or photo
+  it compares the sample's letters with every installed font. It also measures the blur,
+  grain and ink spread of a scan or photocopy and the scan's resolution. Type the new words
+  and Place on page: they appear under the sample in the same look, to drag anywhere and
+  resize (the look scales with the box). The pane shows the closest fonts with a match
+  score, and every part can be fine-tuned with sliders: font, size, colours, paper behind
+  the text, scan dpi, blur, ink spread and grain. Typing what the sample says ("Match
+  again with these words") makes the font match surer. It works offline, with no AI model;
+  the text is added to the page as a picture, so it looks like the scan around it
 - Edit history: every change is listed in the pane, newest first. Pick one, or click it on
   the page with Select (a note, added text, a mark or a copied or covered area), and it opens
   again: change its text, font, size, colour or position in the pane, or for an area, a

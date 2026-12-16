@@ -44,6 +44,43 @@ the wording factual and describe what this app does, not what other products
 lack. Questions and answers live in `_data/faq.yml`; download file patterns
 in `_data/downloads.yml` (change them only if release file names change).
 
+## Feature pages (search-friendly guides)
+
+Each task someone might search for has its own page in `features/` (for
+example `features/sign-pdf.md` at /features/sign-pdf/), plus one page per
+system (`pdf-editor-for-windows.md`, `-mac.md`, `-linux.md`). They use
+`_layouts/feature.html`, which adds the breadcrumb, the steps, the questions
+(also marked up for search engines), links to related pages and the download
+call to action. Front matter: `title` (under about 50 characters; " | Pagefern"
+is added), `description` (under about 160), `h1`, `lede`, `summary` (one line
+for the guide cards), `keywords`, `steps`, `faq`, `related` (permalinks) and
+`covers`, the titles in `_data/features.yml` the page explains, so those
+feature cards link to it. `feature_page: true` and `order` put a page in the
+guide grid on the features page and in the footer.
+
+When a feature lands:
+
+- If a page covers it, update that page's text and questions, and add the
+  feature's title to its `covers`. Notes written with
+  `{% include planned.html title="..." %}` disappear by themselves once the
+  feature's status is `available`, but questions that call a feature planned
+  don't: search `features/` for its name.
+- Otherwise add a new page in `features/` by copying a similar one.
+- The coming-soon page (`features/coming-soon.md`) lists the coming-soon items
+  from `features.yml` by itself.
+
+Only say what the released app does, and keep the "not yet" notes honest.
+
+## Search engines
+
+`jekyll-sitemap` writes `/pagefern/sitemap.xml`. Crawlers only read
+`robots.txt` at the root of a domain, so the copy here is not used on
+pagefern.github.io/pagefern; instead, add the site to Google Search Console
+and Bing Webmaster Tools and submit
+https://pagefern.github.io/pagefern/sitemap.xml there. To verify ownership
+with a meta tag, set `webmaster_verifications: { google: "...", bing: "..." }`
+in `_config.yml`; `jekyll-seo-tag` writes the tags.
+
 ## Previewing locally
 
     cd docs

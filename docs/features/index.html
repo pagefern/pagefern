@@ -1,9 +1,8 @@
 ---
 title: Features of the open source PDF editor
 description: >-
-  Everything the free, open source PDF editor can do today: edit text in place,
-  fill forms, highlight and add notes, add pictures and signatures, rotate, reorder and crop pages, cover and
-  remove content, unlimited undo and signature-safe saving. Plus what is coming next.
+  Everything the free, open source PDF editor can do today: edit text, fill forms, sign,
+  annotate, add pictures, organise and merge pages, cover content, and what comes next.
 permalink: /features/
 ---
 <section class="page-head">
@@ -12,10 +11,33 @@ permalink: /features/
     <p class="lede">What {{ site.product_name }} does today, and what is coming next. Every feature
       listed as available works in the current code; the rest are marked coming soon.</p>
     <nav class="toc" aria-label="Feature groups">
+      <a href="#what-you-can-do">What you can do</a>
       {%- for group in site.data.features %}
       <a href="#{{ group.id }}">{{ group.group }}</a>
       {%- endfor %}
     </nav>
+  </div>
+</section>
+
+{%- assign guide_pages = site.pages | where: "feature_page", true | sort: "order" %}
+<section class="feature-group guides" id="what-you-can-do">
+  <div class="wrap">
+    <h2>What you can do</h2>
+    <p class="small">Each guide explains a task step by step, with what works today and what doesn't yet.</p>
+    <div class="grid three">
+      {%- for p in guide_pages %}
+      <a class="card link-card" href="{{ p.url | relative_url }}">
+        <h3>{{ p.h1 }}</h3>
+        <p>{{ p.summary }}</p>
+      </a>
+      {%- endfor %}
+    </div>
+    {%- assign platform_pages = site.pages | where: "platform_page", true | sort: "order" %}
+    <p class="platforms small">On your system:
+      {%- for p in platform_pages %}
+      <a href="{{ p.url | relative_url }}">{{ p.h1 | remove: "A free " }}</a>{% unless forloop.last %} ·{% endunless %}
+      {%- endfor %}
+    </p>
   </div>
 </section>
 

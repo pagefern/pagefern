@@ -7,6 +7,18 @@
       <a href="{{ site.repository_url }}/releases">All releases</a>
       {%- include donate-url.html %}{% if donate_url != "" %} ·
       <a href="{{ donate_url }}" rel="noopener">Buy me a coffee</a>{% endif %}</p>
+    {%- assign footer_guides = site.pages | where: "feature_page", true | sort: "order" %}
+    {%- if footer_guides.size > 0 %}
+    <p class="footer-guides">What you can do:
+      {%- for g in footer_guides %}
+      <a href="{{ g.url | relative_url }}">{{ g.crumb }}</a>{% unless forloop.last %} ·{% endunless %}
+      {%- endfor %}
+      {%- assign footer_os = site.pages | where: "platform_page", true | sort: "order" %}
+      {%- if footer_os.size > 0 %}<br>{{ site.product_name }} for
+      {%- for g in footer_os %}
+      <a href="{{ g.url | relative_url }}">{{ g.crumb }}</a>{% unless forloop.last %} ·{% endunless %}
+      {%- endfor %}{% endif %}</p>
+    {%- endif %}
     <p>Pages are rendered with <a href="https://pdfium.googlesource.com/pdfium/">PDFium</a> (BSD-3-Clause).</p>
     <p class="legal">Adobe, Acrobat and Acrobat Reader are either registered trademarks or trademarks of Adobe
       in the United States and/or other countries. {{ site.product_name }} is an independent open source project

@@ -193,7 +193,7 @@ const SCRIPT_WORDS: [&str; 22] = [
 ];
 
 /// Folders where fonts are kept.
-fn font_dirs() -> Vec<PathBuf> {
+pub(crate) fn font_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = ["/System/Library/Fonts", "/Library/Fonts", "/usr/share/fonts", "/usr/local/share/fonts", "C:\\Windows\\Fonts"]
         .iter()
         .map(PathBuf::from)
@@ -207,7 +207,7 @@ fn font_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-fn walk_fonts(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+pub(crate) fn walk_fonts(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
         let path = e.path();
@@ -390,7 +390,7 @@ fn stamp_segment(a: (f32, f32), b: (f32, f32), r: f32, w: usize, h: usize, cover
 
 /// Fills closed outlines with the nonzero rule, four rows of samples per
 /// pixel row and exact cover along each row.
-fn fill_nonzero(contours: &[Vec<(f32, f32)>], w: usize, h: usize, cover: &mut [f32]) {
+pub(crate) fn fill_nonzero(contours: &[Vec<(f32, f32)>], w: usize, h: usize, cover: &mut [f32]) {
     const SUB: usize = 4;
     let mut edges: Vec<((f32, f32), (f32, f32))> = Vec::new();
     for c in contours {

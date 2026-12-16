@@ -20,7 +20,8 @@ permalink: /download/
 <section class="platform-section" id="{{ p.os }}" data-os="{{ p.os }}">
   <div class="wrap">
     <h2>{{ p.name }}</h2>
-    <p class="small">{{ p.note }}</p>
+    {%- assign os_page = site.pages | where: "platform_page", true | where: "os", p.os | first %}
+    <p class="small">{{ p.note }}{% if os_page %} · <a href="{{ os_page.url | relative_url }}">About {{ site.product_name }} on {{ p.name }}</a>{% endif %}</p>
     <ul class="files">
       {%- for f in p.files %}
       <li><a class="button{% if f.primary %} primary{% endif %}" data-asset-suffix="{{ f.suffix }}"

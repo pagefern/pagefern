@@ -1,0 +1,120 @@
+---
+layout: default
+---
+{%- comment -%}
+  Layout for the feature and platform pages (docs/features/*.md and
+  docs/pdf-editor-for-*.md). Front matter it reads:
+    h1, eyebrow, lede     the page heading block
+    parent_title/url      breadcrumb parent (default: Features)
+    steps                 optional list of "how to" steps
+    faq                   optional list of {q, a}; also marked up for search engines
+    related               optional list of permalinks of other feature pages
+    covers                titles in _data/features.yml this page explains (the
+                          feature cards link here through _includes/feature-card.html)
+{%- endcomment -%}
+{%- assign parent_title = page.parent_title | default: "Features" -%}
+{%- assign parent_url = page.parent_url | default: "/features/" -%}
+{%- assign crumb = page.crumb | default: page.h1 -%}
+<nav class="crumbs wrap" aria-label="Breadcrumb">
+  <a href="{{ '/' | relative_url }}">Home</a> <span aria-hidden="true">›</span>
+  <a href="{{ parent_url | relative_url }}">{{ parent_title }}</a> <span aria-hidden="true">›</span>
+  <span aria-current="page">{{ crumb }}</span>
+</nav>
+
+<section class="page-head feature-head">
+  <div class="wrap">
+    {%- if page.eyebrow %}<p class="eyebrow">{{ page.eyebrow }}</p>{% endif %}
+    <h1>{{ page.h1 | default: page.title }}</h1>
+    {%- if page.lede %}
+    <p class="lede">{{ page.lede }}</p>
+    {%- endif %}
+    <div class="cta">
+      <a class="button primary" href="{{ '/download/' | relative_url }}">Download {{ site.product_name }} free</a>
+      <a class="button" href="{{ '/features/' | relative_url }}">See every feature</a>
+    </div>
+    <p class="small">Free and open source · Windows, macOS and Linux · No account, works offline</p>
+  </div>
+</section>
+
+<section class="feature-body">
+  <div class="wrap prose">
+  {%- if page.steps %}
+    <h2 id="how-to">{{ page.steps_title | default: "How to do it" }}</h2>
+    <ol class="steps">
+      {%- for s in page.steps %}
+      <li>{{ s | markdownify | remove: '<p>' | remove: '</p>' | strip }}</li>
+      {%- endfor %}
+    </ol>
+  {%- endif %}
+{{ content }}
+  </div>
+</section>
+
+{%- if page.faq %}
+<section class="faq" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    {%- for item in page.faq %}
+    <details>
+      <summary>{{ item.q }}</summary>
+      <p>{{ item.a }}</p>
+    </details>
+    {%- endfor %}
+  </div>
+</section>
+{%- endif %}
+
+{%- if page.related %}
+<section class="related">
+  <div class="wrap">
+    <h2>You can also</h2>
+    <div class="grid three">
+      {%- for r in page.related %}
+        {%- assign rp = site.pages | where: "url", r | first %}
+        {%- if rp %}
+      <a class="card link-card" href="{{ rp.url | relative_url }}">
+        <h3>{{ rp.h1 | default: rp.title }}</h3>
+        <p>{{ rp.summary }}</p>
+      </a>
+        {%- endif %}
+      {%- endfor %}
+    </div>
+  </div>
+</section>
+{%- endif %}
+
+<section class="download-teaser">
+  <div class="wrap center">
+    <h2>Try it on your own PDFs</h2>
+    <p class="lede center-block">{{ site.product_name }} is free for Windows, macOS and Linux, with no sign-up.
+      It is open source and was built entirely by AI.</p>
+    <a class="button primary" href="{{ '/download/' | relative_url }}">Download {{ site.product_name }}</a>
+    <p class="small">Something missing or not working? <a href="{{ site.repository_url }}/issues">Tell us on GitHub</a>.</p>
+  </div>
+</section>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "Home", "item": {{ '/' | absolute_url | jsonify }} },
+    { "@type": "ListItem", "position": 2, "name": {{ parent_title | jsonify }}, "item": {{ parent_url | absolute_url | jsonify }} },
+    { "@type": "ListItem", "position": 3, "name": {{ crumb | jsonify }}, "item": {{ page.url | absolute_url | jsonify }} }
+  ]
+}
+</script>
+{%- if page.faq %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {%- for item in page.faq %}
+    { "@type": "Question", "name": {{ item.q | jsonify }},
+      "acceptedAnswer": { "@type": "Answer", "text": {{ item.a | jsonify }} } }{% unless forloop.last %},{% endunless %}
+    {%- endfor %}
+  ]
+}
+</script>
+{%- endif %}

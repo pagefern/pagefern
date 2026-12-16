@@ -527,6 +527,11 @@ impl<'a> Session<'a> {
             EditOp::AddInk { page, rect, strokes, pen, color, filled } => {
                 self.with_page(*page, |p| crate::stamp::add_ink(b, p, *rect, strokes, *pen, *color, *filled))
             }
+            EditOp::AddSmartText { page, rect, text, look } => {
+                let (png, _, _) = crate::smart::render_png(look, text)?;
+                let doc = self.raw;
+                self.with_page(*page, |p| crate::stamp::add_image(b, doc, p, *rect, &png))
+            }
             EditOp::Batch { ops } => {
                 if ops.is_empty() {
                     return Err(RenderError::Pdfium("nothing to do".into()));

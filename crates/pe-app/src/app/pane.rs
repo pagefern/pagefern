@@ -2,6 +2,7 @@
 //! and "Edit page"), with the chosen tool's own options under them.
 
 use super::sign::SignPanel;
+use super::smart::SmartPanel;
 use super::{Action, PdfEditorApp};
 use crate::area::{AreaMode, ShapeKind};
 use crate::place::{Stamp, StampKind};
@@ -25,6 +26,8 @@ pub struct PagePane {
     pub draft: Option<(usize, EditOp)>,
     /// The Sign tool's panel.
     pub sign: SignPanel,
+    /// The Smart text tool's panel.
+    pub smart: SmartPanel,
     /// Clear the paper around a picture being added.
     pub picture_clear: bool,
     /// The picture being placed, as read from its file.
@@ -40,6 +43,7 @@ impl Default for PagePane {
             extract_range: String::new(),
             draft: None,
             sign: SignPanel::default(),
+            smart: SmartPanel::default(),
             picture_clear: false,
             picture_original: None,
         }
@@ -47,13 +51,14 @@ impl Default for PagePane {
 }
 
 /// Every tool, in the order the pane and the toolbar list them.
-pub(super) const TOOLS: [Tool; 8] = [
+pub(super) const TOOLS: [Tool; 9] = [
     Tool::Select,
     Tool::Note,
     Tool::EditText,
     Tool::AddText,
     Tool::Image,
     Tool::Sign,
+    Tool::SmartText,
     Tool::Area(AreaMode::Copy),
     Tool::Area(AreaMode::Cover),
 ];
@@ -69,6 +74,7 @@ pub(super) fn tool_name(t: Tool) -> &'static str {
         Tool::Area(AreaMode::Cover) => "Cover area",
         Tool::Image => "Add picture",
         Tool::Sign => "Sign",
+        Tool::SmartText => "Smart text",
     }
 }
 
@@ -170,13 +176,14 @@ impl PdfEditorApp {
         let has_sel = v.selection.is_some_and(|s| !s.is_empty());
         let mut tool = v.tool;
 
-        let tools: [(Tool, &str, &str); 8] = [
+        let tools: [(Tool, &str, &str); 9] = [
             (Tool::Select, "🖱 Select", "Select text, follow links and fill in form fields"),
             (Tool::Note, "🗒 Note", "Click a page to add a note there"),
             (Tool::EditText, "✏ Edit text", "Click a paragraph or line of the page's own text to change it, keeping its font"),
             (Tool::AddText, "🔤 Add text", "Click a page and type new text there"),
             (Tool::Image, "🖼 Add picture", "Put a photo, logo or other PNG or JPEG picture on the page"),
             (Tool::Sign, "✍ Sign", "Draw, type or pick a picture of your signature or initials and place it on the page"),
+            (Tool::SmartText, "✨ Smart text", "Pick some of the page's text, then type new words that match its font and how clear or blurry it is"),
             (Tool::Area(AreaMode::Copy), "⧉ Copy area", "Draw around part of a page, then place and resize the copy"),
             (Tool::Area(AreaMode::Cover), "🩹 Cover area", "Draw around something to hide, then cover it with clean background"),
         ];
@@ -269,6 +276,14 @@ impl PdfEditorApp {
                         ui.add_space(4.0);
                         hint(ui, &format!("Drag the {} into place, or click where it should go. Its corners resize it.", kind.noun()));
                         place_buttons(ui, v, &format!("Place {}", kind.noun()));
+                    }
+                }
+                Tool::SmartText => {
+                    self.page_pane.smart.ui(ui, v);
+                    if v.placing() == Some(StampKind::Text) {
+                        ui.add_space(4.0);
+                        hint(ui, "Drag the text anywhere, or click where it should go. Its corners make it bigger or smaller.");
+                        place_buttons(ui, v, "Place text");
                     }
                 }
                 Tool::Area(mode) => {
@@ -657,9 +672,9 @@ fn draft_fields(ui: &mut egui::Ui, op: &mut EditOp, pages: usize, reopened: bool
             ui.add(egui::Slider::new(soft, 0.0..=12.0).text("smoothing").suffix(" pt"));
             true
         }
-        EditOp::AddImage { .. } | EditOp::AddInk { .. } => {
+        EditOp::AddImage { .. } | EditOp::AddInk { .. } | EditOp::AddSmartText { .. } => {
             if reopened {
-                hint(ui, "It is open on the page: move or resize it there (and change a signature's ink on its bar), then press Place.");
+                hint(ui, "It is open on the page: move or resize it there (and change a signature's ink on its bar, or smart text's words and look in Smart text options), then press Place.");
             }
             false
         }

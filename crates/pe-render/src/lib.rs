@@ -32,6 +32,7 @@ mod protocol;
 mod worker;
 #[doc(hidden)]
 pub mod patch;
+pub mod smart;
 pub mod stamp;
 pub mod testpdf;
 
@@ -231,6 +232,9 @@ pub enum RenderError {
     PageFailed(usize),
     #[error("the render worker has stopped")]
     WorkerGone,
+    /// A request that can't be done, with a reason to show as it is.
+    #[error("{0}")]
+    Invalid(String),
 }
 
 pub type Result<T> = std::result::Result<T, RenderError>;
@@ -329,6 +333,9 @@ pub enum EditOp {
     /// × `rect`'s height wide; `filled` strokes are closed outlines, filled
     /// (nonzero winding), and `pen` is not used.
     AddInk { page: usize, rect: PageRect, strokes: Vec<Vec<(f32, f32)>>, pen: f32, color: [u8; 3], filled: bool },
+    /// Adds `text` drawn in `look` (see [`smart`]) as a picture over
+    /// `rect`, which should have the aspect [`smart::render_look`] gives.
+    AddSmartText { page: usize, rect: PageRect, text: String, look: smart::TextLook },
     /// Several operations that undo and redo together, as one step.
     Batch { ops: Vec<EditOp> },
 }
@@ -771,6 +778,18 @@ impl RenderService {
             Reply::Image(i) => Ok(i),
             other => Err(unexpected(other)),
         }
+    }
+
+    /// A sample for smart text: `rect` drawn at [`smart::sample_scale`],
+    /// with what the page knows about the text under it.
+    pub fn smart_sample(&self, doc: DocId, page: usize, rect: PageRect) -> Result<smart::Sample> {
+        let info = match self.call(Call::SampleInfo { doc, page, rect })? {
+            Reply::Sample(s) => s,
+            other => return Err(unexpected(other)),
+        };
+        let scale = smart::sample_scale(info.native_dpi, rect.w, rect.h);
+        let image = self.render_area(doc, page, rect, scale)?;
+        Ok(smart::Sample { image, scale, info })
     }
 
     pub fn missing_glyphs(&self, doc: DocId, page: usize, index: usize, text: &str) -> Result<String> {
