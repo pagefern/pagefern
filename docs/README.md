@@ -14,14 +14,16 @@ another address, change `url` and `baseurl` in `_config.yml` and
 
 ## Donation link
 
-The Buy Me a Coffee username is `buymeacoffee` in `_config.yml`, and the same
-name is in the README's donation link and in `.github/FUNDING.yml` (which
-shows GitHub's Sponsor button). Until the placeholder `YOUR-BMC-USERNAME` is
-replaced, the site shows no donation link. To set it everywhere at once, from
-the repository root (macOS sed shown; on Linux drop the `''`):
+The Buy Me a Coffee username (`ysaakpr`) is `buymeacoffee` in `_config.yml`,
+and the same name is in the README's donation links and in
+`.github/FUNDING.yml` (which shows GitHub's Sponsor button). The site shows its
+donation links (header, footer and the home page's AI section) whenever
+`buymeacoffee` is set; leave it empty to hide them. To change the username
+everywhere at once, from the repository root (macOS sed shown; on Linux drop
+the `''`):
 
-    grep -rl YOUR-BMC-USERNAME README.md docs/_config.yml .github/FUNDING.yml \
-      | xargs sed -i '' 's/YOUR-BMC-USERNAME/your-name/g'
+    grep -rl ysaakpr README.md docs/_config.yml .github/FUNDING.yml \
+      | xargs sed -i '' 's/ysaakpr/new-name/g'
 
 ## When a feature lands
 

@@ -1,6 +1,7 @@
 {%- comment -%}
-  Sets `donate_url` to the Buy Me a Coffee page, or to "" while the username
-  in _config.yml is still the placeholder (then no donation link is shown).
+  Sets `donate_url` to the Buy Me a Coffee page, or to "" when no username is
+  set in _config.yml (or it is still the old placeholder), which hides the
+  donation links.
 {%- endcomment -%}
 {%- assign donate_url = "" -%}
 {%- if site.buymeacoffee and site.buymeacoffee != "" and site.buymeacoffee != "YOUR-BMC-USERNAME" -%}

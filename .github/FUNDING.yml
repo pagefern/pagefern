@@ -1,4 +1,4 @@
 # Shows the Sponsor button on the GitHub repository page.
-# Replace the placeholder with the Buy Me a Coffee username (see docs/README.md,
-# "Donation link", for the one command that sets it everywhere).
-buy_me_a_coffee: YOUR-BMC-USERNAME
+# Buy Me a Coffee username; also set in docs/_config.yml and README.md
+# (see docs/README.md, "Donation link").
+buy_me_a_coffee: ysaakpr
