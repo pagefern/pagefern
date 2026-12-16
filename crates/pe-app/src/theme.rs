@@ -188,6 +188,31 @@ pub fn icon_toggle(ui: &mut Ui, on: bool, icon: &str, tip: &str) -> Response {
     ui.add(egui::Button::selectable(on, glyph(icon)).frame_when_inactive(on).min_size(Vec2::splat(BUTTON_H))).on_hover_text(tip)
 }
 
+/// About how wide a button with an icon and this label is, give or take a
+/// point or two.
+pub fn labelled_width(ui: &Ui, label: &str) -> f32 {
+    let font = TextStyle::Button.resolve(ui.style());
+    let text = ui.painter().layout_no_wrap(label.to_owned(), font, Color32::WHITE).size().x;
+    let icon = ui.painter().layout_no_wrap("\u{e000}".to_owned(), FontId::proportional(ICON_SIZE), Color32::WHITE).size().x.max(ICON_SIZE);
+    text + icon + ui.spacing().icon_spacing + 2.0 * ui.spacing().button_padding.x
+}
+
+/// Shows a side panel's contents without letting them widen the panel.
+///
+/// A resizable panel takes the width of whatever it holds, so content even
+/// one point wider than the panel pushes it out a little every frame until
+/// it hits its maximum, and the width the user dragged to never sticks.
+/// Here the contents get exactly the panel's room; anything that doesn't
+/// fit is clipped.
+pub fn fixed_width<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let rect = ui.available_rect_before_wrap();
+    let mut child = ui.new_child(egui::UiBuilder::new().id_salt("fixed-width").max_rect(rect).layout(*ui.layout()));
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    let r = add(&mut child);
+    ui.advance_cursor_after_rect(rect);
+    r
+}
+
 /// A button with an icon and a label.
 pub fn labelled(ui: &mut Ui, enabled: bool, icon: &str, label: &str, tip: &str) -> Response {
     ui.add_enabled(enabled, egui::Button::new((glyph(icon), label)).min_size(Vec2::new(0.0, BUTTON_H)))
@@ -227,17 +252,36 @@ pub fn tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, choices: &[(T, &s
     tabs_in(ui, width, current, choices);
 }
 
+/// [`tabs`] with an icon button at the right end of the row. The button
+/// takes its room first and the tabs get exactly what is left, so the row
+/// is never wider than the space it is in. Returns whether the button was
+/// clicked.
+pub fn tabs_and_button<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, choices: &[(T, &str, String)], icon: &str, tip: &str) -> bool {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let clicked = icon_button(ui, icon, tip).clicked();
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            let width = ui.available_width();
+            tabs_in(ui, width, current, choices);
+        });
+        clicked
+    })
+    .inner
+}
+
 /// [`tabs`] in a strip `width` wide.
 pub fn tabs_in<T: PartialEq + Copy>(ui: &mut Ui, width: f32, current: &mut T, choices: &[(T, &str, String)]) {
     let fill = ui.visuals().faint_bg_color;
     egui::Frame::new().fill(fill).corner_radius(CornerRadius::same(RADIUS + 2)).inner_margin(Margin::same(3)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let n = choices.len().max(1) as f32;
-        let w = ((width - 8.0 - 2.0 * (n - 1.0)) / n).floor();
+        let w = ((width - 8.0 - 2.0 * (n - 1.0)) / n).floor().max(BUTTON_H);
+        // When a tab is too narrow for its name, the tabs show icons only
+        // (the name is on hover), so they never push the panel wider.
+        let icons_only = choices.iter().any(|(_, _, label)| labelled_width(ui, label) > w);
         ui.horizontal(|ui| {
             for (value, glyph_str, label) in choices {
                 let on = *current == *value;
-                let text = RichText::new(label.as_str());
+                let text = RichText::new(if icons_only { "" } else { label.as_str() });
                 let text = if on { text.strong() } else { text };
                 let mut b = egui::Button::new((RichText::new(*glyph_str).size(15.0), text)).min_size(Vec2::new(w, BUTTON_H - 4.0));
                 if on {
@@ -245,7 +289,9 @@ pub fn tabs_in<T: PartialEq + Copy>(ui: &mut Ui, width: f32, current: &mut T, ch
                 } else {
                     b = b.frame_when_inactive(false);
                 }
-                if ui.add(b).clicked() {
+                let r = ui.add(b);
+                let r = if icons_only { r.on_hover_text(label.as_str()) } else { r };
+                if r.clicked() {
                     *current = *value;
                 }
             }
@@ -275,4 +321,73 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 /// The frame of a side panel: the panel colour with a hairline edge.
 pub fn panel_frame(ui: &Ui) -> egui::Frame {
     egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(Margin::symmetric(10, 8))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Tab {
+        A,
+        B,
+        C,
+    }
+
+    /// Runs `frames` frames of a resizable left panel and returns its width
+    /// in each.
+    fn panel_widths(default: f32, frames: usize, mut content: impl FnMut(&mut Ui)) -> Vec<f32> {
+        let ctx = egui::Context::default();
+        install(&ctx);
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1200.0, 800.0))),
+            ..Default::default()
+        };
+        (0..frames)
+            .map(|_| {
+                let mut width = 0.0;
+                let mut out = ctx.run_ui(input(), |ui| {
+                    width = egui::Panel::left("side").default_size(default).size_range(150.0..=420.0).show(ui, |ui| content(ui)).response.rect.width();
+                });
+                out.textures_delta.clear();
+                width
+            })
+            .collect()
+    }
+
+    fn header(ui: &mut Ui, tab: &mut Tab) {
+        let choices = [
+            (Tab::A, crate::theme::icon::FILES, "Pages".to_string()),
+            (Tab::B, crate::theme::icon::LIST_BULLETS, "Bookmarks".to_string()),
+            (Tab::C, crate::theme::icon::SEAL_CHECK, "Signed".to_string()),
+        ];
+        tabs_and_button(ui, tab, &choices, crate::theme::icon::SIDEBAR_SIMPLE, "Fold");
+    }
+
+    /// The sidebar used to widen by a point every frame until it reached
+    /// its maximum, because its tab row was a little wider than the panel.
+    #[test]
+    fn a_tab_row_never_widens_its_panel() {
+        for default in [150.0, 180.0, 230.0, 300.0] {
+            let mut tab = Tab::A;
+            let widths = panel_widths(default, 40, |ui| header(ui, &mut tab));
+            let last = *widths.last().unwrap();
+            assert!(widths.iter().all(|w| (w - widths[0]).abs() < 0.5), "panel set to {default} moved: {widths:?}");
+            // At the narrowest, three icon-only tabs need a hair more; the app
+            // clips that with `fixed_width`. What matters is that it never creeps.
+            assert!(last <= default + 4.0, "panel set to {default} ended at {last}");
+        }
+    }
+
+    #[test]
+    fn fixed_width_content_never_widens_its_panel() {
+        let widths = panel_widths(200.0, 30, |ui| {
+            fixed_width(ui, |ui| {
+                ui.add(egui::Label::new("far too long for the panel ".repeat(20)).extend());
+                ui.add(egui::Button::new("a wide button").min_size(Vec2::new(500.0, 20.0)));
+            })
+        });
+        assert!(widths.iter().all(|w| (w - widths[0]).abs() < 0.5), "{widths:?}");
+        assert!(widths[0] < 260.0, "{widths:?}");
+    }
 }

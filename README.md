@@ -73,6 +73,8 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   with a blurry thumbnail shown until the tiles arrive, and an LRU texture cache (384 MB)
 - Page thumbnails that fill the side panel, and the bookmark outline. The fold button on the
   panel shrinks it to a strip of page numbers with a page box, so you can still jump around
+- Both side panels keep the width you drag them to, and remember it between launches; when a
+  panel is narrow, its tabs and the Save buttons show icons only, with names on hover
 - Only visible pages are drawn; thumbnails live in an LRU cache capped at 96 MB, so a
   3,000-page file opens in about 50 ms and stays light while you scroll through it
 - Light and dark themes (follow the system, or pick with the sun/moon button), one teal

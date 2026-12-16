@@ -806,13 +806,17 @@ impl eframe::App for PdfEditorApp {
         if self.viewer.is_some() {
             let side = crate::theme::panel_frame(ui);
             let strip = side.inner_margin(egui::Margin::symmetric(4, 8));
+            // The panels keep the width they're dragged to, and egui saves it
+            // between launches. The ids changed when the panels stopped
+            // widening by themselves, so widths saved while they did are
+            // dropped once.
             if self.sidebar {
-                egui::Panel::left("sidebar").frame(side).default_size(230.0).size_range(150.0..=420.0).show(ui, |ui| self.sidebar(ui));
+                egui::Panel::left("sidebar-2").frame(side).default_size(230.0).size_range(150.0..=420.0).show(ui, |ui| crate::theme::fixed_width(ui, |ui| self.sidebar(ui)));
             } else {
                 egui::Panel::left("page-strip").frame(strip).resizable(false).exact_size(shell::STRIP_W).show(ui, |ui| self.page_strip(ui));
             }
             if self.edit_pane {
-                egui::Panel::right("edit-pane").frame(side).default_size(290.0).size_range(250.0..=460.0).show(ui, |ui| self.edit_pane(ui));
+                egui::Panel::right("edit-pane-2").frame(side).default_size(330.0).size_range(250.0..=460.0).show(ui, |ui| crate::theme::fixed_width(ui, |ui| self.edit_pane(ui)));
             } else {
                 egui::Panel::right("edit-strip").frame(strip).resizable(false).exact_size(shell::STRIP_W).show(ui, |ui| self.edit_strip(ui));
             }

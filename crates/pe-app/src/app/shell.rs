@@ -182,12 +182,10 @@ impl PdfEditorApp {
             if self.sigs.shown() {
                 choices.push((SideTab::Signatures, icon::SEAL_CHECK, "Signed".to_string()));
             }
-            let width = ui.available_width() - theme::BUTTON_H - space::M;
-            theme::tabs_in(ui, width, &mut tab, &choices);
-            self.side_tab = tab;
-            if theme::icon_button(ui, icon::SIDEBAR_SIMPLE, "Fold the sidebar to page numbers").clicked() {
+            if theme::tabs_and_button(ui, &mut tab, &choices, icon::SIDEBAR_SIMPLE, "Fold the sidebar to page numbers") {
                 self.sidebar = false;
             }
+            self.side_tab = tab;
         });
         ui.add_space(space::S);
         let follow = self.side_follow != Some(v.current_page);
@@ -354,13 +352,19 @@ impl PdfEditorApp {
                 *action = Some(Box::new(|a| a.redo()));
             }
             ui.add_space(space::XS);
+            // In a narrow pane, Save and Save as show icons only (names on
+            // hover), so the row never pushes the pane wider.
+            let fold_w = theme::BUTTON_H + 2.0 * space::XS;
+            let need = theme::labelled_width(ui, "Save") + theme::labelled_width(ui, "Save as") + fold_w + 3.0 * space::XS;
+            let full = ui.available_width() >= need;
+            let (save, save_as) = if full { ("Save", "Save as") } else { ("", "") };
             let save_tip = if dirty { "Save the changes into this file (Ctrl+S)" } else { "No unsaved changes" };
-            if theme::primary(ui, dirty, icon::FLOPPY_DISK, "Save", save_tip).clicked() {
+            if theme::primary(ui, dirty, icon::FLOPPY_DISK, save, save_tip).clicked() {
                 *action = Some(Box::new(|a| {
                     a.save_doc(false);
                 }));
             }
-            if theme::labelled(ui, true, icon::FILE_ARROW_DOWN, "Save as", "Save a fresh, compact copy (Ctrl+Shift+S)").clicked() {
+            if theme::labelled(ui, true, icon::FILE_ARROW_DOWN, save_as, "Save as: a fresh, compact copy (Ctrl+Shift+S)").clicked() {
                 *action = Some(Box::new(|a| {
                     a.save_doc(true);
                 }));
