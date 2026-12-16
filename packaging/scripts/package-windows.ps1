@@ -86,15 +86,16 @@ if (-not (Test-Path $License)) {
   $License = Join-Path $Work "LICENSE.txt"
   Set-Content $License "$Name is free and open source software, licensed $($P.PRODUCT_LICENSE).`r`nSource: $($P.PRODUCT_REPO)"
 }
-# A stable GUID per product id, so upgrades replace the old install.
+# A stable GUID from the frozen install id, so upgrades replace the old install.
+$InstallId = if ($P.INSTALL_ID) { $P.INSTALL_ID } else { $P.APP_ID }
 $md5 = [System.Security.Cryptography.MD5]::Create()
-$hash = $md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($P.APP_ID))
+$hash = $md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($InstallId))
 $Guid = ([guid]::new($hash)).ToString().ToUpper()
 $OutputName = "$FileName-$Version-windows-$Arch-setup"
 & $Iscc /Qp `
   "/DAppName=$Name" "/DAppVersion=$Version" "/DAppPublisher=$($P.PRODUCT_VENDOR)" `
   "/DAppUrl=$($P.PRODUCT_HOMEPAGE)" "/DAppRepo=$($P.PRODUCT_REPO)" "/DAppGuid=$Guid" `
-  "/DAppExe=$AppExe" "/DProgId=$($P.APP_ID).pdf" "/DArchAllowed=$ArchAllowed" `
+  "/DAppExe=$AppExe" "/DProgId=$InstallId.pdf" "/DArchAllowed=$ArchAllowed" `
   "/DSourceDir=$Stage" "/DOutputDir=$Out" "/DOutputName=$OutputName" `
   "/DIconFile=$(Join-Path $Root 'packaging\icons\app.ico')" "/DLicenseFile=$License" `
   (Join-Path $Root "packaging\windows\installer.iss")

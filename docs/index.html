@@ -65,6 +65,12 @@ description: >-
       <li>Headless tests check rendering pixel for pixel, every edit's undo, and crash recovery</li>
       <li>Every release is built in the open on GitHub Actions for every platform</li>
     </ul>
+    {%- include donate-url.html %}
+    {%- if donate_url != "" %}
+    <p>{{ site.product_name }} is free, but the AI that writes it is not. If it saves you time,
+      you can help pay for the next features.</p>
+    <p><a class="button" href="{{ donate_url }}" rel="noopener">Buy me a coffee</a></p>
+    {%- endif %}
   </div>
 </section>
 

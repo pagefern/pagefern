@@ -9,7 +9,7 @@
   <description>
     <p>@PRODUCT_DESCRIPTION@</p>
   </description>
-  <developer id="io.github.ysaakpr">
+  <developer id="io.github.pagefern">
     <name>@PRODUCT_VENDOR@</name>
   </developer>
   <launchable type="desktop-id">@APP_ID@.desktop</launchable>

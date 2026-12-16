@@ -8,9 +8,20 @@ version always match the newest release.
 ## One-time setup
 
 In the repository's Settings > Pages, set Source to "GitHub Actions". The
-site is then served at https://ysaakpr.github.io/pdfeditor/. If it moves to
+site is then served at https://pagefern.github.io/pagefern/. If it moves to
 another address, change `url` and `baseurl` in `_config.yml` and
 `PRODUCT_HOMEPAGE` in `packaging/product.env`.
+
+## Donation link
+
+The Buy Me a Coffee username is `buymeacoffee` in `_config.yml`, and the same
+name is in the README's donation link and in `.github/FUNDING.yml` (which
+shows GitHub's Sponsor button). Until the placeholder `YOUR-BMC-USERNAME` is
+replaced, the site shows no donation link. To set it everywhere at once, from
+the repository root (macOS sed shown; on Linux drop the `''`):
+
+    grep -rl YOUR-BMC-USERNAME README.md docs/_config.yml .github/FUNDING.yml \
+      | xargs sed -i '' 's/YOUR-BMC-USERNAME/your-name/g'
 
 ## When a feature lands
 
@@ -33,6 +44,6 @@ in `_data/downloads.yml` (change them only if release file names change).
 
     cd docs
     bundle install
-    bundle exec jekyll serve --baseurl /pdfeditor
+    bundle exec jekyll serve --baseurl /pagefern
 
-Then open http://localhost:4000/pdfeditor/.
+Then open http://localhost:4000/pagefern/.

@@ -9,6 +9,10 @@
       <a href="{{ '/download/' | relative_url }}"{% if page.url == '/download/' %} aria-current="page"{% endif %}>Download</a>
       <a href="{{ '/#faq' | relative_url }}">FAQ</a>
       <a href="{{ site.repository_url }}" rel="noopener">GitHub</a>
+      {%- include donate-url.html %}
+      {%- if donate_url != "" %}
+      <a href="{{ donate_url }}" rel="noopener">Support</a>
+      {%- endif %}
     </nav>
   </div>
 </header>

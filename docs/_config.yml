@@ -10,11 +10,17 @@ description: >-
 author: Pagefern contributors
 lang: en_US
 
-url: https://ysaakpr.github.io
-baseurl: /pdfeditor
-github_repo: ysaakpr/pdfeditor
-repository_url: https://github.com/ysaakpr/pdfeditor
+url: https://pagefern.github.io
+baseurl: /pagefern
+github_repo: pagefern/pagefern
+repository_url: https://github.com/pagefern/pagefern
 license: MIT OR Apache-2.0
+
+# Buy Me a Coffee page for donations. Replace the placeholder with the real
+# username (it also appears in README.md and .github/FUNDING.yml; see
+# docs/README.md for the one command that swaps all three). While it is the
+# placeholder, the site shows no donation link.
+buymeacoffee: YOUR-BMC-USERNAME
 
 # Filled in by .github/workflows/pages.yml from the latest GitHub release
 latest_version: ""
@@ -23,7 +29,7 @@ logo: /icon-512.png
 social:
   name: Pagefern
   links:
-    - https://github.com/ysaakpr/pdfeditor
+    - https://github.com/pagefern/pagefern
 
 defaults:
   - scope:

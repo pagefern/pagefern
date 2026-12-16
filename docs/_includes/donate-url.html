@@ -1,0 +1,8 @@
+{%- comment -%}
+  Sets `donate_url` to the Buy Me a Coffee page, or to "" while the username
+  in _config.yml is still the placeholder (then no donation link is shown).
+{%- endcomment -%}
+{%- assign donate_url = "" -%}
+{%- if site.buymeacoffee and site.buymeacoffee != "" and site.buymeacoffee != "YOUR-BMC-USERNAME" -%}
+  {%- assign donate_url = "https://www.buymeacoffee.com/" | append: site.buymeacoffee -%}
+{%- endif -%}

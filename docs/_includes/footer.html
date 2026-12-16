@@ -4,7 +4,9 @@
       Written by AI agents, directed by a human maintainer.
       <a href="{{ site.repository_url }}">Source code</a> ·
       <a href="{{ site.repository_url }}/issues">Report a problem</a> ·
-      <a href="{{ site.repository_url }}/releases">All releases</a></p>
+      <a href="{{ site.repository_url }}/releases">All releases</a>
+      {%- include donate-url.html %}{% if donate_url != "" %} ·
+      <a href="{{ donate_url }}" rel="noopener">Buy me a coffee</a>{% endif %}</p>
     <p>Pages are rendered with <a href="https://pdfium.googlesource.com/pdfium/">PDFium</a> (BSD-3-Clause).</p>
     <p class="legal">Adobe, Acrobat and Acrobat Reader are either registered trademarks or trademarks of Adobe
       in the United States and/or other countries. {{ site.product_name }} is an independent open source project

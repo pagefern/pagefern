@@ -49,8 +49,9 @@ Every package ships PDFium (bblanchon/pdfium-binaries, version in
   installer; signs with signtool when a certificate is set.
 - `linux/`: nfpm config, desktop entry and AppStream metainfo templates.
 - `macos/`: Info.plist template and entitlements.
-- `windows/installer.iss`: Inno Setup script. Its AppId is derived from the
-  app id, so upgrades replace the earlier install.
+- `windows/installer.iss`: Inno Setup script. Its AppId is derived from
+  `INSTALL_ID` in `product.env`, which never changes, so upgrades replace the
+  earlier install.
 - `icons/`: app icon sources. `make-assets.py` (needs Pillow) redraws the
   icon, the website's favicons and the social preview image in `docs/`.
 

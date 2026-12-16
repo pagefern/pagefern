@@ -1,24 +1,60 @@
-# Pagefern
+# Pagefern: free, open source PDF editor and PDF viewer for Windows, macOS and Linux
 
-Pagefern is a desktop PDF viewer and editor written in Rust, rendering with
-Google's PDFium engine and drawing its interface with egui. The program is called
-`pdfeditor` and its command-line companion `pe-cli`.
+[![CI](https://github.com/pagefern/pagefern/actions/workflows/ci.yml/badge.svg)](https://github.com/pagefern/pagefern/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/pagefern/pagefern)](https://github.com/pagefern/pagefern/releases/latest)
+[![License: MIT or Apache-2.0](https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-blue)](#licences)
 
-- Website: https://ysaakpr.github.io/pdfeditor/
-- Downloads for Windows, macOS and Linux: https://ysaakpr.github.io/pdfeditor/download/
-  (built from tagged releases by `.github/workflows/release.yml`)
-- Releases: https://github.com/ysaakpr/pdfeditor/releases
+**Pagefern** is a fast, free and open source desktop **PDF editor** and **PDF reader**.
+Edit the existing text in a PDF, fill in PDF forms, add pictures and sign PDFs, highlight
+and annotate, rearrange, rotate, crop and delete pages, and cover or remove content, even on
+scanned PDFs. Every change can be undone. It runs offline on **Windows, macOS and Linux**,
+with no account, no subscription, no ads and no tracking, which makes it a lightweight
+open source alternative to Adobe Acrobat Reader for everyday PDF work.
 
-Pagefern is built entirely by AI: its code, packaging and website were written by an AI
-coding assistant. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
+- **Website:** https://pagefern.github.io/pagefern/
+- **Download** for Windows, macOS and Linux: https://pagefern.github.io/pagefern/download/
+- **Releases and checksums:** https://github.com/pagefern/pagefern/releases
+- **Support the project:** [Buy me a coffee](https://www.buymeacoffee.com/YOUR-BMC-USERNAME)
 
-The preview (milestone M1.1) opens, renders, navigates, selects, copies and prints PDFs.
-Milestone **M2, editing**, is under way: page operations, highlights, underlines,
-strike-outs and notes, with undo and safe saving, work now; editing the text itself comes
-next. Compression of scanned PDFs and editing of scanned PDFs follow; see the engineering
-plan document for the roadmap.
+### Built entirely by AI
 
-## What the preview does
+Pagefern is an open experiment: its Rust code, tests, release pipeline, packaging and
+website were all written by an AI coding assistant, with a human maintainer choosing what to
+build next, trying each build and deciding what ships. Donations help pay for the AI credits
+that build the next features.
+
+## Features at a glance
+
+- **Edit PDF text in place:** retype a line or a whole paragraph in the document's own
+  font, size and colour; paragraphs rewrap to their width
+- **Add text, pictures and signatures:** type new text anywhere, place PNG or JPEG images,
+  and sign PDFs with a drawn, typed or photographed signature (certificate signing is next)
+- **Fill PDF forms:** text fields, check boxes, radio buttons, lists and drop-downs
+- **Annotate PDFs:** highlight, underline, strike out and add sticky notes
+- **Organise pages:** rotate, move, duplicate, crop, delete, insert pages from another PDF,
+  add blank pages, and extract pages into a new PDF
+- **Cover and remove content:** hide a stamp, smudge or word with matching background; the
+  text and image pixels underneath are removed, not just hidden
+- **Edit scanned PDFs:** copy and cover areas of a scan pixel for pixel, so edits match the
+  original grain and sharpness
+- **Fast PDF viewer:** smooth zoom from 10 % to 3200 %, search, text selection, bookmarks,
+  thumbnails, links and printing, on the PDFium engine used by the Chromium browser
+- **Safe saving:** changes are appended to the file, so existing digital signatures stay
+  valid, and a failed save never damages your document
+- **Unlimited undo** and an edit history where any earlier change can be reopened and changed
+- **Private and offline:** the app makes no network connections of its own
+- **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms
+  and apply edits
+
+Coming next: smart edit that matches the font and scan quality of existing text, signing
+with a digital certificate, smaller scanned PDFs (compression), searchable scans (OCR) and
+full redaction. See the [features page](https://pagefern.github.io/pagefern/features/).
+
+The desktop program is called `pdfeditor` and its command-line companion `pe-cli`. Pagefern
+is written in Rust, renders pages with Google's PDFium engine and draws its interface with
+egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
+
+## Viewing PDFs
 
 - Open a PDF from the toolbar, with Ctrl+O, by drag and drop, or from the command line
 - Password-protected files (asks for the password)
@@ -43,7 +79,7 @@ plan document for the roadmap.
   `--pe-render-host`). If a file crashes it, the app restarts it, reopens the documents, and
   marks the page that caused the crash so it is skipped instead of crashing again
 
-## What editing does so far
+## Editing PDFs
 
 - The edit pane on the right (Edit pane ▸ in the toolbar shows or hides it) groups the
   editing controls. Edit content holds the tools (Select, Note, Edit text, Add text, Copy
@@ -190,6 +226,7 @@ scripts/
 .github/workflows/ci.yml       build, test and clippy on Windows, macOS and Linux
 .github/workflows/release.yml  on a version tag, builds the installers and publishes a release
 .github/workflows/pages.yml    publishes the website in docs/ to GitHub Pages
+.github/FUNDING.yml            the Sponsor button (Buy Me a Coffee)
 packaging/   product name and app id (product.env), icons, Linux/macOS/Windows packaging
              templates and scripts; see packaging/README.md
 docs/        the Pagefern website (Jekyll); docs/_data/features.yml lists every feature
@@ -342,6 +379,20 @@ To run real-world files through the renderer, put them in a folder and run:
 ```bash
 PE_CORPUS_DIR=/path/to/pdfs cargo test -p pe-render --test corpus -- --nocapture
 ```
+
+## Support Pagefern
+
+Pagefern is free and will stay free. If it saves you time, you can
+[buy me a coffee](https://www.buymeacoffee.com/YOUR-BMC-USERNAME) to help pay for the AI
+credits that build it. Bug reports and feature ideas are welcome as
+[GitHub issues](https://github.com/pagefern/pagefern/issues).
+
+## Trademarks
+
+Adobe, Acrobat and Acrobat Reader are either registered trademarks or trademarks of Adobe in
+the United States and/or other countries. Pagefern is an independent open source project and
+is not affiliated with, endorsed by or sponsored by Adobe. It reads and writes standard PDF
+files (ISO 32000), so it works alongside any other PDF software.
 
 ## Licences
 

@@ -15,7 +15,7 @@ pub(crate) const PRODUCT_NAME: &str = "Pagefern";
 /// The id the desktop knows the app by. It matches the Linux desktop file
 /// (`packaging/linux/app.desktop.in`, installed as `APP_ID.desktop`), the
 /// macOS bundle identifier and `APP_ID` in `packaging/product.env`.
-const APP_ID: &str = "io.github.ysaakpr.pdfeditor";
+const APP_ID: &str = "io.github.pagefern.pagefern";
 
 /// Settings stay where earlier versions kept them (the folder named after
 /// the binary), so setting the app id doesn't reset them.

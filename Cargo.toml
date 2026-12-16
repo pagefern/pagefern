@@ -6,8 +6,8 @@ members = ["crates/pe-core", "crates/pe-render", "crates/pe-cli", "crates/pe-app
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-homepage = "https://ysaakpr.github.io/pdfeditor/"
-repository = "https://github.com/ysaakpr/pdfeditor"
+homepage = "https://pagefern.github.io/pagefern/"
+repository = "https://github.com/pagefern/pagefern"
 rust-version = "1.95"
 
 [workspace.dependencies]
