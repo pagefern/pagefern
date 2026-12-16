@@ -156,6 +156,55 @@ pub fn system_fonts() -> &'static [FontFace] {
     })
 }
 
+/// Families most documents are set in: the usual Windows, Mac and Office
+/// fonts, and the free fonts made to stand in for them. Matching tries
+/// these first, and prefers them when a match is close.
+const COMMON_FAMILIES: &[&str] = &[
+    "arial", "arial narrow", "helvetica", "helvetica neue", "times new roman", "times", "calibri", "cambria", "candara", "constantia",
+    "corbel", "aptos", "georgia", "verdana", "tahoma", "segoe ui", "courier new", "courier", "garamond", "palatino", "palatino linotype",
+    "book antiqua", "bookman old style", "century gothic", "century schoolbook", "trebuchet ms", "franklin gothic", "consolas", "lucida console",
+    "lucida grande", "lucida sans", "menlo", "monaco", "sf pro", "sf pro text", "sf pro display", "sf mono", "new york", "avenir", "avenir next",
+    "gill sans", "futura", "optima", "baskerville", "didot", "american typewriter", "liberation sans", "liberation sans narrow",
+    "liberation serif", "liberation mono", "dejavu sans", "dejavu serif", "dejavu sans mono", "noto sans", "noto serif", "noto sans mono",
+    "roboto", "open sans", "lato", "source sans pro", "source serif pro", "carlito", "caladea", "tinos", "arimo", "cousine", "nimbus sans",
+    "nimbus roman", "nimbus mono ps", "tex gyre termes", "tex gyre heros", "ubuntu", "cantarell", "freeserif", "freesans", "freemono",
+];
+
+/// A match at or above this score is a sure one; below it, the font found
+/// may not be the sample's.
+pub const SURE_SCORE: f32 = 0.8;
+
+/// The head start a common font gets, so that it wins when two fonts
+/// match about as well.
+const COMMON_LEAN: f32 = 0.02;
+
+/// Whether `f` is one of the fonts most documents are set in.
+pub fn is_common(f: &FontFace) -> bool {
+    let fam = f.family.to_lowercase();
+    COMMON_FAMILIES.contains(&fam.trim())
+}
+
+/// The common fonts installed on this computer (see [`is_common`]).
+pub fn common_fonts() -> &'static [FontFace] {
+    static FONTS: OnceLock<Vec<FontFace>> = OnceLock::new();
+    FONTS.get_or_init(|| system_fonts().iter().filter(|f| is_common(f)).cloned().collect())
+}
+
+/// Sorts best first.
+fn rank(matches: &mut [FontMatch]) {
+    matches.sort_by(|a, b| b.score.total_cmp(&a.score));
+}
+
+/// Gives common fonts their small head start, then sorts best first.
+fn lean_to_common(matches: &mut [FontMatch]) {
+    static NAMES: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
+    let names = NAMES.get_or_init(|| common_fonts().iter().map(|f| f.name.clone()).collect());
+    for m in matches.iter_mut().filter(|m| names.contains(&m.label)) {
+        m.score = (m.score + COMMON_LEAN).min(1.0);
+    }
+    rank(matches);
+}
+
 fn describe(data: &[u8], path: &Path, index: u32) -> Option<FontFace> {
     let face = ttf_parser::Face::parse(data, index).ok()?;
     // Latin letters and digits, and not a symbol, emoji or fallback font.
@@ -604,11 +653,38 @@ pub struct Detected {
     pub x_height: f32,
 }
 
+impl Detected {
+    /// The best match is a sure one (see [`SURE_SCORE`]).
+    pub fn sure(&self) -> bool {
+        self.matches.first().is_some_and(|m| m.score >= SURE_SCORE)
+    }
+}
+
 /// Works out the look of the text in `sample`. `hint` is what the sample
 /// says, typed by the user; it overrides the page's text layer. `fonts`
-/// limits the fonts tried (all of [`system_fonts`] when `None`).
+/// limits the fonts tried. When `None`, the common fonts (see
+/// [`is_common`]) are tried first, and every installed font only when none
+/// of them is a sure match.
 pub fn analyse(sample: &Sample, hint: Option<&str>, fonts: Option<&[FontFace]>) -> Result<Detected> {
-    let fonts = fonts.unwrap_or_else(|| system_fonts());
+    if let Some(fonts) = fonts {
+        return analyse_in(sample, hint, fonts);
+    }
+    // Type in the PDF is matched by its font's name first, which is quick
+    // and exact over every font; common fonts first is for pictures.
+    let vector = sample.info.native_dpi.is_none() && sample.info.runs.iter().any(|r| r.visible && !r.text.trim().is_empty());
+    let common = common_fonts();
+    if !vector
+        && !common.is_empty()
+        && common.len() < system_fonts().len()
+        && let Ok(found) = analyse_in(sample, hint, common)
+        && found.sure()
+    {
+        return Ok(found);
+    }
+    analyse_in(sample, hint, system_fonts())
+}
+
+fn analyse_in(sample: &Sample, hint: Option<&str>, fonts: &[FontFace]) -> Result<Detected> {
     let img = &sample.image;
     let n = (img.width * img.height) as usize;
     if n < 16 || img.pixels.len() < n * 4 {
@@ -681,7 +757,7 @@ pub fn analyse(sample: &Sample, hint: Option<&str>, fonts: Option<&[FontFace]>) 
                 score: 0.97,
             });
         }
-        matches.sort_by(|a, b| b.score.total_cmp(&a.score));
+        rank(&mut matches);
         // Compare shapes too, so that a near name loses to the right letters.
         if let Some(line) = sample_line.as_ref()
             && !first_words.is_empty()
@@ -694,7 +770,7 @@ pub fn analyse(sample: &Sample, hint: Option<&str>, fonts: Option<&[FontFace]>) 
                     m.score = 0.5 * m.score + 0.5 * s;
                 }
             }
-            matches.sort_by(|a, b| b.score.total_cmp(&a.score));
+            rank(&mut matches);
         }
     }
     if matches.is_empty() {
@@ -774,8 +850,9 @@ pub fn analyse(sample: &Sample, hint: Option<&str>, fonts: Option<&[FontFace]>) 
                 matches.push(FontMatch { label: f.name.clone(), font: f.source(), size: l.size, score: (-(d * d) * 8.0).exp() * 0.6 });
             }
         }
-        matches.sort_by(|a, b| b.score.total_cmp(&a.score));
+        rank(&mut matches);
     }
+    lean_to_common(&mut matches);
     matches.truncate(12);
     let best = matches.first().ok_or_else(|| err("No font on this computer can draw that text."))?;
     look.font = best.font.clone();

@@ -81,6 +81,18 @@ https://pagefern.github.io/pagefern/sitemap.xml there. To verify ownership
 with a meta tag, set `webmaster_verifications: { google: "...", bing: "..." }`
 in `_config.yml`; `jekyll-seo-tag` writes the tags.
 
+`google8483615609a73013.html` is the Google Search Console ownership file.
+It has no front matter, so Jekyll copies it unchanged to
+https://pagefern.github.io/pagefern/google8483615609a73013.html, and
+`_config.yml` keeps it out of the sitemap. Don't remove or rename it.
+
+`llms.txt` and `llms-full.txt` (in the https://llmstxt.org format) tell AI
+assistants what Pagefern is and where its pages are. `llms.txt` lists every
+feature and platform page by itself and `llms-full.txt` lists the available
+features in `_data/features.yml`, so both stay current; only the summary
+paragraph at the top of `llms.txt` is written by hand, so update it when a
+big feature lands.
+
 ## Previewing locally
 
     cd docs

@@ -1,0 +1,24 @@
+---
+layout: null
+sitemap: false
+permalink: /llms-full.txt
+---
+{%- comment -%}
+  Every available feature from _data/features.yml, as plain text for AI
+  assistants (see llms.txt). Coming-soon features are left out.
+{%- endcomment -%}
+# {{ site.product_name }}: every feature
+
+> {{ site.product_name }} is a free, open source desktop PDF viewer and editor for Windows, macOS and Linux, written in Rust. It works offline, with no account and no tracking. Download: {{ '/download/' | absolute_url }} · Source: {{ site.repository_url }}
+{% for g in site.data.features %}
+{%- assign items = g.items | where: "status", "available" %}
+{%- if items.size > 0 %}
+
+## {{ g.group }}
+{% for f in items %}
+### {{ f.title }}
+
+{{ f.text | strip }}
+{% endfor %}
+{%- endif %}
+{%- endfor %}

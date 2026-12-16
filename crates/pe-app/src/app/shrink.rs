@@ -1,4 +1,4 @@
-//! "Make the file smaller": the dialog that stores a scanned document's
+//! "Compress": the dialog that stores a scanned document's
 //! pictures again at the resolution they are shown at, in the background.
 
 use super::PdfEditorApp;
@@ -60,7 +60,7 @@ impl PdfEditorApp {
         let (Ok(svc), Some(v)) = (&self.svc, self.viewer.as_mut()) else { return Err("Open a document first".into()) };
         let current = v.info.path.clone();
         let stem = current.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
-        let mut dialog = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(format!("{stem}-smaller.pdf"));
+        let mut dialog = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(format!("{stem}-compressed.pdf"));
         if let Some(dir) = current.as_ref().and_then(|p| p.parent()) {
             dialog = dialog.set_directory(dir);
         }
@@ -116,7 +116,7 @@ impl PdfEditorApp {
                 self.shrink.error = None;
             }
             Ok(None) => {
-                self.shrink.error = Some("Pagefern couldn't make this file any smaller, so nothing was saved. Try Smallest, or Black and white for typed pages.".into());
+                self.shrink.error = Some("Pagefern couldn't compress this file any further, so nothing was saved. Try Smallest, or Black and white for typed pages.".into());
             }
             Err(e) => self.shrink.error = Some(e),
         }
@@ -163,7 +163,7 @@ impl PdfEditorApp {
         let running = s.job.is_some();
         let modal = egui::Modal::new(egui::Id::unique("shrink-file")).show(ctx, |ui| {
             ui.set_width(440.0);
-            ui.heading(format!("{} Make the file smaller", icon::ARROWS_IN_SIMPLE));
+            ui.heading(format!("{} Compress", icon::ARROWS_IN_SIMPLE));
             ui.add_space(space::XS);
             ui.label(
                 RichText::new(
@@ -222,7 +222,7 @@ impl PdfEditorApp {
                 ui.add_space(space::S);
             }
             ui.horizontal(|ui| {
-                if theme::primary(ui, !running, icon::FILE_ARROW_DOWN, "Make smaller and save as…", "Save a smaller copy and open it; this file stays as it is").clicked() {
+                if theme::primary(ui, !running, icon::FILE_ARROW_DOWN, "Compress and save as…", "Save a compressed, smaller copy and open it; this file stays as it is").clicked() {
                     go = true;
                 }
                 close = ui.add_enabled(!running, egui::Button::new("Cancel")).clicked();

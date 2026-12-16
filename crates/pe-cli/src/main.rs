@@ -19,7 +19,7 @@
 //! pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT]
 //!               [--contact TEXT] [--visible PAGE[:CORNER] | --visible PAGE:X0,Y0,X1,Y1]
 //! pe-cli verify <file.pdf>
-//! pe-cli shrink <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw]
+//! pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw]
 //!               [--dpi N] [--quality Q]
 //! ```
 //!
@@ -32,7 +32,7 @@
 //! `verify` checks every signature and exits with 1 when one is broken or
 //! the signed bytes were changed.
 //!
-//! `shrink` makes a scanned file smaller: pictures are resampled to the
+//! `compress` (also `shrink`) makes a scanned file smaller: pictures are resampled to the
 //! preset's resolution where they are shown (300, 200 or 150 dpi) and stored
 //! as JPEG, or as CCITT Group 4 when they are black and white. `--colour`
 //! `auto` turns pictures with no real colour grey, `bw` makes page scans
@@ -76,7 +76,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli shrink <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -163,7 +163,7 @@ fn main() -> Result<()> {
     if cmd == "verify" {
         return verify_cmd(&args);
     }
-    if cmd == "shrink" {
+    if cmd == "compress" || cmd == "shrink" {
         return shrink_cmd(&args);
     }
 

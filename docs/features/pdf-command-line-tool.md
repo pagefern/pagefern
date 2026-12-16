@@ -5,7 +5,7 @@ order: 160
 title: PDF command-line tool for scripts
 description: >-
   Inspect, render, extract text, search, list and fill form fields, apply edits, sign and
-  shrink PDFs from scripts with the bundled command-line tool. Free and open source for Windows,
+  compress PDFs from scripts with the bundled command-line tool. Free and open source for Windows,
   macOS and Linux.
 permalink: /features/pdf-command-line-tool/
 eyebrow: Private and open
@@ -46,7 +46,7 @@ related:
 | `edit` | Fills fields, replaces text, rewrites paragraphs, adds text, highlights, notes, rotates pages, copies and covers areas, adds pictures and signatures |
 | `sign` | Signs a file with a .p12 or .pfx certificate (PAdES), visibly or not |
 | `verify` | Lists the digital signatures in a file and checks each one; exits with an error if one no longer matches |
-| `shrink` | Makes a scanned PDF smaller: pictures are stored again at the resolution they're shown at |
+| `compress` | Compresses a scanned PDF (`shrink` works too): pictures are stored again at the resolution they're shown at |
 | `sample` | Makes sample PDFs to try things on, including a form |
 
 ## Examples
@@ -73,9 +73,9 @@ pe-cli edit invoice.pdf fixed.pdf --replace "1,250=>1,520" --highlight "total"
 pe-cli sign contract.pdf contract-signed.pdf --p12 me.p12 --reason "Approved" --visible 1
 pe-cli verify contract-signed.pdf
 
-# Make a scan smaller; --colour bw turns typed pages pure black and white
-pe-cli shrink scan.pdf scan-small.pdf --preset balanced
-pe-cli shrink letters.pdf letters-small.pdf --colour bw
+# Compress a scan; --colour bw turns typed pages pure black and white
+pe-cli compress scan.pdf scan-small.pdf --preset balanced
+pe-cli compress letters.pdf letters-small.pdf --colour bw
 ```
 
 `edit` appends its changes to the input, so the original bytes stay as they were, unless you

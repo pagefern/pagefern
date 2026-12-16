@@ -92,6 +92,9 @@ fn a_scanned_line_is_matched_to_its_font_size_and_clarity() {
     let all = smart::analyse(&sample, Some(words), None).unwrap();
     eprintln!("all fonts: {:?} in {:?}", all.matches.iter().take(4).map(|m| (&m.label, m.score)).collect::<Vec<_>>(), t.elapsed());
     assert_eq!(all.matches[0].label, "Liberation Serif");
+    // Liberation Serif is a common font, so the common fonts settle it.
+    assert!(smart::common_fonts().iter().any(|f| f.name == "Liberation Serif"));
+    assert!(all.sure(), "{}", all.matches[0].score);
 
     // Without the words, the size still comes out of the x-height.
     let blind = smart::analyse(&sample, None, Some(&cands)).unwrap();

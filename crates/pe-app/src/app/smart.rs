@@ -30,6 +30,10 @@ pub struct SmartPanel {
     text: String,
     /// Every font installed, for the list.
     all_fonts: bool,
+    /// Typed into the font list's search box.
+    font_search: String,
+    /// The font list was open last frame.
+    font_list_open: bool,
     /// `sample_text` is a guess read letter by letter.
     guessed: bool,
 }
@@ -43,6 +47,8 @@ impl Default for SmartPanel {
             look: None,
             text: String::new(),
             all_fonts: false,
+            font_search: String::new(),
+            font_list_open: false,
             guessed: false,
         }
     }
@@ -188,28 +194,79 @@ impl SmartPanel {
             _ => &[],
         };
         let all_fonts = &mut self.all_fonts;
+        let font_search = &mut self.font_search;
+        let list_open = &mut self.font_list_open;
         let text = &mut self.text;
         crate::theme::group(ui, "smart-text", "Your text", true, |ui| {
             ui.add(egui::TextEdit::multiline(text).desired_rows(2).desired_width(ui.available_width()).hint_text("Type the new words"));
-            egui::ComboBox::from_id_salt("smart-font").width(ui.available_width() - 8.0).selected_text(look.font.label()).show_ui(ui, |ui| {
-                for m in matches {
-                    let label = format!("{}  {:.0}%", m.label, m.score.clamp(0.0, 1.0) * 100.0);
-                    if ui.selectable_label(look.font == m.font, label).clicked() {
-                        look.font = m.font.clone();
-                        look.size = m.size;
+            let list = egui::ComboBox::from_id_salt("smart-font")
+                .width(ui.available_width() - 8.0)
+                .height(340.0)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                .selected_text(look.font.label())
+                .show_ui(ui, |ui| {
+                    let search = ui.add(
+                        egui::TextEdit::singleline(font_search)
+                            .hint_text(format!("{}  Search fonts", crate::theme::icon::MAGNIFYING_GLASS))
+                            .desired_width(f32::INFINITY),
+                    );
+                    // Ready to type into as soon as the list opens.
+                    if !*list_open {
+                        search.request_focus();
+                        *list_open = true;
                     }
-                }
-                ui.separator();
-                ui.checkbox(all_fonts, "Show every installed font");
-                if *all_fonts {
-                    for f in smart::system_fonts() {
-                        let src = f.source();
-                        if ui.selectable_label(look.font == src, &f.name).clicked() {
-                            look.font = src;
+                    let q = font_search.trim().to_lowercase();
+                    let hit = |name: &str| q.is_empty() || name.to_lowercase().contains(&q);
+                    let mut shown = 0;
+                    let found: Vec<&FontMatch> = matches.iter().filter(|m| hit(&m.label)).collect();
+                    if !found.is_empty() {
+                        ui.label(RichText::new("Matched from the sample").small().weak());
+                    }
+                    for m in found {
+                        shown += 1;
+                        let label = format!("{}  {:.0}%", m.label, m.score.clamp(0.0, 1.0) * 100.0);
+                        if ui.selectable_label(look.font == m.font, label).clicked() {
+                            look.font = m.font.clone();
+                            look.size = m.size;
+                            ui.close();
                         }
                     }
-                }
-            });
+                    ui.separator();
+                    if q.is_empty() {
+                        ui.checkbox(all_fonts, "Show every installed font");
+                    } else {
+                        ui.label(RichText::new("Installed fonts").small().weak());
+                    }
+                    if *all_fonts || !q.is_empty() {
+                        for f in smart::system_fonts().iter().filter(|f| hit(&f.name)) {
+                            shown += 1;
+                            let src = f.source();
+                            if ui.selectable_label(look.font == src, &f.name).clicked() {
+                                look.font = src;
+                                ui.close();
+                            }
+                        }
+                    }
+                    if shown == 0 {
+                        hint(ui, "No installed font has that in its name.");
+                    }
+                });
+            if list.inner.is_none() {
+                *list_open = false;
+            }
+            // A match that isn't a sure one may be the wrong font.
+            if let Some(m) = matches.iter().find(|m| m.font == look.font)
+                && m.score < smart::SURE_SCORE
+            {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!(
+                        "{}  This font may not be the right one: it is only {:.0}% like the sample. Search the list for another, or type what the sample says and match again.",
+                        crate::theme::icon::WARNING,
+                        m.score.clamp(0.0, 1.0) * 100.0
+                    ),
+                );
+            }
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(&mut look.size).range(3.0..=200.0).speed(0.1).max_decimals(1).suffix(" pt"));
                 ui.label("size");

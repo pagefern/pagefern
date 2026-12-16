@@ -36,6 +36,12 @@ defaults:
     values:
       layout: default
       image: /og-image.png
+  # Google Search Console's ownership file: copied as it is, and kept out
+  # of the sitemap. Don't remove or rename it.
+  - scope:
+      path: google8483615609a73013.html
+    values:
+      sitemap: false
 
 plugins:
   - jekyll-seo-tag

@@ -191,7 +191,7 @@ fn page_entry_info(e: PageEntry) -> (&'static str, &'static str, &'static str) {
         PageEntry::Detail(PageAction::Duplicate) => (icon::COPY_SIMPLE, "Copy of this page", "Add a copy of this page right after it"),
         PageEntry::Detail(PageAction::Insert) => (icon::FILES, "Pages from another PDF", "Bring in pages from another PDF file"),
         PageEntry::Detail(PageAction::Extract) => (icon::EXPORT, "Save pages as a new PDF", "Save some pages, with your changes, as a separate file"),
-        PageEntry::Shrink => (icon::ARROWS_IN_SIMPLE, "Make the file smaller", "Store scanned pages again at the size they're shown, for a much smaller copy"),
+        PageEntry::Shrink => (icon::ARROWS_IN_SIMPLE, "Compress", "Store scanned pages again at the size they're shown, for a much smaller copy"),
         PageEntry::Certificate => (icon::CERTIFICATE, "Sign with a certificate", "Sign the file with a .p12 or .pfx certificate, which shows if it changes later"),
     }
 }

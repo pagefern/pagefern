@@ -46,14 +46,14 @@ that build the next features.
   original grain and sharpness
 - **Fast PDF viewer:** smooth zoom from 10 % to 3200 %, search, text selection, bookmarks,
   thumbnails, links and printing, on the PDFium engine used by the Chromium browser
-- **Shrink scanned PDFs:** store page pictures again at the resolution they're shown at, as
+- **Compress scanned PDFs:** store page pictures again at the resolution they're shown at, as
   JPEG or lossless black-and-white fax coding, often making scans 10 to 100 times smaller
 - **Safe saving:** changes are appended to the file, so existing digital signatures stay
   valid, and a failed save never damages your document
 - **Unlimited undo** and an edit history where any earlier change can be reopened and changed
 - **Private and offline:** the app makes no network connections of its own
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms,
-  apply edits, sign, check signatures and shrink scans
+  apply edits, sign, check signatures and compress scans
 
 Coming next: searchable scans (OCR) and full redaction. See the [features page](https://pagefern.github.io/pagefern/features/).
 
@@ -194,8 +194,7 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   their certificates and the file (RSA PKCS#1 v1.5 with SHA-1/256/384/512, ECDSA P-256 and
   P-384); certificates are not yet checked against trusted authorities, revocation lists or
   timestamps, and RSA-PSS signatures are listed but not checked
-- Make the file smaller: the Pages tab of the edit pane has Make the file smaller… under
-  Document. Pick High quality (300 dpi, JPEG quality 85), Balanced (200 dpi, 72) or Smallest
+- Compress: the Pages tab of the edit pane has Compress under Document. Pick High quality (300 dpi, JPEG quality 85), Balanced (200 dpi, 72) or Smallest
   (150 dpi, 60) and a colour setting: Automatic (pictures with no real colour become grey),
   Keep colour, Greyscale, or Black and white (whole-page scans become one-bit pictures at
   300 dpi, or 200 for Smallest). Every picture's size on its pages is worked out by
@@ -209,11 +208,15 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
 - Smart text: choose ✨ Smart text and drag a box around a line or two of the page's text.
   Pagefern reads the sample's font, size, ink and paper colours and how sharp it is: for
   typed text in the PDF it starts from the font named in the file, and for a scan or photo
-  it compares the sample's letters with every installed font. It also measures the blur,
+  it compares the sample's letters with the common system fonts first (Arial, Helvetica,
+  Times New Roman, Calibri, Georgia and the like, and their free stand-ins such as
+  Liberation and DejaVu), and with every installed font only when none of those is a sure
+  match; on a close call a common font is preferred. It also measures the blur,
   grain and ink spread of a scan or photocopy and the scan's resolution. Type the new words
   and Place on page: they appear under the sample in the same look, to drag anywhere and
   resize (the look scales with the box). The pane shows the closest fonts with a match
-  score, and every part can be fine-tuned with sliders: font, size, colours, paper behind
+  score in a font list you can search, which also finds any installed font by name; when
+  the font in use matched less than 80%, a warning says it may not be the right font, and every part can be fine-tuned with sliders: font, size, colours, paper behind
   the text, scan dpi, blur, ink spread and grain. Typing what the sample says ("Match
   again with these words") makes the font match surer. It works offline, with no AI model;
   the text is added to the page as a picture, so it looks like the scan around it
@@ -288,7 +291,7 @@ crates/
               shrink, sample PDFs
   pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
               pane, app/sign.rs the signature maker, app/certsign.rs certificate signing
-              and the signature list, app/shrink.rs the Make the file smaller dialog,
+              and the signature list, app/shrink.rs the Compress dialog,
               open_requests.rs takes files from the command line and Finder, place.rs
               moves and sizes a picture or signature on the page, history.rs describes
               and finds earlier changes
@@ -430,10 +433,10 @@ adds contact details. `verify` lists each signature with its signer, time and st
 exits with status 1 if any signature no longer matches the file.
 
 ```bash
-cargo run --release -p pe-cli -- shrink scan.pdf small.pdf --preset balanced --colour auto
+cargo run --release -p pe-cli -- compress scan.pdf small.pdf --preset balanced --colour auto
 ```
 
-`shrink` takes `--preset high|balanced|small` (300, 200 or 150 dpi), `--colour
+`compress` (or `shrink`) takes `--preset high|balanced|small` (300, 200 or 150 dpi), `--colour
 auto|keep|grey|bw` and, to override the preset, `--dpi N` and `--quality 1-100`. It prints
 the sizes before and after, and writes nothing when the file can't be made smaller.
 

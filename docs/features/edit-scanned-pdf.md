@@ -31,7 +31,7 @@ faq:
   - q: Can I retype text in a scanned PDF?
     a: Not directly. A scan has no text, only pixels. Cover the old words with the scan's own paper, then type the new words with Smart text, which matches the font, size, colours and blur of a sample you pick. You can also copy letters, words or lines from elsewhere on the scan.
   - q: How does smart text find the font?
-    a: It compares the letters in your sample with every font installed on your computer and picks the closest, then measures the scan's blur, grain and ink spread. Nothing is sent anywhere and no AI model is used. You can pick another font from the list and fine-tune every part with sliders.
+    a: It compares the letters in your sample with the common system fonts first, such as Arial, Times New Roman and Calibri, then with every font installed on your computer if none of those is a sure match, and picks the closest. If the closest is still not a sure match, it warns you that the font may not be right. It then measures the scan's blur, grain and ink spread. Nothing is sent anywhere and no AI model is used. You can search the font list for any installed font and fine-tune every part with sliders.
   - q: Will my edits look different from the rest of the scan?
     a: Copies take whole pixels of the scan, one to one, and put them back on the scan's own pixel grid, so grain, blur and colour stay the same as the original.
   - q: Does it work on PDFs that aren't scans?
@@ -62,7 +62,10 @@ blurry and grainy the scan is, how heavily the ink spread and the scan's resolut
 your words and press **Place on page**: they appear under the sample in the same look.
 Drag them anywhere and resize them, and use the sliders to fine-tune the font, size,
 colours, blur, ink spread, grain and scan dpi. Typing what the sample says makes the font
-match surer. On a page of typed text, smart text starts from the font named in the file.
+match surer. Common system fonts such as Arial, Times New Roman and Calibri are tried
+first, the font list has a search box that finds any installed font, and a warning shows
+when the font found may not be right. On a page of typed text, smart text starts from the
+font named in the file.
 
 ## Exact copies
 
@@ -92,9 +95,9 @@ highlighting don't apply to them. To write something new on a scan, use smart te
 
 {% include planned.html title="Searchable scans (OCR)" text="Adding a hidden text layer so scanned pages can be searched and copied is planned." %}
 
-## Make the scan smaller
+## Compress the scan
 
 Scanned files are often far bigger than they need to be.
-[Shrink scanned PDFs]({{ '/features/compress-scanned-pdf/' | relative_url }}) stores the page
+[Compress scanned PDFs]({{ '/features/compress-scanned-pdf/' | relative_url }}) stores the page
 pictures again at the resolution they are shown at, usually making the file many times
 smaller while it stays easy to read.

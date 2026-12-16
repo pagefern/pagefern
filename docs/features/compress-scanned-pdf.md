@@ -10,7 +10,7 @@ description: >-
 permalink: /features/compress-scanned-pdf/
 eyebrow: Save
 h1: Make scanned PDFs smaller
-crumb: Shrink scanned PDFs
+crumb: Compress scanned PDFs
 lede: >-
   A few scanned pages can easily come to tens of megabytes, too big to email or upload.
   Pagefern stores the page pictures again at the size they are shown, and the file
@@ -18,13 +18,13 @@ lede: >-
 summary: Make scanned and image-heavy PDFs many times smaller, on your own computer.
 keywords: compress scanned PDF, reduce PDF size, make PDF smaller, shrink PDF offline, compress PDF open source, reduce scanned PDF file size, PDF compressor free, compress PDF for email
 covers:
-  - Shrink scanned PDFs
-steps_title: How to make a PDF smaller
+  - Compress scanned PDFs
+steps_title: How to compress a PDF
 steps:
   - Open the PDF. Any changes you've made go into the smaller copy too.
-  - "Open the **Pages** tab of the edit pane and press **Make the file smaller** under Document."
+  - "Open the **Pages** tab of the edit pane and press **Compress** under Document."
   - "Pick **High quality**, **Balanced** or **Smallest**, and a colour setting."
-  - "Press **Make smaller and save as…** and choose where the copy goes. It opens when it's ready, and the status bar shows how much smaller it got."
+  - "Press **Compress and save as…** and choose where the copy goes. It opens when it's ready, and the status bar shows how much smaller it got."
 faq:
   - q: Does it change my original file?
     a: No. The smaller version is saved as a new file and the original stays exactly as it was. If no setting makes the file smaller, nothing is saved.
@@ -84,8 +84,8 @@ stamps or coloured highlights.
 The same engine is in the command-line tool:
 
 ```sh
-pe-cli shrink scan.pdf scan-small.pdf --preset small
-pe-cli shrink letters.pdf letters-small.pdf --colour bw
+pe-cli compress scan.pdf scan-small.pdf --preset small
+pe-cli compress letters.pdf letters-small.pdf --colour bw
 ```
 
 `--dpi` and `--quality` set the numbers directly. See the

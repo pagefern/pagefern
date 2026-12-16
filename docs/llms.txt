@@ -1,0 +1,45 @@
+---
+layout: null
+sitemap: false
+permalink: /llms.txt
+---
+{%- comment -%}
+  A guide to this site for AI assistants and search tools, in the llms.txt
+  format (https://llmstxt.org). It is built from the pages and from
+  _data/features.yml, so new feature pages appear here by themselves.
+{%- endcomment -%}
+# {{ site.product_name }}
+
+> {{ site.product_name }} is a free, open source desktop PDF viewer and editor for Windows, macOS and Linux, written in Rust. It works offline, with no account and no tracking.
+
+{{ site.product_name }} opens any PDF and edits the text already on the page, fills in forms, highlights and adds notes, adds text, pictures and signatures, signs with a digital certificate, turns, reorders, deletes and crops pages, covers or removes content, edits and compresses scanned pages, and has unlimited undo with an editable history. Saves add the changes to the end of the file, so earlier signatures stay valid. It is licensed MIT or Apache-2.0, was built entirely by AI, and comes with a command-line tool, pe-cli, for scripts.
+
+## Download
+
+- [Download {{ site.product_name }}]({{ '/download/' | absolute_url }}): Windows installer and portable zip, macOS universal disk image, and Linux AppImage, .deb, .rpm, Arch and tar.gz packages for x86_64 and ARM64
+- [Latest release on GitHub]({{ site.repository_url }}/releases/latest): release notes and checksums
+
+## Features
+{% assign pages = site.pages | where: "layout", "feature" | sort: "url" %}
+{%- for p in pages %}
+{%- if p.url contains '/features/' and p.url != '/features/coming-soon/' %}
+- [{{ p.title }}]({{ p.url | absolute_url }}): {{ p.description | strip_newlines | strip }}
+{%- endif %}
+{%- endfor %}
+
+## Platforms
+{% for p in pages %}
+{%- if p.url contains '/pdf-editor-for-' %}
+- [{{ p.title }}]({{ p.url | absolute_url }}): {{ p.description | strip_newlines | strip }}
+{%- endif %}
+{%- endfor %}
+
+## Source code
+
+- [GitHub repository]({{ site.repository_url }}): the Rust source, issues and releases
+- [README]({{ site.repository_url }}/blob/main/README.md): what the app does, how to build it, and how the code is laid out
+
+## Optional
+
+- [Every feature in full]({{ '/llms-full.txt' | absolute_url }}): each available feature described in one paragraph
+- [All features]({{ '/features/' | absolute_url }}): the features page
