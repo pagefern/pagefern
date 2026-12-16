@@ -238,7 +238,11 @@ pub struct Stats {
 }
 
 impl Viewer {
-    pub fn new(info: DocInfo) -> Self {
+    /// A view of a freshly opened document. `generation` must be a new one
+    /// from the render service: the renderer drops tile requests from
+    /// generations older than the last it saw, and that counter carries on
+    /// from the previous document.
+    pub fn new(info: DocInfo, generation: u64) -> Self {
         let sizes: Vec<(f32, f32)> = info.page_sizes.iter().map(|s| (s.width, s.height)).collect();
         let disp = sizes.clone();
         let max_w = sizes.iter().map(|s| s.0).fold(0.0, f32::max);
@@ -259,7 +263,7 @@ impl Viewer {
             thumbs: LruCache::new(THUMB_BUDGET),
             thumb_px: THUMB_W as u32,
             requested: HashSet::new(),
-            generation: 0,
+            generation,
             pending_scroll: None,
             zoom_anchor: None,
             current_page: 0,
@@ -286,7 +290,7 @@ impl Viewer {
             restore_page: None,
             canvas_shown: false,
             edit: EditState::default(),
-            min_generation: 0,
+            min_generation: generation,
             tool: Tool::Select,
             text_font: StdFont::default(),
             text_size: 12.0,
@@ -606,8 +610,20 @@ impl Viewer {
         }
     }
 
+    /// If something else started a newer generation on the render service,
+    /// the renderer drops whatever this view asked for under an older one
+    /// without answering. Forget those requests so they are asked for again.
+    fn catch_up(&mut self, svc: &RenderService) {
+        let current = svc.current_generation();
+        if current > self.generation {
+            self.generation = current;
+            self.requested.clear();
+        }
+    }
+
     /// Thumbnails wanted by the sidebar for these pages.
     pub fn want_thumbs(&mut self, pages: impl IntoIterator<Item = usize>, svc: &RenderService) {
+        self.catch_up(svc);
         let keys: Vec<TileKey> = pages
             .into_iter()
             .filter(|p| *p < self.page_count() && self.needs_thumb(*p))
@@ -1918,6 +1934,7 @@ impl Viewer {
     /// no longer wanted (the user scrolled or zoomed away), a new generation
     /// starts so the render thread drops the stale queue.
     fn schedule(&mut self, wanted: Vec<TileKey>, svc: &RenderService) {
+        self.catch_up(svc);
         let wanted_set: HashSet<TileKey> = wanted.iter().copied().collect();
         // Only sharp tiles decide staleness; thumbnails are cheap and are
         // simply asked for again if a new generation dropped them.
@@ -1937,3 +1954,81 @@ impl Viewer {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pe_render::testpdf;
+    use std::time::{Duration, Instant};
+
+    /// Draws frames of `viewer` until every tile it asked for has come back,
+    /// or gives up after `limit`. Returns whether it settled.
+    fn settle(ctx: &egui::Context, viewer: &mut Viewer, svc: &RenderService, limit: Duration) -> bool {
+        let start = Instant::now();
+        let input = || egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(900.0, 700.0))),
+            ..Default::default()
+        };
+        let mut frames = 0;
+        while start.elapsed() < limit {
+            let mut out = ctx.run_ui(input(), |ui| viewer.show_canvas(ui, svc));
+            out.textures_delta.clear();
+            frames += 1;
+            for r in svc.results().try_iter() {
+                viewer.accept(ctx, r);
+            }
+            if frames > 3 && viewer.stats.in_flight == 0 && viewer.stats.tiles_cached > 0 {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        false
+    }
+
+    /// A view whose requests went out under a generation the renderer has
+    /// already left behind notices and asks again, instead of waiting
+    /// forever with blank pages.
+    #[test]
+    fn a_view_behind_the_renderer_asks_again() {
+        let svc = RenderService::start(None).expect("PDFium must be available for these tests");
+        let ctx = egui::Context::default();
+        for _ in 0..3 {
+            svc.next_generation();
+        }
+        let doc = svc.open_bytes(testpdf::build(&testpdf::letter_pages(3), false), None).unwrap();
+        let mut viewer = Viewer::new(doc, 0);
+        assert!(settle(&ctx, &mut viewer, &svc, Duration::from_secs(20)), "{} tiles never came back", viewer.stats.in_flight);
+    }
+
+    /// Opening a second document after the first was scrolled used to ask
+    /// for its tiles under generation 0, which the renderer had already
+    /// moved past, so it dropped them and the pages stayed blank.
+    #[test]
+    fn a_document_opened_after_scrolling_another_gets_drawn() {
+        let svc = RenderService::start(None).expect("PDFium must be available for these tests");
+        let ctx = egui::Context::default();
+        let a = svc.open_bytes(testpdf::build(&testpdf::letter_pages(4), false), None).unwrap();
+        let mut viewer = Viewer::new(a, svc.next_generation());
+        assert!(settle(&ctx, &mut viewer, &svc, Duration::from_secs(20)), "first document never finished drawing");
+        for round in 0..12 {
+            // Scrolling and zooming start new generations.
+            for _ in 0..=round % 3 {
+                svc.next_generation();
+            }
+            let old = viewer.info.id;
+            let generation = svc.next_generation();
+            let next = svc.open_bytes(testpdf::build(&testpdf::letter_pages(3 + round % 4), false), None).unwrap();
+            svc.close(old);
+            viewer = Viewer::new(next, generation);
+            if round % 2 == 1 {
+                viewer.go_to_page(1);
+            }
+            assert!(
+                settle(&ctx, &mut viewer, &svc, Duration::from_secs(20)),
+                "round {round}: {} tiles still on their way, {} drawn",
+                viewer.stats.in_flight,
+                viewer.stats.tiles_cached
+            );
+        }
+    }
+}

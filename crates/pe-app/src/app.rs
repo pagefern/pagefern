@@ -398,6 +398,10 @@ impl PdfEditorApp {
 
     fn open_now(&mut self, path: PathBuf, password: Option<String>) {
         let Ok(svc) = &self.svc else { return };
+        // A new generation drops tiles of the old document still queued, and
+        // the new view must ask under it: the renderer ignores requests from
+        // generations it has moved past.
+        let generation = svc.next_generation();
         match svc.open_file(&path, password) {
             Ok(info) => {
                 if let Some(v) = &self.viewer
@@ -415,7 +419,7 @@ impl PdfEditorApp {
                 } else {
                     self.sigs.clear();
                 }
-                let mut viewer = Viewer::new(info);
+                let mut viewer = Viewer::new(info, generation);
                 if let Some(r) = self.recent.get(&path) {
                     for _ in 0..r.rotation % 4 {
                         viewer.rotate(true);
