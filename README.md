@@ -16,7 +16,7 @@ open source alternative to Adobe Acrobat Reader for everyday PDF work.
 - **Releases and checksums:** https://github.com/pagefern/pagefern/releases
 - **Support the project:** [Buy me a coffee](https://www.buymeacoffee.com/ysaakpr)
 
-[![Buy me a coffee](https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=ysaakpr&button_colour=BD5FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/ysaakpr)
+<a href="https://www.buymeacoffee.com/ysaakpr" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy Me a Coffee" height="60" width="217"></a>
 
 ### Built entirely by AI
 
@@ -389,7 +389,7 @@ Pagefern is free and will stay free. If it saves you time, you can
 credits that build it. Bug reports and feature ideas are welcome as
 [GitHub issues](https://github.com/pagefern/pagefern/issues).
 
-[![Buy me a coffee](https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=ysaakpr&button_colour=BD5FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/ysaakpr)
+<a href="https://www.buymeacoffee.com/ysaakpr" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy Me a Coffee" height="60" width="217"></a>
 
 ## Trademarks
 
