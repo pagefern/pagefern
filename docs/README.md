@@ -17,10 +17,12 @@ another address, change `url` and `baseurl` in `_config.yml` and
 The Buy Me a Coffee username (`ysaakpr`) is `buymeacoffee` in `_config.yml`,
 and the same name is in the README's donation links and in
 `.github/FUNDING.yml` (which shows GitHub's Sponsor button). The site shows its
-donation links (header, footer and the home page's AI section) whenever
-`buymeacoffee` is set; leave it empty to hide them. To change the username
-everywhere at once, from the repository root (macOS sed shown; on Linux drop
-the `''`):
+donation links (header, footer, the home page's AI section and Buy Me a
+Coffee's floating widget at the bottom right, in `_includes/bmc-widget.html`)
+whenever `buymeacoffee` is set; leave it empty to hide them. The README's
+coffee button is Buy Me a Coffee's button image, because GitHub doesn't run
+scripts in a README. To change the username everywhere at once, from the
+repository root (macOS sed shown; on Linux drop the `''`):
 
     grep -rl ysaakpr README.md docs/_config.yml .github/FUNDING.yml \
       | xargs sed -i '' 's/ysaakpr/new-name/g'

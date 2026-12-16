@@ -16,6 +16,8 @@ open source alternative to Adobe Acrobat Reader for everyday PDF work.
 - **Releases and checksums:** https://github.com/pagefern/pagefern/releases
 - **Support the project:** [Buy me a coffee](https://www.buymeacoffee.com/ysaakpr)
 
+[![Buy me a coffee](https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=ysaakpr&button_colour=BD5FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/ysaakpr)
+
 ### Built entirely by AI
 
 Pagefern is an open experiment: its Rust code, tests, release pipeline, packaging and
@@ -386,6 +388,8 @@ Pagefern is free and will stay free. If it saves you time, you can
 [buy me a coffee](https://www.buymeacoffee.com/ysaakpr) to help pay for the AI
 credits that build it. Bug reports and feature ideas are welcome as
 [GitHub issues](https://github.com/pagefern/pagefern/issues).
+
+[![Buy me a coffee](https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=ysaakpr&button_colour=BD5FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/ysaakpr)
 
 ## Trademarks
 

@@ -1,0 +1,9 @@
+{%- comment -%}
+  Buy Me a Coffee floating widget (the round button at the bottom right),
+  using the snippet from Buy Me a Coffee. Loaded once per page by the default
+  layout, and only while a username is set in _config.yml (`buymeacoffee`).
+{%- endcomment -%}
+{%- include donate-url.html -%}
+{%- if donate_url != "" %}
+<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="{{ site.buymeacoffee }}" data-description="Support me on Buy me a coffee!" data-message="Thank you for your intrests, A small donation would help me keep this up forver!!" data-color="#40DCA5" data-position="Right" data-x_margin="18" data-y_margin="18"></script>
+{%- endif %}
