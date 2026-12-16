@@ -457,6 +457,8 @@ fn gap(ui: &mut egui::Ui) {
 /// The website and the source code, for the About window.
 const SITE_URL: &str = "https://pagefern.github.io/pagefern/";
 const SOURCE_URL: &str = "https://github.com/pagefern/pagefern";
+/// Donations; the same username as `buymeacoffee` in docs/_config.yml.
+const COFFEE_URL: &str = "https://buymeacoffee.com/pagefern";
 
 impl PdfEditorApp {
     /// The About window, and the Terms of Use opened from it.
@@ -502,6 +504,8 @@ impl PdfEditorApp {
                 ui.hyperlink_to("Website", SITE_URL);
                 ui.label("·");
                 ui.hyperlink_to("Source code", SOURCE_URL);
+                ui.label("·");
+                ui.hyperlink_to("Buy me a coffee", COFFEE_URL);
             });
             ui.add_space(space::M);
             ui.label(RichText::new("Usage counts").strong());

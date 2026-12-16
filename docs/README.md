@@ -14,7 +14,7 @@ another address, change `url` and `baseurl` in `_config.yml` and
 
 ## Donation link
 
-The Buy Me a Coffee username (`ysaakpr`) is `buymeacoffee` in `_config.yml`,
+The Buy Me a Coffee username (`pagefern`) is `buymeacoffee` in `_config.yml`,
 and the same name is in the README's donation links and in
 `.github/FUNDING.yml` (which shows GitHub's Sponsor button). The site shows its
 donation links (header, footer, the home page's AI section and Buy Me a
@@ -24,8 +24,12 @@ coffee button is Buy Me a Coffee's button image, because GitHub doesn't run
 scripts in a README. To change the username everywhere at once, from the
 repository root (macOS sed shown; on Linux drop the `''`):
 
-    grep -rl ysaakpr README.md docs/_config.yml .github/FUNDING.yml \
-      | xargs sed -i '' 's/ysaakpr/new-name/g'
+    sed -i '' -e 's#buymeacoffee.com/pagefern#buymeacoffee.com/new-name#g' \
+      -e 's/^buymeacoffee: .*/buymeacoffee: new-name/' \
+      -e 's/^buy_me_a_coffee: .*/buy_me_a_coffee: new-name/' \
+      README.md docs/_config.yml .github/FUNDING.yml crates/pe-app/src/app/shell.rs
+
+(Only the coffee links change: `pagefern` is also the GitHub organisation's name.)
 
 ## Analytics and the Terms page
 
