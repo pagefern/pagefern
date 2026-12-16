@@ -83,6 +83,13 @@ pub fn writing_names(mask: u64) -> Vec<&'static str> {
     WRITINGS.iter().enumerate().filter(|(i, _)| mask & (1 << i) != 0).map(|(_, w)| w.name).collect()
 }
 
+/// Whether `c` is a private-use letter or a noncharacter: Unicode gives it
+/// no meaning, so whatever a font draws for it is that font's own idea.
+pub fn no_fixed_meaning(c: char) -> bool {
+    let u = c as u32;
+    matches!(u, 0xE000..=0xF8FF | 0xF0000..=0x10FFFF | 0xFDD0..=0xFDEF) || u & 0xFFFE == 0xFFFE
+}
+
 /// Whether `c` has to be drawn: not a space, control or invisible joiner.
 fn drawn(c: char) -> bool {
     !c.is_whitespace() && !c.is_control() && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}')
@@ -102,6 +109,9 @@ pub struct InstalledFont {
     pub writings: u64,
     /// The details smart text matches against, for fonts with Latin letters.
     pub(crate) latin: Option<crate::smart::FontFace>,
+    /// Its maker doesn't allow it to be put into documents, so it is never
+    /// picked by itself (choosing it names the reason).
+    pub restricted: bool,
 }
 
 impl InstalledFont {
@@ -161,7 +171,12 @@ fn describe(data: &[u8], path: &std::path::Path, index: u32) -> Option<Installed
     let face = ttf_parser::Face::parse(data, index).ok()?;
     let name = crate::smart::name_of(&face, ttf_parser::name_id::FULL_NAME)?;
     let lower = name.to_lowercase();
-    if ["emoji", "symbol", "unifont", "dingbat", "wingding", "webding", "fallback", "last resort"].iter().any(|w| lower.contains(w)) {
+    if ["emoji", "symbol", "unifont", "dingbat", "wingding", "webding", "fallback", "last resort", "lastresort", "mdl2", "fluent icons", "marlett"].iter().any(|w| lower.contains(w)) {
+        return None;
+    }
+    // A font that maps whole ranges to one glyph (format 13, as Apple's
+    // LastResort does) only shows placeholder boxes.
+    if face.tables().cmap.is_some_and(|c| c.subtables.into_iter().any(|t| matches!(t.format, ttf_parser::cmap::Format::ManyToOneRangeMappings(_)))) {
         return None;
     }
     // Only outline fonts PDF can carry: TrueType or CFF outlines.
@@ -184,6 +199,7 @@ fn describe(data: &[u8], path: &std::path::Path, index: u32) -> Option<Installed
         bold: face.is_bold() || lower.contains("bold") || lower.contains("black") || lower.contains("heavy"),
         italic: face.is_italic() || face.is_oblique() || lower.contains("italic") || lower.contains("oblique"),
         latin: crate::smart::describe(data, path, index),
+        restricted: face.raw_face().table(ttf_parser::Tag::from_bytes(b"OS/2")).and_then(|t| be16(t, 8)).is_some_and(no_embedding),
         name,
         family,
         path: path.to_path_buf(),
@@ -218,9 +234,15 @@ pub fn missing_letters(source: &FontSource, text: &str) -> Result<String> {
 /// An installed font that can write all of `text`, or `None` if none can.
 /// Fonts that show the script on Windows, macOS and Linux come first, and
 /// a bold one when `bold` is asked for.
+///
+/// Text with letters that mean nothing by themselves (private-use and
+/// noncharacters, which each font draws as it likes) gets `None`.
 pub fn font_for(text: &str, bold: bool) -> Option<&'static InstalledFont> {
+    if text.chars().any(no_fixed_meaning) {
+        return None;
+    }
     let need = writings_in(text);
-    let mut candidates: Vec<&InstalledFont> = installed_fonts().iter().filter(|f| f.writes(need) && !f.italic).collect();
+    let mut candidates: Vec<&InstalledFont> = installed_fonts().iter().filter(|f| f.writes(need) && !f.italic && !f.restricted).collect();
     candidates.sort_by_key(|f| (f.bold != bold, preference(f), f.name.len(), f.name.to_lowercase()));
     candidates.into_iter().find(|f| missing_letters(&f.source(), text).is_ok_and(|m| m.is_empty()))
 }
@@ -744,6 +766,12 @@ fn tables(data: &[u8], index: u32) -> Option<Vec<([u8; 4], &[u8])>> {
     Some(out)
 }
 
+/// Whether the OS/2 embedding flags `fs_type` forbid putting the font's
+/// outlines into a document: restricted licence, or bitmaps only.
+fn no_embedding(fs_type: u16) -> bool {
+    fs_type & 0x000F == 0x0002 || fs_type & 0x0200 != 0
+}
+
 /// The font program to embed for face `index` of `data`, and whether it
 /// has CFF outlines (embedded as OpenType) rather than TrueType ones. A
 /// TrueType font keeps only the glyphs in `used` (and the parts they are
@@ -751,11 +779,8 @@ fn tables(data: &[u8], index: u32) -> Option<Vec<([u8; 4], &[u8])>> {
 fn embeddable(data: &[u8], index: u32, used: &BTreeSet<u16>, label: &str) -> Result<(Vec<u8>, bool)> {
     let tabs = tables(data, index).ok_or_else(|| err("could not read that font"))?;
     let get = |t: &[u8; 4]| tabs.iter().find(|(tag, _)| tag == t).map(|(_, d)| *d);
-    if let Some(os2) = get(b"OS/2") {
-        let fs_type = be16(os2, 8).unwrap_or(0);
-        if fs_type & 0x000F == 0x0002 || fs_type & 0x0200 != 0 {
-            return Err(err(format!("the maker of the font {label} does not allow it to be put into documents; choose another font")));
-        }
+    if get(b"OS/2").and_then(|os2| be16(os2, 8)).is_some_and(no_embedding) {
+        return Err(err(format!("the maker of the font {label} does not allow it to be put into documents; choose another font")));
     }
     if get(b"CFF ").is_some() {
         let keep: [&[u8; 4]; 9] = [b"CFF ", b"OS/2", b"cmap", b"head", b"hhea", b"hmtx", b"maxp", b"name", b"post"];
@@ -774,8 +799,10 @@ fn embeddable(data: &[u8], index: u32, used: &BTreeSet<u16>, label: &str) -> Res
             _ => &[],
         }
     };
-    // The glyphs used, glyph 0 and every part of a composite glyph.
-    let mut keep: BTreeSet<u16> = used.clone();
+    // The glyphs used, glyph 0 and every part of a composite glyph; every
+    // glyph when the font's maker asks for it not to be cut down.
+    let whole = get(b"OS/2").and_then(|os2| be16(os2, 8)).is_some_and(|fs| fs & 0x0100 != 0);
+    let mut keep: BTreeSet<u16> = if whole { (0..count.min(u16::MAX as usize) as u16).collect() } else { used.clone() };
     keep.insert(0);
     let mut todo: Vec<u16> = keep.iter().copied().collect();
     while let Some(g) = todo.pop() {

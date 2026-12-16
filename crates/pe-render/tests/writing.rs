@@ -122,20 +122,35 @@ fn spaces_between_words_survive() {
     assert!(text.contains("नमस्ते दुनिया हिन्दी"), "{text:?}");
 }
 
+/// The sample letters of the first script `f` writes.
+fn sample_of(f: &writing::InstalledFont) -> String {
+    writing::WRITINGS.iter().enumerate().find(|(i, _)| f.writings & (1 << i) != 0).map(|(_, w)| w.sample.to_string()).unwrap_or_default()
+}
+
+#[test]
+fn letters_with_no_fixed_meaning_get_no_font() {
+    for odd in ["\u{E000}", "\u{F8FF}", "\u{FDD0}", "\u{FFFE}", "\u{10FFFD}", "abc\u{E001}"] {
+        assert!(font_for(odd, false).is_none(), "{odd:?}");
+        assert!(writing::no_fixed_meaning(odd.chars().last().unwrap()));
+    }
+    assert!(!writing::no_fixed_meaning('क') && !writing::no_fixed_meaning('\u{FFFD}'));
+    // Placeholder fonts such as Apple's LastResort are never listed.
+    assert!(!writing::installed_fonts().iter().any(|f| f.name.to_lowercase().replace(' ', "").contains("lastresort")));
+}
+
 /// OpenType fonts with CFF outlines are embedded whole, as OpenType.
 #[test]
 fn cff_fonts_are_embedded_too() {
     let fonts = writing::installed_fonts();
-    let Some(f) = fonts.iter().find(|f| f.path.extension().is_some_and(|x| x.eq_ignore_ascii_case("otf")) && !f.italic && f.writings != 0) else {
+    let Some(f) = fonts
+        .iter()
+        .filter(|f| f.path.extension().is_some_and(|x| x.eq_ignore_ascii_case("otf")) && !f.italic && f.writings != 0)
+        .find(|f| !f.restricted && writing::missing_letters(&f.source(), &sample_of(f)).is_ok_and(|m| m.is_empty()))
+    else {
         eprintln!("skipping: no OpenType CFF font installed");
         return;
     };
-    let sample: String = writing::WRITINGS
-        .iter()
-        .enumerate()
-        .find(|(i, _)| f.writings & (1 << i) != 0)
-        .map(|(_, w)| w.sample.to_string())
-        .unwrap();
+    let sample = sample_of(f);
     eprintln!("{sample:?} in {}", f.name);
     let svc = service();
     let doc = svc.open_bytes(build(&letter_pages(1), false), None).unwrap().id;

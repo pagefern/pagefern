@@ -618,6 +618,9 @@ impl RubberStamp {
             if text.chars().count() > 60 || detail.chars().count() > 80 {
                 return Err(err("a stamp's words are too long"));
             }
+            if text.chars().chain(detail.chars()).any(crate::writing::no_fixed_meaning) {
+                return Err(err("the stamp's words have private-use characters, which each font draws differently; type them as ordinary letters"));
+            }
             // Other letters are set in an installed font that has them;
             // when the fonts have been looked through, say now if none
             // can write the script.

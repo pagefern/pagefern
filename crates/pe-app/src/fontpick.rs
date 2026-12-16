@@ -102,7 +102,9 @@ pub fn choose(text: &str, std: StdFont, face: Option<&FontSource>) -> Choice {
         Some(f) => Choice { face: Some(f.source()), note: Some(format!("{name} has no {lacks}, so this is set in {}.", f.name)), ..chosen },
         None => {
             let scripts = scripts.join(", ");
-            let problem = if scripts.is_empty() {
+            let problem = if missing.chars().any(writing::no_fixed_meaning) {
+                "Some of these are private-use characters, which each font draws differently. Pick the font they came from, or remove them.".to_string()
+            } else if scripts.is_empty() {
                 format!("No font on this computer has {missing}. Remove it or install a font that has it.")
             } else {
                 format!("No font on this computer can write all of this ({scripts}). Install a font for it, such as one of the Noto fonts.")

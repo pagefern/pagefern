@@ -689,6 +689,9 @@ fn text_font(name: Option<&str>, text: &str) -> Result<Option<pe_render::smart::
             println!("using the installed font {} for {missing}", f.name);
             Ok(Some(f.source()))
         }
+        None if missing.chars().any(writing::no_fixed_meaning) => {
+            bail!("the text includes private-use characters, which each font draws differently; pass --font with the font they belong to")
+        }
         None => bail!("no font on this computer can write {missing}; install one (for example a Noto font for that script) or pass --font"),
     }
 }
