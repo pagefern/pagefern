@@ -25,7 +25,7 @@ faq:
   - q: Why does macOS say the app can't be opened?
     a: Early releases are not yet notarised by Apple. The first time, right-click the app, choose Open, then Open again.
   - q: Can I open a PDF by double-clicking it in Finder?
-    a: Not yet. Open files from the app or drag them onto its window.
+    a: Yes. Double-click a PDF, choose Open With, or drop it on the Dock icon, and it opens in Pagefern, whether or not the app is already running. To make it the default for PDFs, select a PDF in Finder, choose Get Info, pick Pagefern under Open with, then Change All.
   - q: Do the shortcuts use Cmd?
     a: Yes. On a Mac, the shortcuts use Cmd where other systems use Ctrl, such as Cmd+S to save.
 related:
@@ -67,7 +67,8 @@ xattr -dr com.apple.quarantine "/Applications/{{ site.product_name }}.app"
 
 ## Good to know
 
-- Opening a PDF by double-clicking it in Finder isn't supported yet. Open files from the app
-  or drag them onto its window.
+- Finder opens PDFs in the app: double-click one, use **Open With**, or drop it on the Dock icon,
+  even while the app is running. To make it your default PDF app, use **Get Info** on a PDF, pick
+  {{ site.product_name }} under **Open with**, then **Change All**.
 - The `pe-cli` [command-line tool]({{ '/features/pdf-command-line-tool/' | relative_url }}) is inside
   the app bundle.

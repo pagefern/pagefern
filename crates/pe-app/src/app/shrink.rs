@@ -49,7 +49,7 @@ fn colour_label(c: Colour) -> &'static str {
     }
 }
 
-fn file_name(p: &Path) -> String {
+pub(super) fn file_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 

@@ -87,5 +87,5 @@ crash so it is skipped instead of crashing again.
 ## Good to know
 
 - Printing prints the saved file, so save your changes before you print them.
-- On macOS, open files from the app or drag them onto its window; opening a PDF by
-  double-clicking it in Finder is not supported yet.
+- On macOS, Finder opens PDFs in the app: double-click one, use **Open With** or drop it on the
+  Dock icon, even while the app is running.

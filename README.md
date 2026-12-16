@@ -87,6 +87,9 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
 - Print dialog: printer, copies, page range, shrink to fit (CUPS `lp` on Linux and macOS; on
   Windows the registered PDF program prints all pages)
 - Recent files menu and start screen; each file reopens at the page and rotation you left it
+- Opens from the desktop: on macOS, double-click a PDF in Finder, use Open With or drop it on
+  the Dock icon, even while the app is running (Finder's "open documents" event); on Windows
+  and Linux the installers add Pagefern to Open With for PDFs
 - Crash safety: PDFium runs in a separate process (the same executable started with
   `--pe-render-host`). If a file crashes it, the app restarts it, reopens the documents, and
   marks the page that caused the crash so it is skipped instead of crashing again
@@ -276,8 +279,10 @@ crates/
               shrink, sample PDFs
   pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
               pane, app/sign.rs the signature maker, app/certsign.rs certificate signing
-              and the signature list, app/shrink.rs the Make the file smaller dialog, place.rs moves and sizes a picture
-              or signature on the page, history.rs describes and finds earlier changes
+              and the signature list, app/shrink.rs the Make the file smaller dialog,
+              open_requests.rs takes files from the command line and Finder, place.rs
+              moves and sizes a picture or signature on the page, history.rs describes
+              and finds earlier changes
 scripts/
   fetch-pdfium.sh   downloads PDFium for Linux and macOS into ./pdfium
   fetch-pdfium.ps1  downloads PDFium for Windows into .\pdfium

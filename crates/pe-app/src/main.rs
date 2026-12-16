@@ -1,11 +1,14 @@
 //! Pagefern: desktop PDF viewer and editor (the `pdfeditor` binary).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 //!
-//! Usage: `pdfeditor [file.pdf]`
+//! Usage: `pdfeditor [file.pdf]`. On macOS, Finder can also open PDFs in it
+//! (double-click, Open With, or a drop on the Dock icon); see
+//! `open_requests`.
 
 mod app;
 mod area;
 mod history;
+mod open_requests;
 mod place;
 mod theme;
 mod print;
@@ -40,11 +43,11 @@ fn options(renderer: eframe::Renderer) -> eframe::NativeOptions {
     }
 }
 
-fn run(renderer: eframe::Renderer, initial: Option<std::path::PathBuf>) -> eframe::Result {
+fn run(renderer: eframe::Renderer) -> eframe::Result {
     eframe::run_native(
         PRODUCT_NAME,
         options(renderer),
-        Box::new(move |cc| Ok(Box::new(app::PdfEditorApp::new(cc, initial)))),
+        Box::new(|cc| Ok(Box::new(app::PdfEditorApp::new(cc)))),
     )
 }
 
@@ -55,15 +58,16 @@ fn main() -> eframe::Result {
     // The same executable doubles as the separate render process.
     pe_render::run_host_if_requested();
     env_logger::init();
-    let initial = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+    open_requests::push(open_requests::paths_from_args(std::env::args_os().skip(1)));
+    open_requests::listen();
     let force_glow = std::env::var("PDFEDITOR_RENDERER").is_ok_and(|v| v.eq_ignore_ascii_case("glow"));
     if force_glow {
-        return run(eframe::Renderer::Glow, initial);
+        return run(eframe::Renderer::Glow);
     }
-    match run(eframe::Renderer::Wgpu, initial.clone()) {
+    match run(eframe::Renderer::Wgpu) {
         Err(eframe::Error::Wgpu(e)) => {
             log::warn!("GPU renderer unavailable ({e}); falling back to OpenGL");
-            run(eframe::Renderer::Glow, initial)
+            run(eframe::Renderer::Glow)
         }
         other => other,
     }

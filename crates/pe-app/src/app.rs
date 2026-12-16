@@ -136,7 +136,6 @@ pub struct PdfEditorApp {
     strip_input: String,
     page_input: String,
     search: SearchUi,
-    pending_open: Option<PathBuf>,
     recent: RecentFiles,
     uri_prompt: Option<String>,
     notice: Option<String>,
@@ -175,7 +174,8 @@ const SC_SAVE_AS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND.pl
 const SC_HIGHLIGHT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::H);
 
 impl PdfEditorApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, initial: Option<PathBuf>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        crate::open_requests::wake_with(&cc.egui_ctx);
         // The app owns Ctrl +/-/0 for document zoom, not UI scaling.
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         crate::theme::install(&cc.egui_ctx);
@@ -192,7 +192,6 @@ impl PdfEditorApp {
             strip_input: String::new(),
             page_input: String::new(),
             search: SearchUi::default(),
-            pending_open: initial,
             recent,
             uri_prompt: None,
             notice: None,
@@ -735,8 +734,15 @@ impl eframe::App for PdfEditorApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
 
-        if let Some(p) = self.pending_open.take() {
-            self.open(p, None);
+        // Files from the command line or, on macOS, from Finder. Pagefern
+        // shows one document at a time, so the first one opens.
+        let asked = crate::open_requests::take();
+        if let Some(p) = asked.first() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            self.open(p.clone(), None);
+            if asked.len() > 1 && self.confirm.is_none() {
+                self.notice = Some(format!("Opened {}. Pagefern shows one file at a time; open the other {} from Open or Recent.", shrink::file_name(p), asked.len() - 1));
+            }
         }
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| { let p = f.path(); (!p.as_os_str().is_empty()).then(|| p.to_path_buf()) }).collect());
         if let Some(p) = dropped.into_iter().next() {
