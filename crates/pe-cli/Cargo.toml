@@ -6,7 +6,7 @@ license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Headless companion tool: inspect, render, search PDFs."
+description = "Headless companion tool: inspect, render, search, edit, sign and shrink PDFs."
 
 [[bin]]
 name = "pe-cli"
@@ -15,4 +15,5 @@ path = "src/main.rs"
 [dependencies]
 pe-render = { path = "../pe-render" }
 pe-sign = { path = "../pe-sign" }
+pe-shrink = { path = "../pe-shrink" }
 anyhow.workspace = true

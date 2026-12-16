@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/pe-core", "crates/pe-render", "crates/pe-sign", "crates/pe-cli", "crates/pe-app"]
+members = ["crates/pe-core", "crates/pe-render", "crates/pe-sign", "crates/pe-shrink", "crates/pe-cli", "crates/pe-app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -40,3 +40,15 @@ rsa = { version = "0.9", features = ["sha2"] }
 p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 p384 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 p12-keystore = "0.1.3"
+fax = "0.2"
+
+# Picture work (decoding, resampling, JPEG and fax encoding) is slow without
+# optimisation; keep debug builds and `cargo test` quick.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.fax]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3

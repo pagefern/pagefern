@@ -19,6 +19,8 @@
 //! pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT]
 //!               [--contact TEXT] [--visible PAGE[:CORNER] | --visible PAGE:X0,Y0,X1,Y1]
 //! pe-cli verify <file.pdf>
+//! pe-cli shrink <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw]
+//!               [--dpi N] [--quality Q]
 //! ```
 //!
 //! `sign` adds a certificate signature (PAdES, `ETSI.CAdES.detached`) with
@@ -29,6 +31,14 @@
 //! `top-left`) or at a rectangle in PDF points from the bottom-left.
 //! `verify` checks every signature and exits with 1 when one is broken or
 //! the signed bytes were changed.
+//!
+//! `shrink` makes a scanned file smaller: pictures are resampled to the
+//! preset's resolution where they are shown (300, 200 or 150 dpi) and stored
+//! as JPEG, or as CCITT Group 4 when they are black and white. `--colour`
+//! `auto` turns pictures with no real colour grey, `bw` makes page scans
+//! black and white (best for typed text). `--dpi` and `--quality` (1-100)
+//! change the preset's numbers. When nothing gets smaller, OUT is not
+//! written. Signatures in the file don't hold after it.
 //!
 //! `edit` applies the changes in the order given and saves incrementally
 //! (the input's bytes, then the changes), or as a fresh file with `--full`.
@@ -66,7 +76,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli shrink <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -152,6 +162,9 @@ fn main() -> Result<()> {
     }
     if cmd == "verify" {
         return verify_cmd(&args);
+    }
+    if cmd == "shrink" {
+        return shrink_cmd(&args);
     }
 
     let file = PathBuf::from(args.positional.get(1).unwrap_or_else(|| usage()));
@@ -535,6 +548,52 @@ fn sign_cmd(args: &Args) -> Result<()> {
 }
 
 /// `verify`: checks every signature.
+fn shrink_cmd(args: &Args) -> Result<()> {
+    let (Some(input), Some(output)) = (args.positional.get(1), args.positional.get(2)) else { usage() };
+    let preset = match args.flag("preset").unwrap_or("balanced") {
+        "high" => pe_shrink::Preset::HighQuality,
+        "balanced" => pe_shrink::Preset::Balanced,
+        "small" => pe_shrink::Preset::Small,
+        p => bail!("--preset is high, balanced or small, not {p}"),
+    };
+    let colour = match args.flag("colour").or(args.flag("color")).unwrap_or("auto") {
+        "auto" => pe_shrink::Colour::Auto,
+        "keep" => pe_shrink::Colour::Keep,
+        "grey" | "gray" => pe_shrink::Colour::Grey,
+        "bw" => pe_shrink::Colour::BlackWhite,
+        c => bail!("--colour is auto, keep, grey or bw, not {c}"),
+    };
+    let mut opts = pe_shrink::Options::preset(preset, colour);
+    if let Some(d) = args.flag("dpi") {
+        opts.dpi = d.parse::<f32>().ok().filter(|d| (36.0..=1200.0).contains(d)).context("--dpi is a number from 36 to 1200")?;
+    }
+    if let Some(q) = args.flag("quality") {
+        opts.quality = q.parse::<u8>().ok().filter(|q| (1..=100).contains(q)).context("--quality is a number from 1 to 100")?;
+    }
+    let pdf = std::fs::read(input).with_context(|| format!("reading {input}"))?;
+    let signed = pe_sign::verify(&pdf).map(|s| s.len()).unwrap_or(0);
+    let t0 = Instant::now();
+    let (out, report) = pe_shrink::shrink(&pdf, &opts, &mut |_, _| {})?;
+    let secs = t0.elapsed().as_secs_f64();
+    if report.after >= report.before {
+        println!("{input}: no smaller copy found ({}, {} pictures); {output} not written", pe_shrink::human_size(report.before), report.pictures);
+        return Ok(());
+    }
+    std::fs::write(output, &out).with_context(|| format!("writing {output}"))?;
+    println!(
+        "wrote {output}: {} -> {} ({:.0}% smaller), {} of {} pictures stored again, {secs:.1} s",
+        pe_shrink::human_size(report.before),
+        pe_shrink::human_size(report.after),
+        report.saved_percent().floor(),
+        report.changed,
+        report.pictures,
+    );
+    if signed > 0 {
+        println!("note: the {signed} signature(s) in {input} don't hold in the smaller copy");
+    }
+    Ok(())
+}
+
 fn verify_cmd(args: &Args) -> Result<()> {
     let Some(input) = args.positional.get(1) else { usage() };
     let pdf = std::fs::read(input).with_context(|| format!("reading {input}"))?;

@@ -2,8 +2,8 @@
 layout: feature
 title: Coming soon to the open source PDF editor
 description: >-
-  What is planned next for the free, open source PDF editor: smaller scanned PDFs,
-  searchable scans (OCR), full redaction, shapes and more fonts.
+  What is planned next for the free, open source PDF editor: searchable scans (OCR),
+  full redaction, shapes and more fonts.
 permalink: /features/coming-soon/
 eyebrow: Roadmap
 h1: Coming soon
@@ -12,7 +12,7 @@ lede: >-
   These features are planned but not in the app yet. Each one moves to the features page as
   soon as it works in a release.
 summary: The features that are planned next.
-keywords: PDF editor roadmap, OCR PDF open source, compress scanned PDF, PDF redaction open source
+keywords: PDF editor roadmap, OCR PDF open source, PDF redaction open source
 ---
 {%- assign planned_count = 0 -%}
 {%- for group in site.data.features -%}{%- for f in group.items -%}{%- if f.status == "coming-soon" -%}

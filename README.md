@@ -46,14 +46,16 @@ that build the next features.
   original grain and sharpness
 - **Fast PDF viewer:** smooth zoom from 10 % to 3200 %, search, text selection, bookmarks,
   thumbnails, links and printing, on the PDFium engine used by the Chromium browser
+- **Shrink scanned PDFs:** store page pictures again at the resolution they're shown at, as
+  JPEG or lossless black-and-white fax coding, often making scans 10 to 100 times smaller
 - **Safe saving:** changes are appended to the file, so existing digital signatures stay
   valid, and a failed save never damages your document
 - **Unlimited undo** and an edit history where any earlier change can be reopened and changed
 - **Private and offline:** the app makes no network connections of its own
-- **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms
-  and apply edits
+- **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms,
+  apply edits, sign, check signatures and shrink scans
 
-Coming next: smaller scanned PDFs (compression), searchable scans (OCR) and full redaction. See the [features page](https://pagefern.github.io/pagefern/features/).
+Coming next: searchable scans (OCR) and full redaction. See the [features page](https://pagefern.github.io/pagefern/features/).
 
 The desktop program is called `pdfeditor` and its command-line companion `pe-cli`. Pagefern
 is written in Rust, renders pages with Google's PDFium engine and draws its interface with
@@ -180,6 +182,18 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   their certificates and the file (RSA PKCS#1 v1.5 with SHA-1/256/384/512, ECDSA P-256 and
   P-384); certificates are not yet checked against trusted authorities, revocation lists or
   timestamps, and RSA-PSS signatures are listed but not checked
+- Make the file smaller: the Page tab of the edit pane has Make the file smaller… under File
+  size. Pick High quality (300 dpi, JPEG quality 85), Balanced (200 dpi, 72) or Smallest
+  (150 dpi, 60) and a colour setting: Automatic (pictures with no real colour become grey),
+  Keep colour, Greyscale, or Black and white (whole-page scans become one-bit pictures at
+  300 dpi, or 200 for Smallest). Every picture's size on its pages is worked out by
+  following the page content, into form XObjects; a picture stored sharper than the setting
+  is resampled, then stored as JPEG, or as CCITT Group 4 when it is black and white, and
+  only kept if clearly smaller. Text, fonts, forms and notes are untouched, so OCR text
+  layers stay searchable. Your changes go into the copy, it is saved as a new file and
+  opened, and the status bar gives the sizes before and after. Pictures with masks, CMYK or
+  other colour spaces, JPEG 2000 or JBIG2, and pictures on pages whose content can't be read
+  in full are left alone. Signatures don't hold in the smaller copy, and the dialog says so
 - Smart text: choose ✨ Smart text and drag a box around a line or two of the page's text.
   Pagefern reads the sample's font, size, ink and paper colours and how sharp it is: for
   typed text in the PDF it starts from the font named in the file, and for a scan or photo
@@ -256,11 +270,13 @@ crates/
               runs in process or in a separate crash-safe process (bin: pe-render-host)
   pe-sign     certificate signing (PAdES, PKCS#12) and signature checking, in pure Rust
               on lopdf and the RustCrypto crates (no engine or GUI dependency)
+  pe-shrink   makes scanned PDFs smaller: finds each picture's shown size, resamples and
+              stores it as JPEG or CCITT G4 (lopdf, image, fax; no engine or GUI dependency)
   pe-cli      command-line tool: info, render, text, search, fields, edit, sign, verify,
-              sample PDFs
+              shrink, sample PDFs
   pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
               pane, app/sign.rs the signature maker, app/certsign.rs certificate signing
-              and the signature list, place.rs moves and sizes a picture
+              and the signature list, app/shrink.rs the Make the file smaller dialog, place.rs moves and sizes a picture
               or signature on the page, history.rs describes and finds earlier changes
 scripts/
   fetch-pdfium.sh   downloads PDFium for Linux and macOS into ./pdfium
@@ -399,6 +415,14 @@ points from the bottom-left; without `--visible` the signature is invisible. `--
 adds contact details. `verify` lists each signature with its signer, time and state, and
 exits with status 1 if any signature no longer matches the file.
 
+```bash
+cargo run --release -p pe-cli -- shrink scan.pdf small.pdf --preset balanced --colour auto
+```
+
+`shrink` takes `--preset high|balanced|small` (300, 200 or 150 dpi), `--colour
+auto|keep|grey|bw` and, to override the preset, `--dpi N` and `--quality 1-100`. It prints
+the sizes before and after, and writes nothing when the file can't be made smaller.
+
 ## Tests
 
 ```bash
@@ -431,7 +455,11 @@ change (with undo, refused changes leaving the document as it was, and crash rec
 The signing tests open RSA, P-256 and P-384 certificate files (including a legacy 3DES
 one with a chain), sign invisibly and with a box, sign a file twice, catch a changed byte,
 and handle files with classic and stream cross-reference tables; the test certificates are
-in `crates/pe-sign/tests/data`. The app's own tests cover moving and resizing a selection at different zooms and finding
+in `crates/pe-sign/tests/data`. The shrink tests build scan-like files and check that a
+greyish colour scan becomes a grey JPEG at the target resolution that still matches the
+original closely, a photo stays in colour, one-bit pages become Group 4 losslessly,
+black-and-white mode turns page scans into Group 4, pictures on unreadable pages and files
+that can't get smaller are left alone, and encrypted files are refused. The app's own tests cover moving and resizing a selection at different zooms and finding
 the change under a click.
 
 To run real-world files through the renderer, put them in a folder and run:
@@ -464,4 +492,4 @@ are MIT/Apache-2.0; pdfium-render, serde, serde_bytes and open are MIT or MIT/Ap
 bincode 1.3 is MIT. The icons are Phosphor Icons (MIT), bundled through egui-phosphor
 (MIT or Apache-2.0). Certificate signing uses lopdf (MIT), the RustCrypto crates (cms,
 x509-cert, der, spki, pkcs8, rsa, p256, p384, sha1, sha2: MIT or Apache-2.0) and
-p12-keystore (MIT or Apache-2.0).
+p12-keystore (MIT or Apache-2.0). Shrinking uses image (MIT or Apache-2.0) and fax (MIT).

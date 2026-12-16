@@ -3243,6 +3243,7 @@ dependencies = [
  "open",
  "pe-core",
  "pe-render",
+ "pe-shrink",
  "pe-sign",
  "rfd",
  "serde",
@@ -3254,6 +3255,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "pe-render",
+ "pe-shrink",
  "pe-sign",
 ]
 
@@ -3280,6 +3282,16 @@ dependencies = [
  "serde_bytes",
  "thiserror 2.0.21",
  "ttf-parser",
+]
+
+[[package]]
+name = "pe-shrink"
+version = "0.1.0"
+dependencies = [
+ "fax",
+ "image",
+ "lopdf",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

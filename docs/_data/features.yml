@@ -99,6 +99,10 @@
 - group: Save safely
   id: save
   items:
+    - title: Shrink scanned PDFs
+      text: Make scanned and image-heavy PDFs many times smaller. Pictures are stored again at the resolution they are shown at, as JPEG or as lossless black-and-white fax coding, while text, drawings and form fields stay as they are. Three quality levels, and a black-and-white mode for typed pages.
+      status: available
+      highlight: true
     - title: Saves that can't damage your file
       text: Changes are written to a temporary file and swapped in only when complete, so a failed save leaves the original untouched.
       status: available
@@ -117,7 +121,7 @@
       text: Licensed MIT or Apache-2.0. Read, build and change every line.
       status: available
     - title: Command-line companion
-      text: Inspect, render, extract text, search, list form fields and apply edits from scripts with the bundled command-line tool.
+      text: Inspect, render, extract text, search, list form fields, apply edits, sign, check signatures and shrink scans from scripts with the bundled command-line tool.
       status: available
     - title: Windows, macOS and Linux
       text: Native builds for Intel, AMD and ARM machines, including Apple silicon.
@@ -126,9 +130,6 @@
 - group: Coming soon
   id: next
   items:
-    - title: Shrink scanned PDFs
-      text: Make image-based PDFs far smaller with no visible loss in reading quality.
-      status: coming-soon
     - title: Searchable scans (OCR)
       text: Add an invisible text layer to scanned pages so they can be searched and copied.
       status: coming-soon

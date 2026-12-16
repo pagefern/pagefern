@@ -473,6 +473,13 @@ impl PdfEditorApp {
             }
         }
 
+        theme::section(ui, "File size");
+        hint(ui, "Scanned pages are big pictures. Store them again at the size they're shown, for a much smaller file.");
+        let small = format!("{} Make the file smaller…", icon::ARROWS_IN_SIMPLE);
+        if row(ui, &[(&small, true, "Save a smaller copy of this document")]).is_some() {
+            *action = Some(Box::new(|a| a.shrink.open = true));
+        }
+
         theme::section(ui, "Save pages as a new PDF");
         ui.horizontal(|ui| {
             ui.label("Pages");

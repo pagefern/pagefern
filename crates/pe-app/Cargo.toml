@@ -16,6 +16,7 @@ path = "src/main.rs"
 pe-core = { path = "../pe-core" }
 pe-render = { path = "../pe-render" }
 pe-sign = { path = "../pe-sign" }
+pe-shrink = { path = "../pe-shrink" }
 eframe.workspace = true
 egui.workspace = true
 rfd.workspace = true

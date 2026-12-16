@@ -1,0 +1,15 @@
+[package]
+name = "pe-shrink"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Makes scanned PDFs smaller: page pictures are resampled to the resolution they are shown at and stored as JPEG or CCITT G4."
+
+[dependencies]
+lopdf.workspace = true
+image.workspace = true
+fax.workspace = true
+thiserror.workspace = true

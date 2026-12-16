@@ -42,6 +42,7 @@ related:
   - /features/cover-remove-pdf-content/
   - /features/add-image-to-pdf/
   - /features/add-text-to-pdf/
+  - /features/compress-scanned-pdf/
 ---
 ## What you can do
 
@@ -91,4 +92,9 @@ highlighting don't apply to them. To write something new on a scan, use smart te
 
 {% include planned.html title="Searchable scans (OCR)" text="Adding a hidden text layer so scanned pages can be searched and copied is planned." %}
 
-{% include planned.html title="Shrink scanned PDFs" text="Making image-based PDFs much smaller with no visible loss in reading quality is planned." %}
+## Make the scan smaller
+
+Scanned files are often far bigger than they need to be.
+[Shrink scanned PDFs]({{ '/features/compress-scanned-pdf/' | relative_url }}) stores the page
+pictures again at the resolution they are shown at, usually making the file many times
+smaller while it stays easy to read.
