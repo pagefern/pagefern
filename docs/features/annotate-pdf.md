@@ -34,6 +34,7 @@ faq:
   - q: Can I highlight a scanned PDF?
     a: Yes, once it is searchable. A scanned page is a picture without text, so first press **Make searchable** in the Pages tab; its words can then be selected and highlighted.
 related:
+  - /features/draw-shapes-stamps-pdf/
   - /features/search-copy-pdf-text/
   - /features/add-text-to-pdf/
   - /features/pdf-viewer/
@@ -61,4 +62,8 @@ undone, and notes can be reopened and reworded from the
   [searchable]({{ '/features/ocr-searchable-pdf/' | relative_url }}) first.
 - Choosing annotation colours is not available yet.
 
-{% include planned.html title="Drawing, shapes and stamps" text="Freehand ink, rectangles, ellipses, arrows and stamps in your choice of colours are planned." %}
+## Draw, mark up and stamp
+
+To circle a figure, point at a line with an arrow, box a paragraph or stamp a page APPROVED,
+use the Draw and Stamp tools. See
+[draw shapes and stamp a PDF]({{ '/features/draw-shapes-stamps-pdf/' | relative_url }}).

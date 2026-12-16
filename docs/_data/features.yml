@@ -83,6 +83,10 @@
       text: Read the words in scanned pages on your own computer and put them under the page as invisible text, so you can search, select and copy them while the page looks the same. Reads English and other Latin-alphabet languages, and Chinese.
       status: available
       highlight: true
+    - title: Drawing, shapes and stamps
+      text: Draw freehand or with a see-through highlighter, add lines, arrows, rectangles and ovals with your choice of colour, thickness, fill and dashes, and stamp the page with APPROVED, PAID, DRAFT and nine more, your own words with a name and date, or a check mark or cross. Everything is drawn into the page, so every PDF reader shows it, and stamp words can be searched.
+      status: available
+      highlight: true
     - title: Add pictures
       text: Put a photo, logo or stamp on the page by choosing a PNG or JPEG or dropping it onto the document, then move and size it. The white paper around a scanned logo can be made see-through, and a PNG keeps its transparency.
       status: available
@@ -129,7 +133,7 @@
       text: Licensed MIT or Apache-2.0. Read, build and change every line.
       status: available
     - title: Command-line companion
-      text: Inspect, render, extract text, search, list form fields, apply edits, redact, sign, check signatures, make scans searchable and shrink them from scripts with the bundled command-line tool.
+      text: Inspect, render, extract text, search, list form fields, apply edits, draw and stamp, redact, sign, check signatures, make scans searchable and shrink them from scripts with the bundled command-line tool.
       status: available
     - title: Windows, macOS and Linux
       text: Native builds for Intel, AMD and ARM machines, including Apple silicon.
@@ -138,9 +142,6 @@
 - group: Coming soon
   id: next
   items:
-    - title: Drawing, shapes and stamps
-      text: Freehand ink, rectangles, ellipses, arrows and stamps, with your choice of colours.
-      status: coming-soon
     - title: More fonts and scripts
       text: New text in any installed font, including Indian and other non-Latin scripts.
       status: coming-soon

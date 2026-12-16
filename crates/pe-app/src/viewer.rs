@@ -7,6 +7,7 @@ use pe_render::{AreaShape, Comment, DocInfo, EditOp, EditState, FieldKind, Field
 use crate::area::{AreaEdit, AreaMode, MAX_PATCHES, PageMap, ShapeKind};
 use crate::place::{Placer, Stamp, StampKind};
 use crate::history;
+use crate::sketch::DrawMode;
 use std::collections::{HashMap, HashSet};
 
 /// Tile edge in physical pixels.
@@ -63,6 +64,8 @@ pub enum CanvasRequest {
     PickEdit { index: usize },
     /// The user picked a sample of the page's text for smart text.
     SmartSample { page: usize, rect: PageRect },
+    /// The eraser touched a drawing: take out the change at `index`.
+    Erase { index: usize },
 }
 
 /// What the edit pane can ask of a copy or cover selection.
@@ -106,6 +109,10 @@ pub enum Tool {
     SmartText,
     /// Mark areas to black out for good.
     Redact,
+    /// Draw with a pen or highlighter, or draw lines, arrows and shapes.
+    Draw,
+    /// Put a rubber stamp such as APPROVED, or a check mark, on the page.
+    Stamp,
 }
 
 /// A paragraph of the page's own text being changed on the canvas.
@@ -232,6 +239,11 @@ pub struct Viewer {
     pub redact_marks: Vec<(usize, PageRect)>,
     /// A redaction mark being drawn: page, start and current corner.
     redact_drag: Option<(usize, Point, Point)>,
+    /// The Draw tool's mode, looks and the stroke being drawn.
+    pub sketch: crate::sketch::Sketch,
+    /// The stamp a click on a page puts there with the Stamp tool, and how
+    /// high it starts, in points.
+    pub stamp_armed: Option<(pe_render::draw::RubberStamp, f32)>,
     /// The sample smart text copies its look from.
     pub smart_sample: Option<(usize, PageRect)>,
 }
@@ -314,6 +326,8 @@ impl Viewer {
             smart_drag: None,
             redact_marks: Vec::new(),
             redact_drag: None,
+            sketch: crate::sketch::Sketch::default(),
+            stamp_armed: None,
             smart_sample: None,
         }
     }
@@ -710,6 +724,8 @@ impl Viewer {
             self.smart_sample = None;
             self.redact_drag = None;
             self.redact_marks.clear();
+            self.sketch.cancel();
+            self.stamp_armed = None;
             self.tool = tool;
         }
     }
@@ -756,6 +772,7 @@ impl Viewer {
             Stamp::Picture { .. } => (Tool::Image, StampKind::Picture),
             Stamp::Ink { .. } => (Tool::Sign, StampKind::Signature),
             Stamp::Smart { .. } => (Tool::SmartText, StampKind::Text),
+            Stamp::Rubber { .. } => (Tool::Stamp, StampKind::Stamp),
         };
         self.set_tool(tool);
         self.place = Some(Placer::new(page, rect, stamp, kind));
@@ -785,6 +802,18 @@ impl Viewer {
         }
         let (w, _) = self.sizes.get(page).copied().unwrap_or((612.0, 792.0));
         self.place = Some(Placer::centred(page, &map, at, stamp, kind, height, w * max_frac));
+        self.place_replace = None;
+    }
+
+    /// With the Stamp tool and nothing being placed, a press on a page puts
+    /// the chosen stamp there to place.
+    fn arm_stamp_at(&mut self, page: usize, map: &PageMap, at: (f32, f32)) {
+        if self.tool != Tool::Stamp || self.place.is_some() {
+            return;
+        }
+        let Some((stamp, height)) = self.stamp_armed.clone() else { return };
+        let (w, _) = self.sizes.get(page).copied().unwrap_or((612.0, 792.0));
+        self.place = Some(Placer::centred(page, map, at, Stamp::Rubber { stamp }, StampKind::Stamp, height, w * 0.8));
         self.place_replace = None;
     }
 
@@ -844,7 +873,12 @@ impl Viewer {
     /// Whether an edit is in progress on the page: an open text box, an
     /// area being drawn or something being placed.
     pub fn has_open_edit(&self) -> bool {
-        self.para_edit.is_some() || self.new_text.is_some() || self.area.is_some() || self.place.is_some() || !self.redact_marks.is_empty()
+        self.para_edit.is_some()
+            || self.new_text.is_some()
+            || self.area.is_some()
+            || self.place.is_some()
+            || !self.redact_marks.is_empty()
+            || self.sketch.is_drawing()
     }
 
     /// Drops an edit in progress (an open text box or an area selection).
@@ -853,6 +887,7 @@ impl Viewer {
         let open = self.has_open_edit();
         self.redact_marks.clear();
         self.redact_drag = None;
+        self.sketch.cancel();
         self.para_edit = None;
         self.new_text = None;
         self.area = None;
@@ -1460,7 +1495,7 @@ impl Viewer {
             let mut hover_para: Option<(usize, Paragraph)> = None;
             let plain = matches!(self.tool, Tool::Select | Tool::Note);
             // Smart text places like a picture once its look is picked.
-            let placing_tool = matches!(self.tool, Tool::Image | Tool::Sign) || (self.tool == Tool::SmartText && self.place.is_some());
+            let placing_tool = matches!(self.tool, Tool::Image | Tool::Sign | Tool::Stamp) || (self.tool == Tool::SmartText && self.place.is_some());
             if let (Some(pos), Some((p, rect))) = (pointer, under)
                 && (canvas_resp.hovered() || canvas_resp.dragged())
             {
@@ -1505,10 +1540,11 @@ impl Viewer {
                     let icon = match &self.place {
                         Some(pl) if pl.page == p => pl.cursor(&self.page_map(p, rect), pos),
                         Some(_) => CursorIcon::Crosshair,
+                        None if self.stamp_armed.is_some() => CursorIcon::Crosshair,
                         None => CursorIcon::Default,
                     };
                     ctx.set_cursor_icon(icon);
-                } else if matches!(self.tool, Tool::Note | Tool::Redact) {
+                } else if matches!(self.tool, Tool::Note | Tool::Redact | Tool::Draw) {
                     ctx.set_cursor_icon(CursorIcon::Crosshair);
                 } else if !self.dragging {
                     if let Some((_, f)) = &hover_field {
@@ -1611,6 +1647,62 @@ impl Viewer {
                         self.area = None;
                     }
                 }
+            } else if self.tool == Tool::Draw {
+                let step = 1.5 / self.layout.zoom();
+                let shift = ui.input(|i| i.modifiers.shift);
+                if self.sketch.mode == DrawMode::Eraser {
+                    // A click or drag over a drawn stroke or shape takes it out.
+                    if (canvas_resp.clicked() || canvas_resp.dragged())
+                        && self.request.is_none()
+                        && let (Some(pos), Some((p, rect))) = (pointer, under)
+                    {
+                        let at = self.page_map(p, rect).to_page(pos);
+                        let slack = 4.0 / self.layout.zoom();
+                        let hit = self.edits.iter().enumerate().rev().find_map(|(i, op)| match op {
+                            EditOp::AddShapes { page, shapes } if *page == p && shapes.iter().any(|s| s.hit(at, slack)) => Some(i),
+                            _ => None,
+                        });
+                        if let Some(index) = hit {
+                            self.request = Some(CanvasRequest::Erase { index });
+                        }
+                    }
+                } else {
+                    if canvas_resp.drag_started_by(egui::PointerButton::Primary)
+                        && let (Some(pos), Some((p, rect))) = (press, press_page)
+                    {
+                        self.selection = None;
+                        let map = self.page_map(p, rect);
+                        self.sketch.press(p, map.clamp(map.to_page(pos)));
+                    }
+                    if let Some(p) = self.sketch.live_page()
+                        && let Some(pos) = pointer
+                        && let Some(slot) = self.layout.slot(p)
+                    {
+                        let screen = Rect::from_min_size(to_screen(slot.rect.x, slot.rect.y), Vec2::new(slot.rect.w, slot.rect.h));
+                        let (w, h) = self.sizes[p];
+                        let map = PageMap { min: screen.min, zoom: self.layout.zoom(), w, h, rot: self.rotation };
+                        if canvas_resp.dragged() {
+                            self.sketch.drag(map.clamp(map.to_page(pos)), step);
+                        }
+                    }
+                    if !canvas_resp.dragged()
+                        && self.sketch.is_drawing()
+                        && let Some((page, shape)) = self.sketch.release(shift)
+                    {
+                        self.request = Some(CanvasRequest::Place { op: EditOp::AddShapes { page, shapes: vec![shape] }, replace: None });
+                    }
+                    // A plain click with the pen leaves a dot.
+                    if canvas_resp.clicked()
+                        && matches!(self.sketch.mode, DrawMode::Pen | DrawMode::Highlighter)
+                        && let (Some(pos), Some((p, rect))) = (pointer, under)
+                    {
+                        let map = self.page_map(p, rect);
+                        self.sketch.press(p, map.to_page(pos));
+                        if let Some((page, shape)) = self.sketch.release(false) {
+                            self.request = Some(CanvasRequest::Place { op: EditOp::AddShapes { page, shapes: vec![shape] }, replace: None });
+                        }
+                    }
+                }
             } else if self.tool == Tool::Redact {
                 // A drag marks an area; a click on a mark drops it.
                 if canvas_resp.drag_started_by(egui::PointerButton::Primary)
@@ -1680,6 +1772,7 @@ impl Viewer {
                 {
                     self.selection = None;
                     let map = self.page_map(p, rect);
+                    self.arm_stamp_at(p, &map, map.to_page(pos));
                     if let Some(pl) = self.place.as_mut()
                         && !(pl.page == p && pl.press(&map, pos))
                     {
@@ -1691,6 +1784,7 @@ impl Viewer {
                     && let (Some(pos), Some((p, rect))) = (pointer, under)
                 {
                     let map = self.page_map(p, rect);
+                    self.arm_stamp_at(p, &map, map.to_page(pos));
                     if let Some(pl) = self.place.as_mut()
                         && !(pl.page == p && pl.rect.contains(map.to_page(pos).0, map.to_page(pos).1))
                     {
@@ -1770,7 +1864,7 @@ impl Viewer {
                     self.selection = None;
                     self.click_field(p, f);
                 }
-            } else if canvas_resp.clicked() && self.tool != Tool::Redact {
+            } else if canvas_resp.clicked() && !matches!(self.tool, Tool::Redact | Tool::Draw | Tool::Stamp) {
                 // A click on an earlier change opens it for changing; it wins
                 // over a link underneath, since the change is drawn on top.
                 let edit_hit = match (pointer, under) {
@@ -1862,6 +1956,13 @@ impl Viewer {
                     let rr = self.screen_rect(p, screen, (r.x, r.y, r.w, r.h));
                     painter.rect_filled(rr, 0.0, Color32::from_rgba_unmultiplied(0, 0, 0, 120));
                     painter.rect_stroke(rr, 0.0, Stroke::new(1.5, Color32::from_rgb(220, 40, 40)), StrokeKind::Inside);
+                }
+
+                // The stroke or shape being drawn.
+                if let Some((sp, shape)) = self.sketch.live_shape(ui.input(|i| i.modifiers.shift))
+                    && sp == p
+                {
+                    crate::sketch::paint(&painter, &self.page_map(p, screen), &shape);
                 }
 
                 // Search highlights.

@@ -35,6 +35,9 @@ that build the next features.
   keys) with an optional signature box, and check the signatures in any PDF you open
 - **Fill PDF forms:** text fields, check boxes, radio buttons, lists and drop-downs
 - **Annotate PDFs:** highlight, underline, strike out and add sticky notes
+- **Draw and stamp:** freehand pen and highlighter, lines, arrows, rectangles and ovals in any
+  colour, thickness, fill or dash, and stamps such as APPROVED, PAID or DRAFT (or your own
+  words with a name and date, or a check mark), drawn into the page so every reader shows them
 - **Organise pages:** rotate, move, duplicate, crop, delete, insert pages from another PDF,
   add blank pages, and extract pages into a new PDF
 - **Cover and remove content:** hide a stamp, smudge or word with matching background; the
@@ -61,9 +64,9 @@ that build the next features.
   app sends anonymous usage counts to Google Analytics (see [Usage counts](#usage-counts) and the
   [Terms of Use](TERMS.md))
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms,
-  apply edits, redact, sign, check signatures, make scans searchable and compress them
+  apply edits, draw and stamp, redact, sign, check signatures, make scans searchable and compress them
 
-Coming next: drawing, shapes and stamps, and more fonts and scripts. See the [features page](https://pagefern.github.io/pagefern/features/).
+Coming next: more fonts and scripts, including Indian scripts. See the [features page](https://pagefern.github.io/pagefern/features/).
 
 The desktop program is called `pdfeditor` and its command-line companion `pe-cli`. Pagefern
 is written in Rust, renders pages with Google's PDFium engine and draws its interface with
@@ -182,6 +185,21 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   left with no widget are dropped, so nothing redacted stays in the bytes. Lines crossing
   an edge stay under the box, bookmark titles and tags are not changed, and
   password-protected files are refused
+- Draw: press Draw (Draw and stamp group) and pick Pen, Highlighter, Line, Arrow, Rectangle,
+  Oval or Eraser; each has a colour, thickness and opacity, lines and shapes can be dashed and
+  boxes and ovals filled. Drag on the page to draw; Shift makes a pen stroke straight, keeps
+  lines to 45 degree steps and makes squares and circles. Each finished stroke or shape is
+  written into the page content as a path (one undo step), so every reader shows it; the
+  highlighter uses multiply blending, so text under it stays dark. The Eraser takes out the
+  newest stroke or shape under the click. A shape's colour and thickness can be changed from
+  the edit history
+- Stamp: press Stamp, pick APPROVED, NOT APPROVED, DRAFT, FINAL, CONFIDENTIAL, FOR REVIEW,
+  RECEIVED, PAID, COMPLETED, REJECTED, VOID or COPY, type your own words, or pick a check
+  mark, cross or dot, in green, red, blue, grey or any colour. Second line adds smaller text
+  under the words (today's date to start with). A picked stamp appears on the page to drag
+  and resize, then Place stamp; after that each click on the page adds it again. Words are
+  written in Helvetica Bold as real, searchable text inside a rounded double frame; for now
+  only Western European letters are accepted
 - Add picture: press Add picture and choose a PNG or JPEG, or drop the picture file onto an
   open document. It appears in an orange box in the middle of the view: drag it into place
   and drag a corner to resize it (it keeps its shape; Shift stretches it freely), then
@@ -312,7 +330,8 @@ crates/
   pe-render   PDFium wrapper: render worker, tiles, text, characters, links, search, outline,
               editing (page operations, annotations, form filling, text replacement,
               paragraph rewrapping, new text, copied and covered areas with content
-              removal, pictures and vector signatures (stamp.rs), duplicating, inserting, cropping, edit history with re-editing,
+              removal, pictures and vector signatures (stamp.rs), drawings and stamps
+              (draw.rs), redaction (scrub.rs), duplicating, inserting, cropping, edit history with re-editing,
               undo, incremental and full save, saving pages as a new file);
               runs in process or in a separate crash-safe process (bin: pe-render-host)
   pe-sign     certificate signing (PAdES, PKCS#12) and signature checking, in pure Rust
@@ -321,15 +340,16 @@ crates/
               tract through pure-onnx-ocr) and makes the invisible text layer for them
   pe-shrink   makes scanned PDFs smaller: finds each picture's shown size, resamples and
               stores it as JPEG or CCITT G4 (lopdf, image, fax; no engine or GUI dependency)
-  pe-cli      command-line tool: info, render, text, search, fields, edit, sign, verify,
-              ocr, shrink, sample PDFs
+  pe-cli      command-line tool: info, render, text, search, fields, edit (including
+              drawing and stamps), sign, verify, ocr, redact, compress, sample PDFs
   pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
               pane, app/sign.rs the signature maker, app/certsign.rs certificate signing
               and the signature list, app/shrink.rs the Compress dialog, app/ocr.rs
               the Make searchable dialog,
               open_requests.rs takes files from the command line and Finder, place.rs
-              moves and sizes a picture or signature on the page, history.rs describes
-              and finds earlier changes
+              moves and sizes a picture, signature or stamp on the page, sketch.rs
+              draws strokes and shapes with the Draw tool, history.rs describes and
+              finds earlier changes
 scripts/
   fetch-pdfium.sh   downloads PDFium for Linux and macOS into ./pdfium
   fetch-pdfium.ps1  downloads PDFium for Windows into .\pdfium
@@ -446,6 +466,9 @@ cargo run --release -p pe-cli -- edit in.pdf out.pdf \
 cargo run --release -p pe-cli -- edit para.pdf out.pdf \
     --paragraph "lazy dog=>sleepy old dog" --add-text "1:72,400:First line\nSecond line" \
     --copy-area "1:oval:60,50,160,40:300,300,320,80" --cover "1:rect:68,682,62,16:300,682"
+cargo run --release -p pe-cli -- edit invoice.pdf approved.pdf \
+    --stamp "1:380,560,48:APPROVED" --stamp-detail "Asha, 16 Dec 2026" \
+    --oval 1:430,280,110,26 --ink-color CC2020
 ```
 
 `edit` appends its changes to the input (the original bytes stay as they were) unless
@@ -462,7 +485,13 @@ fill the area) and removes what was underneath; `--smooth PT` sets the blending.
 places a PNG or JPEG, W points wide and H high (or in proportion). `--sign-text
 PAGE:X,Y,H:FONTFILE:NAME` writes NAME in a handwriting font file as dark blue outlines H
 points high. `--sign-ink PAGE:X,Y,W,H:U V,U V;U V,...` draws strokes inside the box, each
-point given as fractions of the box (strokes separated by `;`). `info` shows how many digital
+point given as fractions of the box (strokes separated by `;`). `--line` and `--arrow
+PAGE:X1,Y1,X2,Y2`, `--rect` and `--oval PAGE:X,Y,W,H` and `--pen PAGE:X Y,X Y,...` draw into
+the page in `--ink-color RRGGBB` (blue by default), `--line-width PT` thick (2 by default);
+`--fill-color RRGGBB` fills boxes and ovals and `--dashed` dashes lines and shapes.
+`--stamp PAGE:X,Y,H:WORDS` puts a stamp H points high with its top-left at X,Y (`check`,
+`cross` or `dot` for a mark), in the stamp's usual colour or `--stamp-color`, with
+`--stamp-detail TEXT` as its second line. `info` shows how many digital
 signatures a file has; `edit --full` warns that it would break them.
 
 ```bash

@@ -32,6 +32,7 @@ mod library;
 mod protocol;
 mod worker;
 #[doc(hidden)]
+pub mod draw;
 pub mod patch;
 pub mod smart;
 pub mod stamp;
@@ -343,6 +344,14 @@ pub enum EditOp {
     /// Each line is stretched to fill its box. Letters outside the Western
     /// European set are left out.
     AddHiddenText { page: usize, lines: Vec<HiddenLine> },
+    /// Draws `shapes` on `page`: freehand pen and highlighter strokes,
+    /// lines and arrows, rectangles and ovals (see [`draw`]), into the
+    /// page's own content.
+    AddShapes { page: usize, shapes: Vec<draw::Shape> },
+    /// Adds a rubber stamp, such as APPROVED or a check mark, over `rect`.
+    /// Its frame is drawn as lines and its words as Helvetica text, so they
+    /// can be searched.
+    AddStamp { page: usize, rect: PageRect, stamp: draw::RubberStamp },
     /// Redacts `areas` of `page` for good, the way a black marker on paper
     /// would if it also took the ink away. Under each area (a box on the
     /// page as shown): letters come out of the text, even letters that

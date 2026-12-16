@@ -12,6 +12,7 @@ mod open_requests;
 mod place;
 mod theme;
 mod print;
+mod sketch;
 mod terms;
 mod usage;
 mod viewer;

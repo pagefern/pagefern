@@ -6,6 +6,7 @@
 use crate::area::{HANDLE_GRAB, PageMap, draw_handles, fit_page, handles, resize, stroke_outline};
 use egui::epaint::{Mesh, Vertex};
 use egui::{Color32, CursorIcon, Pos2, Shape, Stroke, TextureHandle, TextureOptions};
+use pe_render::draw::RubberStamp;
 use pe_render::smart::{self, TextLook};
 use pe_render::stamp::{decode_picture, rasterize_ink};
 use pe_render::{EditOp, PageRect};
@@ -23,6 +24,8 @@ pub enum Stamp {
     /// is the size, in points, of the box `look` draws `text` in; a box
     /// made bigger or smaller scales the look with it.
     Smart { text: String, look: Box<TextLook>, natural: (f32, f32) },
+    /// A rubber stamp such as APPROVED, or a check mark.
+    Rubber { stamp: RubberStamp },
 }
 
 impl Stamp {
@@ -30,6 +33,7 @@ impl Stamp {
         match self {
             Stamp::Picture { aspect, .. } | Stamp::Ink { aspect, .. } => aspect.clamp(0.01, 100.0),
             Stamp::Smart { natural, .. } => (natural.0 / natural.1.max(0.01)).clamp(0.01, 100.0),
+            Stamp::Rubber { stamp } => stamp.aspect(),
         }
     }
 
@@ -56,6 +60,7 @@ impl Stamp {
             Stamp::Smart { text, .. } => {
                 EditOp::AddSmartText { page, rect, text: text.clone(), look: self.smart_look(rect.h).expect("smart text") }
             }
+            Stamp::Rubber { stamp } => EditOp::AddStamp { page, rect, stamp: stamp.clone() },
         }
     }
 
@@ -73,6 +78,7 @@ impl Stamp {
             EditOp::AddSmartText { page, rect, text, look } => {
                 Some((*page, *rect, Stamp::Smart { text: text.clone(), look: Box::new(look.clone()), natural: (rect.w, rect.h) }))
             }
+            EditOp::AddStamp { page, rect, stamp } => Some((*page, *rect, Stamp::Rubber { stamp: stamp.clone() })),
             _ => None,
         }
     }
@@ -85,6 +91,7 @@ pub enum StampKind {
     Signature,
     Initials,
     Text,
+    Stamp,
 }
 
 impl StampKind {
@@ -94,6 +101,7 @@ impl StampKind {
             StampKind::Signature => "signature",
             StampKind::Initials => "initials",
             StampKind::Text => "text",
+            StampKind::Stamp => "stamp",
         }
     }
 }
@@ -155,6 +163,14 @@ impl Placer {
         self.preview = None;
     }
 
+    /// Makes the box `h` points high, keeping its middle.
+    pub fn set_height(&mut self, h: f32) {
+        let (cx, cy) = (self.rect.x + self.rect.w / 2.0, self.rect.y + self.rect.h / 2.0);
+        let w = h * self.stamp.aspect();
+        self.rect = PageRect { x: cx - w / 2.0, y: cy - h / 2.0, w, h };
+        self.preview = None;
+    }
+
     /// Changes smart text: its words and look, at the look's own size,
     /// keeping the box's top-left corner.
     pub fn set_smart(&mut self, text: &str, look: TextLook) -> Result<(), pe_render::RenderError> {
@@ -169,7 +185,7 @@ impl Placer {
     pub fn color_mut(&mut self) -> Option<&mut [u8; 3]> {
         match &mut self.stamp {
             Stamp::Ink { color, .. } => Some(color),
-            Stamp::Picture { .. } | Stamp::Smart { .. } => None,
+            Stamp::Picture { .. } | Stamp::Smart { .. } | Stamp::Rubber { .. } => None,
         }
     }
 
@@ -264,6 +280,7 @@ impl Placer {
                     }
                 }
             }
+            Stamp::Rubber { stamp } => draw_rubber(painter, map, stamp, r),
             _ => {
                 let size_px = |side: f32| (side * map.zoom).round().clamp(1.0, 2400.0) as usize;
                 let mut hash = std::collections::hash_map::DefaultHasher::new();
@@ -271,6 +288,7 @@ impl Placer {
                     Stamp::Ink { color, .. } => (size_px(r.w), size_px(r.h), *color).hash(&mut hash),
                     Stamp::Picture { data, .. } => (data.len(), data.as_ptr() as usize).hash(&mut hash),
                     Stamp::Smart { text, look, .. } => smart_key(text, look, &mut hash),
+                    Stamp::Rubber { .. } => {}
                 }
                 let key = hash.finish();
                 if self.preview.as_ref().is_none_or(|p| p.key != key)
@@ -326,6 +344,7 @@ impl Placer {
                 let (img, ..) = smart::render_look(&look, text).ok()?;
                 Some(egui::ColorImage::from_rgba_unmultiplied([img.width as usize, img.height as usize], &img.pixels))
             }
+            Stamp::Rubber { .. } => None,
         }
     }
 
@@ -341,6 +360,47 @@ impl Placer {
             (Pos2::new(left, top - 10.0), egui::Align2::LEFT_BOTTOM)
         } else {
             (Pos2::new(left, bottom + 10.0), egui::Align2::LEFT_TOP)
+        }
+    }
+}
+
+/// Draws a rubber stamp in box `r` as it will look on the page.
+fn draw_rubber(painter: &egui::Painter, map: &PageMap, stamp: &RubberStamp, r: PageRect) {
+    let c = Color32::from_rgb(stamp.color[0], stamp.color[1], stamp.color[2]);
+    let z = map.zoom;
+    let screen = |b: PageRect| {
+        let (a, d) = (map.to_screen(b.x, b.y), map.to_screen(b.x + b.w, b.y + b.h));
+        egui::Rect::from_two_pos(a, d)
+    };
+    let o = stamp.outline(r);
+    for (b, radius, width) in o.frames {
+        painter.rect_stroke(screen(b), radius * z, Stroke::new((width * z).max(1.0), c), egui::StrokeKind::Middle);
+    }
+    for (pts, width) in o.lines {
+        let pts: Vec<Pos2> = pts.iter().map(|&(x, y)| map.to_screen(x, y)).collect();
+        for p in &pts {
+            painter.circle_filled(*p, width * z / 2.0, c);
+        }
+        painter.add(Shape::line(pts, Stroke::new(width * z, c)));
+    }
+    for b in o.dots {
+        let s = screen(b);
+        painter.circle_filled(s.center(), s.width().min(s.height()) / 2.0, c);
+    }
+    for (text, size, bold, (cx, baseline)) in stamp.text_lines(r) {
+        // egui has no Helvetica, so its own font stands in, drawn to the
+        // width the stamp gives the words.
+        let font = egui::FontId::proportional((size * z).max(1.0));
+        let galley = painter.layout_no_wrap(text.clone(), font.clone(), c);
+        let want = pe_render::draw::helvetica_bold_width(&text) * size * z * if bold { 1.0 } else { 0.93 };
+        let k = if galley.size().x > 0.0 { (want / galley.size().x).clamp(0.5, 2.0) } else { 1.0 };
+        let font = egui::FontId::proportional((size * z * k).max(1.0));
+        let galley = painter.layout_no_wrap(text, font, c);
+        let at = map.to_screen(cx, baseline);
+        let top_left = Pos2::new(at.x - galley.size().x / 2.0, at.y - galley.size().y * 0.8);
+        painter.galley(top_left, galley.clone(), c);
+        if bold {
+            painter.galley(top_left + egui::vec2((size * z * 0.03).max(0.6), 0.0), galley, c);
         }
     }
 }

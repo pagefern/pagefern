@@ -165,7 +165,7 @@ impl SignPanel {
                 SavedMark::Ink { strokes: strokes.clone(), aspect: *aspect, pen: *pen, filled: *filled }
             }
             Stamp::Picture { data, .. } if data.len() <= SAVED_PICTURE_MAX => SavedMark::Picture { png: data.as_ref().clone() },
-            Stamp::Picture { .. } | Stamp::Smart { .. } => return,
+            Stamp::Picture { .. } | Stamp::Smart { .. } | Stamp::Rubber { .. } => return,
         };
         *self.saved_slot() = Some(mark);
     }

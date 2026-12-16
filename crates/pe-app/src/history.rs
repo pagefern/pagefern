@@ -45,6 +45,11 @@ pub fn describe(op: &EditOp) -> String {
         EditOp::AddSmartText { page, text, .. } => format!("Smart text {} {}", clip(text), p(page)),
         EditOp::Redact { page, areas, .. } => format!("Redacted {} area{} {}", areas.len(), if areas.len() == 1 { "" } else { "s" }, p(page)),
         EditOp::RemoveHiddenInfo { .. } => "Removed hidden information".to_string(),
+        EditOp::AddShapes { page, shapes } => match shapes.as_slice() {
+            [one] => format!("{} {}", shape_name(one), p(page)),
+            many => format!("Drew {} shapes {}", many.len(), p(page)),
+        },
+        EditOp::AddStamp { page, stamp, .. } => format!("Stamp {} {}", clip(&stamp.label()), p(page)),
         EditOp::AddHiddenText { page, lines } => format!("Made searchable, {} word{} {}", lines.len(), if lines.len() == 1 { "" } else { "s" }, p(page)),
         EditOp::InsertPages { at, path, pages, .. } => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -102,10 +107,25 @@ pub fn region(op: &EditOp) -> Option<(usize, Vec<PageRect>)> {
         EditOp::CopyArea { page, dest, .. } => Some((*page, vec![*dest])),
         EditOp::CoverArea { page, dest, .. } => Some((*page, vec![*dest])),
         EditOp::Redact { page, areas, .. } => Some((*page, areas.clone())),
-        EditOp::AddImage { page, rect, .. } | EditOp::AddInk { page, rect, .. } | EditOp::AddSmartText { page, rect, .. } => {
-            Some((*page, vec![*rect]))
-        }
+        EditOp::AddImage { page, rect, .. }
+        | EditOp::AddInk { page, rect, .. }
+        | EditOp::AddSmartText { page, rect, .. }
+        | EditOp::AddStamp { page, rect, .. } => Some((*page, vec![*rect])),
+        EditOp::AddShapes { page, shapes } => Some((*page, shapes.iter().map(|s| s.bounds()).collect())),
         _ => None,
+    }
+}
+
+/// What a drawn shape is called in the history.
+fn shape_name(s: &pe_render::draw::Shape) -> &'static str {
+    use pe_render::draw::ShapeKind;
+    match &s.kind {
+        ShapeKind::Pen(_) if s.highlighter => "Highlighter",
+        ShapeKind::Pen(_) => "Drawing",
+        ShapeKind::Line { start_arrow: false, end_arrow: false, .. } => "Line",
+        ShapeKind::Line { .. } => "Arrow",
+        ShapeKind::Rect(_) => "Rectangle",
+        ShapeKind::Ellipse(_) => "Oval",
     }
 }
 

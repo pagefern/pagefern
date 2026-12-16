@@ -318,6 +318,21 @@ impl PdfEditorApp {
         self.edit_pane = true;
         // A reopened picture is the one placed, paper already cleared or not.
         self.page_pane.picture_original = None;
+        if let pe_render::EditOp::AddStamp { stamp, .. } = &op {
+            let pp = &mut self.page_pane;
+            pp.stamp_color = stamp.color;
+            match &stamp.face {
+                pe_render::draw::StampFace::Words { text, detail } => {
+                    pp.stamp_mark = None;
+                    pp.stamp_words = text.clone();
+                    pp.stamp_detail_on = !detail.is_empty();
+                    if !detail.is_empty() {
+                        pp.stamp_detail = detail.clone();
+                    }
+                }
+                face => pp.stamp_mark = Some(face.clone()),
+            }
+        }
         if !v.reopen_area(index)
             && !v.reopen_place(index)
             && let Some((page, _)) = crate::history::region_now(&v.edits, index)
@@ -985,6 +1000,7 @@ impl eframe::App for PdfEditorApp {
                             self.edit_or_replace(replace, EditOp::CoverArea { page, shape, dest, patches, soft });
                         }
                         Some(CanvasRequest::Place { op, replace }) => self.edit_or_replace(replace, op),
+                        Some(CanvasRequest::Erase { index }) => self.remove_edit(index),
                         Some(CanvasRequest::PickEdit { index }) => self.pick_edit(index),
                         Some(CanvasRequest::SmartSample { page, rect }) => {
                             self.page_pane.smart.pick(svc, v.info.id, page, rect, ui.ctx());

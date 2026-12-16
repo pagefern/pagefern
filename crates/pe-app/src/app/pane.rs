@@ -14,6 +14,7 @@ use crate::place::{Stamp, StampKind};
 use crate::theme::{self, BarPress, ViewBar, icon, space};
 use crate::viewer::{AreaCommand, Tool};
 use egui::RichText;
+use pe_render::draw::{self, RubberStamp, StampFace};
 use pe_render::{EditOp, FieldValue, MarkupKind, RenderService, StdFont};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -115,6 +116,12 @@ pub struct PagePane {
     pub redact_details: bool,
     pub redact_attachments: bool,
     pub redact_scripts: bool,
+    /// Stamp: its words (or mark), colour and optional second line.
+    pub stamp_words: String,
+    pub stamp_mark: Option<StampFace>,
+    pub stamp_color: [u8; 3],
+    pub stamp_detail_on: bool,
+    pub stamp_detail: String,
 }
 
 impl Default for PagePane {
@@ -150,6 +157,11 @@ impl Default for PagePane {
             redact_details: true,
             redact_attachments: false,
             redact_scripts: false,
+            stamp_words: "APPROVED".into(),
+            stamp_mark: None,
+            stamp_color: draw::STAMP_GREEN,
+            stamp_detail_on: false,
+            stamp_detail: crate::terms::today_label(),
         }
     }
 }
@@ -160,7 +172,7 @@ fn tool_info(t: Tool) -> (&'static str, &'static str, &'static str) {
 }
 
 /// Every tool with its icon, name and what it does.
-pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 10] {
+pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 12] {
     [
         (Tool::Select, icon::CURSOR, "Select", "Select text to highlight, underline or strike it; follow links and fill in form fields"),
         (Tool::Note, icon::NOTE, "Note", "Click a page to add a note there"),
@@ -172,15 +184,18 @@ pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 
         (Tool::Area(AreaMode::Copy), icon::COPY, "Copy area", "Draw around part of a page, then place and resize the copy"),
         (Tool::Area(AreaMode::Cover), icon::BANDAIDS, "Cover area", "Draw around something to hide, then cover it with clean background"),
         (Tool::Redact, icon::EYE_SLASH, "Redact", "Black out text, pictures and anything else in an area for good, so it can't be found, copied or recovered"),
+        (Tool::Draw, icon::SCRIBBLE, "Draw", "Draw freehand, highlight, or add lines, arrows, boxes and ovals"),
+        (Tool::Stamp, icon::STAMP, "Stamp", "Put a stamp such as APPROVED or PAID, or a check mark or cross, on the page"),
     ]
 }
 
 /// The tools as the pane lists them: in groups of what they work on.
-fn tool_groups() -> [(&'static str, &'static [Tool]); 4] {
+fn tool_groups() -> [(&'static str, &'static [Tool]); 5] {
     [
         ("Select and mark", &[Tool::Select]),
         ("Text", &[Tool::EditText, Tool::AddText, Tool::SmartText, Tool::Note]),
         ("Pictures and signatures", &[Tool::Image, Tool::Sign]),
+        ("Draw and stamp", &[Tool::Draw, Tool::Stamp]),
         ("Copy, cover and redact", &[Tool::Area(AreaMode::Copy), Tool::Area(AreaMode::Cover), Tool::Redact]),
     ]
 }
@@ -273,6 +288,18 @@ pub(super) fn start_picture(pp: &mut PagePane, v: &mut crate::viewer::Viewer, pa
 /// Whether `path` names a picture the Add picture tool takes.
 pub(super) fn is_picture(path: &std::path::Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["png", "jpg", "jpeg"].contains(&e.to_ascii_lowercase().as_str()))
+}
+
+/// The stamp the Stamp options describe, and how high it lands.
+fn pane_stamp(pp: &PagePane) -> (RubberStamp, f32) {
+    match &pp.stamp_mark {
+        Some(face) => (RubberStamp { face: face.clone(), color: pp.stamp_color }, 26.0),
+        None => {
+            let detail = if pp.stamp_detail_on { pp.stamp_detail.as_str() } else { "" };
+            let height = if detail.trim().is_empty() { 40.0 } else { 52.0 };
+            (RubberStamp::words(&pp.stamp_words, detail, pp.stamp_color), height)
+        }
+    }
 }
 
 /// Place and Cancel for the picture or signature being placed.
@@ -415,6 +442,11 @@ impl PdfEditorApp {
     fn open_tool(&mut self, tool: Tool) {
         if let Some(v) = self.viewer.as_mut() {
             v.set_tool(tool);
+            // The stamp last picked is ready to click onto the page.
+            if tool == Tool::Stamp {
+                let (stamp, height) = pane_stamp(&self.page_pane);
+                v.stamp_armed = stamp.problem().is_none().then_some((stamp, height));
+            }
         }
         self.page_pane.open_tool = Some(tool);
     }
@@ -702,6 +734,152 @@ impl PdfEditorApp {
                         *action = Some(Box::new(|a| a.redact_marked()));
                     }
                 });
+            }
+            Tool::Draw => {
+                let sk = &mut v.sketch;
+                theme::group(ui, "draw-mode", "Draw with", true, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        for m in crate::sketch::DrawMode::ALL {
+                            if ui.selectable_label(sk.mode == m, format!("{} {}", m.icon(), m.label())).clicked() && sk.mode != m {
+                                sk.cancel();
+                                sk.mode = m;
+                            }
+                        }
+                    });
+                });
+                let mode = sk.mode;
+                if mode == crate::sketch::DrawMode::Eraser {
+                    theme::card(ui, |ui| hint(ui, "Click a line or shape you drew to take it out. Undo brings it back."));
+                } else {
+                    let st = sk.style_mut();
+                    theme::group(ui, "draw-look", "Look", true, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.color_edit_button_srgb(&mut st.color);
+                            ui.label("colour");
+                            ui.add(egui::DragValue::new(&mut st.width).range(0.25..=72.0).speed(0.1).suffix(" pt"));
+                            ui.label("thickness");
+                        });
+                        ui.add(
+                            egui::Slider::new(&mut st.opacity, 0.05..=1.0)
+                                .text("opacity")
+                                .custom_formatter(|n, _| format!("{:.0}%", n * 100.0))
+                                .custom_parser(|t| t.trim().trim_end_matches('%').parse::<f64>().ok().map(|n| n / 100.0)),
+                        );
+                        if mode.dashable() {
+                            tick(ui, &mut st.dashed, "Dashed line");
+                        }
+                        if mode.fillable() {
+                            ui.horizontal(|ui| {
+                                let mut on = st.fill.is_some();
+                                tick(ui, &mut on, "Fill inside");
+                                if on != st.fill.is_some() {
+                                    st.fill = on.then_some(st.fill.unwrap_or(st.color));
+                                }
+                                if let Some(f) = &mut st.fill {
+                                    ui.color_edit_button_srgb(f);
+                                }
+                            });
+                        }
+                    });
+                    theme::card(ui, |ui| {
+                        hint(
+                            ui,
+                            match mode {
+                                crate::sketch::DrawMode::Pen | crate::sketch::DrawMode::Highlighter => {
+                                    "Drag on the page to draw. Hold Shift for a straight stroke. Each stroke is one Undo step."
+                                }
+                                crate::sketch::DrawMode::Line | crate::sketch::DrawMode::Arrow => {
+                                    "Drag from where it starts to where it ends. Hold Shift to keep it level, upright or at 45°."
+                                }
+                                _ => "Drag from one corner to the other. Hold Shift for a square or circle.",
+                            },
+                        )
+                    });
+                }
+            }
+            Tool::Stamp => {
+                let pp = &mut self.page_pane;
+                let mut changed = false;
+                theme::group(ui, "stamp-pick", "Stamp", true, |ui| {
+                    hint(ui, "Click the page to put the stamp there, or pick another. A picked stamp appears on the page to drag into place.");
+                    ui.horizontal_wrapped(|ui| {
+                        for (text, color) in draw::STAMP_PRESETS {
+                            let on = pp.stamp_mark.is_none() && pp.stamp_words == *text;
+                            if ui.selectable_label(on, *text).clicked() {
+                                pp.stamp_words = (*text).to_string();
+                                pp.stamp_mark = None;
+                                pp.stamp_color = *color;
+                                changed = true;
+                            }
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        let resp = ui.add(egui::TextEdit::singleline(&mut pp.stamp_words).hint_text("Your own words").desired_width(ui.available_width() - 70.0));
+                        if resp.changed() {
+                            pp.stamp_mark = None;
+                        }
+                        if ui.button("Use").on_hover_text("Make a stamp of these words").clicked() || (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                            pp.stamp_mark = None;
+                            changed = true;
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        for (face, glyph, label) in [(StampFace::Check, icon::CHECK, "Check"), (StampFace::Cross, icon::X, "Cross"), (StampFace::Dot, icon::DOT, "Dot")] {
+                            if ui.selectable_label(pp.stamp_mark.as_ref() == Some(&face), format!("{glyph} {label}")).clicked() {
+                                pp.stamp_mark = Some(face);
+                                changed = true;
+                            }
+                        }
+                    });
+                });
+                theme::group(ui, "stamp-colour", "Colour", true, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        for (c, name) in [(draw::STAMP_GREEN, "Green"), (draw::STAMP_RED, "Red"), (draw::STAMP_BLUE, "Blue"), (draw::STAMP_GREY, "Grey")] {
+                            if ui.selectable_label(pp.stamp_color == c, name).clicked() {
+                                pp.stamp_color = c;
+                                changed = true;
+                            }
+                        }
+                        changed |= ui.color_edit_button_srgb(&mut pp.stamp_color).changed();
+                    });
+                });
+                if pp.stamp_mark.is_none() {
+                    theme::group(ui, "stamp-detail", "Second line", false, |ui| {
+                        let was = pp.stamp_detail_on;
+                        tick(ui, &mut pp.stamp_detail_on, "Add a smaller line, such as a name and date");
+                        changed |= was != pp.stamp_detail_on;
+                        if pp.stamp_detail_on {
+                            let resp = ui.add(egui::TextEdit::singleline(&mut pp.stamp_detail).desired_width(ui.available_width() - space::M));
+                            changed |= resp.changed();
+                        }
+                    });
+                }
+                let (stamp, height) = pane_stamp(pp);
+                let problem = stamp.problem();
+                if let Some(p) = &problem {
+                    theme::card(ui, |ui| hint(ui, &format!("This stamp can't be used: {p}.")));
+                }
+                if changed && problem.is_none() {
+                    v.stamp_armed = Some((stamp.clone(), height));
+                    if v.placing() == Some(StampKind::Stamp)
+                        && let Some(pl) = v.placer_mut()
+                    {
+                        // Between words and a mark the usual size changes too.
+                        let was_mark = matches!(&pl.stamp, Stamp::Rubber { stamp } if !matches!(stamp.face, StampFace::Words { .. }));
+                        pl.set_stamp(Stamp::Rubber { stamp });
+                        if was_mark != pp.stamp_mark.is_some() {
+                            pl.set_height(height);
+                        }
+                    } else {
+                        v.start_place(Stamp::Rubber { stamp }, StampKind::Stamp, height, 0.8);
+                    }
+                }
+                if v.placing() == Some(StampKind::Stamp) {
+                    theme::group(ui, "stamp-place", "Place it", true, |ui| {
+                        hint(ui, "Drag the stamp into place, or click where it should go. Its corners resize it.");
+                        place_buttons(ui, v, "Place stamp");
+                    });
+                }
             }
             Tool::Area(mode) => {
                 theme::group(ui, "area-outline", "Outline", true, |ui| {
@@ -1256,6 +1434,27 @@ fn draft_fields(ui: &mut egui::Ui, op: &mut EditOp, pages: usize, reopened: bool
                 hint(ui, "It is open on the page: move or resize it there, then press Place copy.");
             }
             false
+        }
+        EditOp::AddStamp { .. } => {
+            if reopened {
+                hint(ui, "It is open on the page: move or resize it there, change its words or colour in the Stamp options, then press Place stamp.");
+            }
+            false
+        }
+        EditOp::AddShapes { shapes, .. } => {
+            let Some(first) = shapes.first().cloned() else { return false };
+            let (mut color, mut width) = (first.color, first.width);
+            ui.horizontal(|ui| {
+                ui.color_edit_button_srgb(&mut color);
+                ui.label("colour");
+                ui.add(egui::DragValue::new(&mut width).range(0.25..=72.0).speed(0.1).suffix(" pt"));
+                ui.label("thickness");
+            });
+            for s in shapes.iter_mut() {
+                s.color = color;
+                s.width = width;
+            }
+            true
         }
         EditOp::AddHiddenText { .. } => {
             hint(ui, "The words read from the scan, as invisible text. Nothing to adjust here; you can take it out.");

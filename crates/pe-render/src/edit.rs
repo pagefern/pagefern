@@ -586,6 +586,11 @@ impl<'a> Session<'a> {
                 let doc = self.raw;
                 self.with_page(*page, |p| add_hidden_text(b, doc, p, lines))
             }
+            EditOp::AddShapes { page, shapes } => self.with_page(*page, |p| crate::draw::add_shapes(b, p, shapes)),
+            EditOp::AddStamp { page, rect, stamp } => {
+                let doc = self.raw;
+                self.with_page(*page, |p| crate::draw::add_stamp(b, doc, p, *rect, stamp))
+            }
             EditOp::Batch { ops } => {
                 if ops.is_empty() {
                     return Err(RenderError::Pdfium("nothing to do".into()));

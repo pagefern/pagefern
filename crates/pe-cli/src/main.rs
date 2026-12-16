@@ -15,6 +15,11 @@
 //!               [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]]
 //!               [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME]
 //!               [--sign-ink PAGE:X,Y,W,H:U V,U V;U V,...]
+//!               [--line|--arrow PAGE:X1,Y1,X2,Y2] [--rect|--oval PAGE:X,Y,W,H]
+//!               [--pen PAGE:X Y,X Y,...] [--ink-color RRGGBB] [--line-width PT]
+//!               [--fill-color RRGGBB] [--dashed]
+//!               [--stamp PAGE:X,Y,H:WORDS|check|cross|dot] [--stamp-color RRGGBB]
+//!               [--stamp-detail TEXT]
 //!               [--smooth PT] [--full]
 //! pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT]
 //!               [--contact TEXT] [--visible PAGE[:CORNER] | --visible PAGE:X0,Y0,X1,Y1]
@@ -87,6 +92,12 @@
 //! high, or in proportion). `--sign-text` writes NAME in a handwriting font
 //! file as dark blue outlines H points high; `--sign-ink` draws strokes
 //! (points as fractions of the box, strokes split by `;`) as a pen would.
+//! `--line`, `--arrow`, `--rect`, `--oval` and `--pen` draw into the page in
+//! `--ink-color` (blue by default), `--line-width` points thick; boxes and
+//! ovals are filled with `--fill-color` when given. `--stamp` puts a stamp
+//! H points high with its top-left corner at X,Y: words such as APPROVED or
+//! PAID (in their usual colour, or `--stamp-color`, with an optional
+//! `--stamp-detail` second line), or a check mark, cross or dot.
 //!
 //! `sample --scan` writes a page that is one greyscale picture with
 //! invisible text over it, like a scanned page after OCR.
@@ -98,7 +109,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]\n  pe-cli redact <in.pdf> <out.pdf> [--find TEXT]... [--area PAGE:X,Y,W,H]... [--white] [--remove details,attachments,scripts]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--line|--arrow PAGE:X1,Y1,X2,Y2] [--rect|--oval PAGE:X,Y,W,H] [--pen PAGE:X Y,X Y,...] [--ink-color RRGGBB] [--line-width PT] [--fill-color RRGGBB] [--dashed] [--stamp PAGE:X,Y,H:WORDS|check|cross|dot] [--stamp-color RRGGBB] [--stamp-detail TEXT] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]\n  pe-cli redact <in.pdf> <out.pdf> [--find TEXT]... [--area PAGE:X,Y,W,H]... [--white] [--remove details,attachments,scripts]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -116,7 +127,7 @@ impl Args {
         while let Some(a) = it.next() {
             if let Some(name) = a.strip_prefix("--") {
                 let first = positional.first().map(String::as_str);
-                let takes_value = !(matches!(name, "case" | "full" | "form" | "force" | "white") || (name == "paragraph" && first == Some("sample")));
+                let takes_value = !(matches!(name, "case" | "full" | "form" | "force" | "white" | "dashed") || (name == "paragraph" && first == Some("sample")));
                 let v = if takes_value { it.next() } else { None };
                 flags.push((name.to_owned(), v));
             } else {
@@ -464,6 +475,10 @@ fn main() -> Result<()> {
                 Ok(n - 1)
             };
             let smooth: f32 = args.flag("smooth").unwrap_or("1").parse().context("--smooth takes points")?;
+            let ink = args.flag("ink-color").map(hex_color).transpose()?.unwrap_or([20, 60, 200]);
+            let shape_fill = args.flag("fill-color").map(hex_color).transpose()?;
+            let line_width: f32 = args.flag("line-width").unwrap_or("2").parse().context("--line-width takes points")?;
+            let shape = |kind| pe_render::draw::Shape { fill: None, dashed: args.has("dashed"), ..pe_render::draw::Shape::new(kind, ink, line_width) };
             let mut removes = false;
             for (name, value) in &args.flags {
                 let v = value.as_deref().unwrap_or_default();
@@ -513,6 +528,49 @@ fn main() -> Result<()> {
                         };
                         let h = n.get(3).copied().unwrap_or(w * ph as f32 / pw as f32);
                         EditOp::AddImage { page: page_arg(p)?, rect: PageRect { x, y, w, h }, data }
+                    }
+                    "line" | "arrow" | "rect" | "oval" => {
+                        let (p, at) = v.split_once(':').with_context(|| format!("--{name} takes PAGE:X,Y,{}", if name.len() > 4 { "X2,Y2" } else { "W,H" }))?;
+                        let [a, b, c, d] = numbers::<4>(at, &format!("--{name}"))?;
+                        let rect = PageRect { x: a, y: b, w: c, h: d };
+                        let kind = match name.as_str() {
+                            "line" | "arrow" => pe_render::draw::ShapeKind::Line { from: (a, b), to: (c, d), start_arrow: false, end_arrow: name == "arrow" },
+                            "rect" => pe_render::draw::ShapeKind::Rect(rect),
+                            _ => pe_render::draw::ShapeKind::Ellipse(rect),
+                        };
+                        let mut s = shape(kind);
+                        if matches!(name.as_str(), "rect" | "oval") {
+                            s.fill = shape_fill;
+                        }
+                        EditOp::AddShapes { page: page_arg(p)?, shapes: vec![s] }
+                    }
+                    "pen" => {
+                        // PAGE:X Y,X Y,... a freehand stroke through these points.
+                        let (p, pts) = v.split_once(':').context("--pen takes PAGE:X Y,X Y,...")?;
+                        let pts = pts.split(',').map(|q| numbers::<2>(&q.trim().replace(' ', ","), "--pen point").map(|[x, y]| (x, y))).collect::<Result<Vec<_>>>()?;
+                        EditOp::AddShapes { page: page_arg(p)?, shapes: vec![pe_render::draw::Shape { dashed: false, ..shape(pe_render::draw::ShapeKind::Pen(pts)) }] }
+                    }
+                    "stamp" => {
+                        // PAGE:X,Y,H:WORDS or check, cross, dot.
+                        let parts: Vec<&str> = v.splitn(3, ':').collect();
+                        let [p, at, what] = parts[..] else { bail!("--stamp takes PAGE:X,Y,H:WORDS|check|cross|dot") };
+                        let [x, y, h] = numbers::<3>(at, "--stamp X,Y,H")?;
+                        let preset = pe_render::draw::STAMP_PRESETS.iter().find(|(t, _)| t.eq_ignore_ascii_case(what.trim())).map(|(_, c)| *c);
+                        let color = args.flag("stamp-color").map(hex_color).transpose()?.or(preset).unwrap_or(pe_render::draw::STAMP_RED);
+                        let face = match what.trim().to_ascii_lowercase().as_str() {
+                            "check" => Some(pe_render::draw::StampFace::Check),
+                            "cross" => Some(pe_render::draw::StampFace::Cross),
+                            "dot" => Some(pe_render::draw::StampFace::Dot),
+                            _ => None,
+                        };
+                        let stamp = match face {
+                            Some(face) => pe_render::draw::RubberStamp { face, color },
+                            None => pe_render::draw::RubberStamp::words(what, args.flag("stamp-detail").unwrap_or(""), color),
+                        };
+                        if let Some(problem) = stamp.problem() {
+                            bail!("--stamp: {problem}");
+                        }
+                        EditOp::AddStamp { page: page_arg(p)?, rect: PageRect { x, y, w: h * stamp.aspect(), h }, stamp }
                     }
                     "sign-text" => {
                         // PAGE:X,Y,H:FONTFILE:NAME, a name in a handwriting font, H points high.
@@ -591,6 +649,17 @@ fn paragraph_op(svc: &RenderService, doc: DocId, pages: usize, spec: &str) -> Re
         }
     }
     bail!("\"{old}\" is not in any one paragraph")
+}
+
+/// Parses a colour written as RRGGBB (a leading # is allowed).
+fn hex_color(s: &str) -> Result<[u8; 3]> {
+    let h = s.trim().trim_start_matches('#');
+    let bad = || anyhow::anyhow!("{s} is not a colour like CC2020");
+    if h.len() != 6 || !h.is_ascii() {
+        return Err(bad());
+    }
+    let byte = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).map_err(|_| bad());
+    Ok([byte(0)?, byte(2)?, byte(4)?])
 }
 
 /// Parses exactly N comma-separated numbers.
