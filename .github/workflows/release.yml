@@ -53,7 +53,7 @@ jobs:
       prerelease: ${{ steps.v.outputs.prerelease }}
       pdfium: ${{ steps.v.outputs.pdfium }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: v
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -105,7 +105,7 @@ jobs:
       VERSION: ${{ needs.meta.outputs.version }}
       PDFIUM_VERSION: ${{ needs.meta.outputs.pdfium }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read the pinned Rust version
         id: rust
         shell: bash
@@ -130,7 +130,7 @@ jobs:
           ./target/release/pe-cli sample "$RUNNER_TEMP/smoke.pdf" --pages 3
           ./target/release/pe-cli info "$RUNNER_TEMP/smoke.pdf"
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
           cache: false
@@ -165,7 +165,7 @@ jobs:
           pkg=$(sed -n 's/^PKG_NAME=//p' packaging/product.env)
           "$tmp/usr/lib/$pkg/pe-cli" info "$RUNNER_TEMP/smoke.pdf"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
           path: dist/*
@@ -181,7 +181,7 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       HAS_SIGNING_CERT: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read the pinned Rust version
         id: rust
         shell: bash
@@ -247,7 +247,7 @@ jobs:
             target/aarch64-apple-darwin/release target/x86_64-apple-darwin/release \
             pdfium-arm64 pdfium-x64 dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: dist/*
@@ -272,7 +272,7 @@ jobs:
       PDFIUM_VERSION: ${{ needs.meta.outputs.pdfium }}
       HAS_SIGNING_CERT: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install rustup if the image lacks it
         shell: pwsh
         run: |
@@ -331,7 +331,7 @@ jobs:
         shell: pwsh
         run: Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:RUNNER_TEMP "cert.pfx")
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.arch }}
           path: dist/*
@@ -345,8 +345,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
