@@ -22,7 +22,7 @@ covers:
 steps_title: How to make a PDF smaller
 steps:
   - Open the PDF. Any changes you've made go into the smaller copy too.
-  - "Open the **Page** tab of the edit pane and press **Make the file smaller…** under File size."
+  - "Open the **Pages** tab of the edit pane and press **Make the file smaller** under Document."
   - "Pick **High quality**, **Balanced** or **Smallest**, and a colour setting."
   - "Press **Make smaller and save as…** and choose where the copy goes. It opens when it's ready, and the status bar shows how much smaller it got."
 faq:

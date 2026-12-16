@@ -831,6 +831,12 @@ impl Viewer {
         self.area.as_ref().map(|a| AreaStatus { ready: a.is_ready(), patches: a.patches().len() })
     }
 
+    /// Whether an edit is in progress on the page: an open text box, an
+    /// area being drawn or something being placed.
+    pub fn has_open_edit(&self) -> bool {
+        self.para_edit.is_some() || self.new_text.is_some() || self.area.is_some() || self.place.is_some()
+    }
+
     /// Drops an edit in progress (an open text box or an area selection).
     /// Returns false when there was none.
     pub fn cancel_open_edit(&mut self) -> bool {

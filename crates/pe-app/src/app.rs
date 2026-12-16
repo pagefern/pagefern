@@ -867,6 +867,7 @@ impl eframe::App for PdfEditorApp {
                 }
             });
 
+        self.finish_apply(&ctx);
         self.password_dialog(&ctx);
         self.uri_dialog(&ctx);
         self.print_dialog(&ctx);

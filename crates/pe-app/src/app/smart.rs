@@ -112,19 +112,26 @@ impl SmartPanel {
         let placing = v.placing() == Some(StampKind::Text);
         match &self.reading {
             Reading::None if !placing => {
-                hint(ui, "Drag a box around a line or two of the page's text. Its font, size, colour and how clear or blurry it is are read from it, so the words you type look the same.");
+                crate::theme::card(ui, |ui| {
+                    hint(ui, "Drag a box around a line or two of the page's text. Its font, size, colour and how clear or blurry it is are read from it, so the words you type look the same.")
+                });
                 return;
             }
             Reading::Busy(_) => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label("Matching the font and clarity…");
+                crate::theme::card(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label("Matching the font and clarity…");
+                    })
                 });
                 return;
             }
             Reading::Failed(e) => {
-                ui.colored_label(ui.visuals().warn_fg_color, e);
-                hint(ui, "Drag a box around a line or two of text to try again.");
+                let e = e.clone();
+                crate::theme::card(ui, |ui| {
+                    ui.colored_label(ui.visuals().warn_fg_color, e);
+                    hint(ui, "Drag a box around a line or two of text to try again.");
+                });
                 return;
             }
             _ => {}
@@ -149,81 +156,91 @@ impl SmartPanel {
         };
         let before = (look.clone(), self.text.clone());
 
+        // The sample: what was read from the page, and the words it says.
         if let Reading::Done(d) = &self.reading {
             let kind = if d.vector { "typed text" } else { "a scan or picture" };
             let blur = if look.blur < 0.05 && look.dpi == 0.0 { "sharp".to_string() } else { format!("blur {:.1} pt", look.blur) };
-            hint(ui, &format!("The sample looks like {kind}: {}, {:.1} pt, {blur}.", look.font.label(), look.size));
-            if !placing {
-                ui.label(RichText::new("The sample says").small());
-                if ui.add(egui::TextEdit::singleline(&mut self.sample_text).desired_width(ui.available_width())).changed() {
-                    self.guessed = false;
+            let summary = format!("The sample looks like {kind}: {}, {:.1} pt, {blur}.", look.font.label(), look.size);
+            let mut rematch = false;
+            crate::theme::group(ui, "smart-sample", "Sample", !placing, |ui| {
+                hint(ui, &summary);
+                if !placing {
+                    ui.label(RichText::new("The sample says").small());
+                    if ui.add(egui::TextEdit::singleline(&mut self.sample_text).desired_width(ui.available_width())).changed() {
+                        self.guessed = false;
+                    }
+                    if self.guessed {
+                        hint(ui, "This is read letter by letter, so it may be wrong. Correct it and match again for a surer font.");
+                    }
+                    rematch = ui.small_button("Match again with these words").on_hover_text("Telling it what the sample says makes the font match much surer").clicked();
                 }
-                if self.guessed {
-                    hint(ui, "This is read letter by letter, so it may be wrong. Correct it and match again for a surer font.");
-                }
-                if ui.small_button("Match again with these words").on_hover_text("Telling it what the sample says makes the font match much surer").clicked() {
-                    let words = self.sample_text.trim().to_string();
-                    self.guessed = false;
-                    self.measure((!words.is_empty()).then_some(words), ui.ctx());
-                    return;
-                }
+            });
+            if rematch {
+                let words = self.sample_text.trim().to_string();
+                self.guessed = false;
+                self.measure((!words.is_empty()).then_some(words), ui.ctx());
+                return;
             }
         }
-
-        ui.add_space(4.0);
-        ui.label(RichText::new("Your text").strong());
-        ui.add(egui::TextEdit::multiline(&mut self.text).desired_rows(2).desired_width(ui.available_width()).hint_text("Type the new words"));
 
         let matches: &[FontMatch] = match &self.reading {
             Reading::Done(d) => &d.matches,
             _ => &[],
         };
-        egui::ComboBox::from_id_salt("smart-font").width(ui.available_width() - 8.0).selected_text(look.font.label()).show_ui(ui, |ui| {
-            for m in matches {
-                let label = format!("{}  {:.0}%", m.label, m.score.clamp(0.0, 1.0) * 100.0);
-                if ui.selectable_label(look.font == m.font, label).clicked() {
-                    look.font = m.font.clone();
-                    look.size = m.size;
-                }
-            }
-            ui.separator();
-            ui.checkbox(&mut self.all_fonts, "Show every installed font");
-            if self.all_fonts {
-                for f in smart::system_fonts() {
-                    let src = f.source();
-                    if ui.selectable_label(look.font == src, &f.name).clicked() {
-                        look.font = src;
+        let all_fonts = &mut self.all_fonts;
+        let text = &mut self.text;
+        crate::theme::group(ui, "smart-text", "Your text", true, |ui| {
+            ui.add(egui::TextEdit::multiline(text).desired_rows(2).desired_width(ui.available_width()).hint_text("Type the new words"));
+            egui::ComboBox::from_id_salt("smart-font").width(ui.available_width() - 8.0).selected_text(look.font.label()).show_ui(ui, |ui| {
+                for m in matches {
+                    let label = format!("{}  {:.0}%", m.label, m.score.clamp(0.0, 1.0) * 100.0);
+                    if ui.selectable_label(look.font == m.font, label).clicked() {
+                        look.font = m.font.clone();
+                        look.size = m.size;
                     }
                 }
-            }
+                ui.separator();
+                ui.checkbox(all_fonts, "Show every installed font");
+                if *all_fonts {
+                    for f in smart::system_fonts() {
+                        let src = f.source();
+                        if ui.selectable_label(look.font == src, &f.name).clicked() {
+                            look.font = src;
+                        }
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.add(egui::DragValue::new(&mut look.size).range(3.0..=200.0).speed(0.1).max_decimals(1).suffix(" pt"));
+                ui.label("size");
+                ui.color_edit_button_srgb(&mut look.color);
+                ui.label("ink");
+            });
         });
-        ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut look.size).range(3.0..=200.0).speed(0.1).max_decimals(1).suffix(" pt"));
-            ui.label("size");
-            ui.color_edit_button_srgb(&mut look.color);
-            ui.label("ink");
-        });
-        ui.horizontal(|ui| {
-            let mut paper = look.paper.is_some();
-            if ui.checkbox(&mut paper, "Paper behind").on_hover_text("Fill the box with the sample's paper colour, to hide what is under it").changed() {
-                look.paper = if paper { Some(look.paper.unwrap_or([255, 255, 255])) } else { None };
+
+        crate::theme::group(ui, "smart-look", "How the scan looks", false, |ui| {
+            ui.horizontal(|ui| {
+                let mut paper = look.paper.is_some();
+                if ui.checkbox(&mut paper, "Paper behind").on_hover_text("Fill the box with the sample's paper colour, to hide what is under it").changed() {
+                    look.paper = if paper { Some(look.paper.unwrap_or([255, 255, 255])) } else { None };
+                }
+                if let Some(p) = look.paper.as_mut() {
+                    ui.color_edit_button_srgb(p);
+                }
+            });
+            let mut sharp = look.dpi == 0.0;
+            if ui.checkbox(&mut sharp, "Sharp (no scan pixels)").changed() {
+                look.dpi = if sharp { 0.0 } else { 200.0 };
             }
-            if let Some(p) = look.paper.as_mut() {
-                ui.color_edit_button_srgb(p);
+            if !sharp {
+                ui.add(egui::Slider::new(&mut look.dpi, 50.0..=600.0).text("scan dpi").step_by(1.0))
+                    .on_hover_text("Lower makes the letters blockier, like a coarse scan");
             }
+            ui.add(egui::Slider::new(&mut look.blur, 0.0..=3.0).text("blur").suffix(" pt").max_decimals(2)).on_hover_text("Softens the letters' edges");
+            ui.add(egui::Slider::new(&mut look.spread, -0.6..=0.6).text("ink spread").suffix(" pt").max_decimals(2))
+                .on_hover_text("More makes strokes heavier, like a dark photocopy; less makes them thinner");
+            ui.add(egui::Slider::new(&mut look.noise, 0.0..=1.0).text("grain").max_decimals(2)).on_hover_text("Speckle in the ink and paper");
         });
-        let mut sharp = look.dpi == 0.0;
-        if ui.checkbox(&mut sharp, "Sharp (no scan pixels)").changed() {
-            look.dpi = if sharp { 0.0 } else { 200.0 };
-        }
-        if !sharp {
-            ui.add(egui::Slider::new(&mut look.dpi, 50.0..=600.0).text("scan dpi").step_by(1.0))
-                .on_hover_text("Lower makes the letters blockier, like a coarse scan");
-        }
-        ui.add(egui::Slider::new(&mut look.blur, 0.0..=3.0).text("blur").suffix(" pt").max_decimals(2)).on_hover_text("Softens the letters' edges");
-        ui.add(egui::Slider::new(&mut look.spread, -0.6..=0.6).text("ink spread").suffix(" pt").max_decimals(2))
-            .on_hover_text("More makes strokes heavier, like a dark photocopy; less makes them thinner");
-        ui.add(egui::Slider::new(&mut look.noise, 0.0..=1.0).text("grain").max_decimals(2)).on_hover_text("Speckle in the ink and paper");
 
         let missing = smart::missing_letters(&look, &self.text);
         if !missing.is_empty() {

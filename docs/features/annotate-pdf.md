@@ -20,7 +20,7 @@ covers:
   - Highlight, underline, strike out, notes
 steps:
   - Select text by dragging across it, double-clicking a word or triple-clicking a line.
-  - Choose highlight, underline or strike out in the edit pane. Ctrl+Shift+H (Cmd+Shift+H on a Mac) highlights straight away.
+  - Choose highlight, underline or strike out in the **Select** tool, which opens in the edit pane when you select text. Ctrl+Shift+H (Cmd+Shift+H on a Mac) highlights straight away.
   - For a note, press **Note**, click the page and type your comment.
   - Hover over a note, or a highlight that carries a comment, to read it.
   - Save. The marks are standard PDF annotations, so other readers show them too.

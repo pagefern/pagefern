@@ -1,17 +1,22 @@
-//! The edit pane on the right: save controls on top, then tabs for the
-//! page's content (the tools, with the chosen tool's own options), the page
-//! itself, and the edit history.
+//! The edit pane on the right.
+//!
+//! With nothing open it shows tabs: the tools, grouped by what they work
+//! on; the page actions, grouped the same way; and the edit history. Picking
+//! a tool or a page action gives the whole pane to it: a bar on top names
+//! it, with Close, Undo, Redo and Apply, and its options sit below in
+//! groups that fold open or shut.
 
 use super::sign::SignPanel;
 use super::smart::SmartPanel;
 use super::{Action, PdfEditorApp};
 use crate::area::{AreaMode, ShapeKind};
 use crate::place::{Stamp, StampKind};
-use crate::theme::{self, icon, space};
-use std::sync::Arc;
+use crate::theme::{self, BarPress, ViewBar, icon, space};
 use crate::viewer::{AreaCommand, Tool};
 use egui::RichText;
 use pe_render::{EditOp, FieldValue, MarkupKind, RenderService, StdFont};
+use std::path::PathBuf;
+use std::sync::Arc;
 
 /// The edit pane's tabs.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -22,17 +27,75 @@ pub enum PaneTab {
     History,
 }
 
+/// Something to do to pages that has details to fill in before it's
+/// applied.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PageAction {
+    Turn,
+    Crop,
+    Move,
+    Delete,
+    AddBlank,
+    Duplicate,
+    Insert,
+    Extract,
+}
+
+/// Which pages a page action works on.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Scope {
+    #[default]
+    This,
+    All,
+    Listed,
+}
+
+/// Where pages from another file go.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum InsertAt {
+    Before,
+    #[default]
+    After,
+    End,
+}
+
 /// What the edit pane remembers between frames.
 pub struct PagePane {
     /// The tab on show.
     pub tab: PaneTab,
-    /// Pages to take from another file (empty: all).
-    pub insert_range: String,
-    /// Margins for cropping: left, top, right, bottom, in points.
-    pub crop: [f32; 4],
-    /// Pages to delete in one go.
+    /// The tool that has the pane, if one does.
+    pub open_tool: Option<Tool>,
+    /// The page action that has the pane, if one does.
+    pub page_action: Option<PageAction>,
+    /// Whether text was selected last frame.
+    pub had_selection: bool,
+    /// Frames left to save once what Apply put on the page is in: Apply
+    /// first places what is being placed, then saves.
+    pub save_after_place: u8,
+    /// Turn: quarter turns (-1 left, 1 right, 2 half), which pages, and the
+    /// list when listed.
+    pub turn_q: i32,
+    pub turn_scope: Scope,
+    pub turn_range: String,
+    /// Move: where to, counted from 1.
+    pub move_to: usize,
+    /// Delete: this page or the listed ones.
+    pub delete_scope: Scope,
     pub delete_range: String,
+    /// A blank page: after this page (or before), and its size in points.
+    pub blank_after: bool,
+    pub blank_size: [f32; 2],
+    /// Pages from another file: the file, which of its pages (empty: all)
+    /// and where they go.
+    pub insert_path: Option<PathBuf>,
+    pub insert_range: String,
+    pub insert_at: InsertAt,
+    /// Margins for cropping: left, top, right, bottom, in points, and
+    /// whether every page is cropped.
+    pub crop: [f32; 4],
+    pub crop_all: bool,
     /// Pages to save as a new file.
+    pub extract_scope: Scope,
     pub extract_range: String,
     /// The earlier change open for changing: its place in the history and
     /// the change as being edited.
@@ -51,9 +114,24 @@ impl Default for PagePane {
     fn default() -> Self {
         Self {
             tab: PaneTab::Content,
-            insert_range: String::new(),
-            crop: [36.0; 4],
+            open_tool: None,
+            page_action: None,
+            had_selection: false,
+            save_after_place: 0,
+            turn_q: 1,
+            turn_scope: Scope::This,
+            turn_range: String::new(),
+            move_to: 1,
+            delete_scope: Scope::This,
             delete_range: String::new(),
+            blank_after: true,
+            blank_size: [612.0, 792.0],
+            insert_path: None,
+            insert_range: String::new(),
+            insert_at: InsertAt::After,
+            crop: [36.0; 4],
+            crop_all: false,
+            extract_scope: Scope::This,
             extract_range: String::new(),
             draft: None,
             sign: SignPanel::default(),
@@ -64,25 +142,15 @@ impl Default for PagePane {
     }
 }
 
-/// What a tool is called.
-pub(super) fn tool_name(t: Tool) -> &'static str {
-    match t {
-        Tool::Select => "Select",
-        Tool::Note => "Note",
-        Tool::EditText => "Edit text",
-        Tool::AddText => "Add text",
-        Tool::Area(AreaMode::Copy) => "Copy area",
-        Tool::Area(AreaMode::Cover) => "Cover area",
-        Tool::Image => "Add picture",
-        Tool::Sign => "Sign",
-        Tool::SmartText => "Smart text",
-    }
+/// A tool's icon, name and what it does.
+fn tool_info(t: Tool) -> (&'static str, &'static str, &'static str) {
+    tool_list().into_iter().find(|(x, ..)| *x == t).map(|(_, g, l, tip)| (g, l, tip)).unwrap_or((icon::CURSOR, "Select", ""))
 }
 
 /// Every tool with its icon, name and what it does.
 pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 9] {
     [
-        (Tool::Select, icon::CURSOR, "Select", "Select text, follow links and fill in form fields"),
+        (Tool::Select, icon::CURSOR, "Select", "Select text to highlight, underline or strike it; follow links and fill in form fields"),
         (Tool::Note, icon::NOTE, "Note", "Click a page to add a note there"),
         (Tool::EditText, icon::PENCIL_SIMPLE_LINE, "Edit text", "Click a paragraph or line of the page's own text to change it, keeping its font"),
         (Tool::AddText, icon::TEXT_T, "Add text", "Click a page and type new text there"),
@@ -91,6 +159,51 @@ pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 
         (Tool::SmartText, icon::SPARKLE, "Smart text", "Pick some of the page's text, then type new words that match its font and how clear or blurry it is"),
         (Tool::Area(AreaMode::Copy), icon::COPY, "Copy area", "Draw around part of a page, then place and resize the copy"),
         (Tool::Area(AreaMode::Cover), icon::BANDAIDS, "Cover area", "Draw around something to hide, then cover it with clean background"),
+    ]
+}
+
+/// The tools as the pane lists them: in groups of what they work on.
+fn tool_groups() -> [(&'static str, &'static [Tool]); 4] {
+    [
+        ("Select and mark", &[Tool::Select]),
+        ("Text", &[Tool::EditText, Tool::AddText, Tool::SmartText, Tool::Note]),
+        ("Pictures and signatures", &[Tool::Image, Tool::Sign]),
+        ("Copy and cover", &[Tool::Area(AreaMode::Copy), Tool::Area(AreaMode::Cover)]),
+    ]
+}
+
+/// One entry in the Pages tab's list.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PageEntry {
+    Detail(PageAction),
+    Shrink,
+    Certificate,
+}
+
+/// A page action's icon, name and what it does.
+fn page_entry_info(e: PageEntry) -> (&'static str, &'static str, &'static str) {
+    match e {
+        PageEntry::Detail(PageAction::Turn) => (icon::ARROW_CLOCKWISE, "Turn pages", "Turn this page, every page or the ones you list"),
+        PageEntry::Detail(PageAction::Crop) => (icon::CROP, "Crop margins", "Hide the edges of this page or every page"),
+        PageEntry::Detail(PageAction::Move) => (icon::ARROWS_DOWN_UP, "Move this page", "Put this page somewhere else in the document"),
+        PageEntry::Detail(PageAction::Delete) => (icon::TRASH, "Delete pages", "Delete this page or the ones you list (Undo brings them back)"),
+        PageEntry::Detail(PageAction::AddBlank) => (icon::FILE_PLUS, "Blank page", "Add an empty page before or after this one"),
+        PageEntry::Detail(PageAction::Duplicate) => (icon::COPY_SIMPLE, "Copy of this page", "Add a copy of this page right after it"),
+        PageEntry::Detail(PageAction::Insert) => (icon::FILES, "Pages from another PDF", "Bring in pages from another PDF file"),
+        PageEntry::Detail(PageAction::Extract) => (icon::EXPORT, "Save pages as a new PDF", "Save some pages, with your changes, as a separate file"),
+        PageEntry::Shrink => (icon::ARROWS_IN_SIMPLE, "Make the file smaller", "Store scanned pages again at the size they're shown, for a much smaller copy"),
+        PageEntry::Certificate => (icon::CERTIFICATE, "Sign with a certificate", "Sign the file with a .p12 or .pfx certificate, which shows if it changes later"),
+    }
+}
+
+/// The Pages tab's list, in groups.
+fn page_groups() -> [(&'static str, &'static [PageEntry]); 4] {
+    use PageAction::*;
+    [
+        ("Turn and crop", &[PageEntry::Detail(Turn), PageEntry::Detail(Crop)]),
+        ("Arrange", &[PageEntry::Detail(Move), PageEntry::Detail(Delete)]),
+        ("Add pages", &[PageEntry::Detail(AddBlank), PageEntry::Detail(Duplicate), PageEntry::Detail(Insert)]),
+        ("Document", &[PageEntry::Detail(Extract), PageEntry::Shrink, PageEntry::Certificate]),
     ]
 }
 
@@ -160,80 +273,244 @@ fn hint(ui: &mut egui::Ui, text: &str) {
     ui.add(egui::Label::new(RichText::new(text).weak()).selectable(false).wrap());
 }
 
+/// Radio buttons, one per line, for which pages an action works on.
+fn scope_choice(ui: &mut egui::Ui, scope: &mut Scope, choices: &[(Scope, String)], range: Option<&mut String>) {
+    pick_one(ui, scope, choices);
+    if *scope == Scope::Listed
+        && let Some(range) = range
+    {
+        ui.add(egui::TextEdit::singleline(range).hint_text("e.g. 2,4-6").desired_width(ui.available_width() - space::M));
+    }
+}
+
+/// Choices side by side, the one picked lit.
+fn pick_one<T: PartialEq + Copy>(ui: &mut egui::Ui, value: &mut T, choices: &[(T, String)]) {
+    ui.horizontal_wrapped(|ui| {
+        for (v, label) in choices {
+            ui.selectable_value(value, *v, label.as_str());
+        }
+    });
+}
+
+/// The pages `scope` names, counted from 0.
+fn scope_pages(scope: Scope, range: &str, page: usize, count: usize) -> Result<Vec<usize>, String> {
+    match scope {
+        Scope::This => Ok(vec![page]),
+        Scope::All => Ok((0..count).collect()),
+        Scope::Listed => {
+            let mut list = RenderService::page_range(range, count).map_err(|e| e.to_string())?;
+            list.sort_unstable();
+            list.dedup();
+            Ok(list)
+        }
+    }
+}
+
 impl PdfEditorApp {
     pub(super) fn edit_pane(&mut self, ui: &mut egui::Ui) {
         let mut action: Option<Action> = None;
-        self.pane_header(ui, &mut action);
-        ui.add_space(space::S);
-        let n = self.viewer.as_ref().map_or(0, |v| v.edits.len());
-        let history = if n == 0 { "History".to_string() } else { format!("History {n}") };
-        theme::tabs(
-            ui,
-            &mut self.page_pane.tab,
-            &[
-                (PaneTab::Content, icon::PENCIL_SIMPLE, "Content".to_string()),
-                (PaneTab::Page, icon::FILE, "Page".to_string()),
-                (PaneTab::History, icon::CLOCK_COUNTER_CLOCKWISE, history),
-            ],
-        );
-        ui.add_space(space::S);
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            match self.page_pane.tab {
-                PaneTab::Content => self.content_group(ui, &mut action),
-                PaneTab::Page => self.page_group(ui, &mut action),
-                PaneTab::History => self.history_group(ui, &mut action),
-            }
-            ui.add_space(space::L);
-        });
+        self.follow_tool();
+        if let Some(tool) = self.page_pane.open_tool {
+            self.tool_view(ui, tool, &mut action);
+        } else if let (PaneTab::Page, Some(pa)) = (self.page_pane.tab, self.page_pane.page_action) {
+            self.page_action_view(ui, pa, &mut action);
+        } else {
+            self.pane_header(ui, &mut action);
+            ui.add_space(space::S);
+            let n = self.viewer.as_ref().map_or(0, |v| v.edits.len());
+            let history = if n == 0 { "History".to_string() } else { format!("History {n}") };
+            theme::tabs(
+                ui,
+                &mut self.page_pane.tab,
+                &[
+                    (PaneTab::Content, icon::PENCIL_SIMPLE, "Tools".to_string()),
+                    (PaneTab::Page, icon::FILE, "Pages".to_string()),
+                    (PaneTab::History, icon::CLOCK_COUNTER_CLOCKWISE, history),
+                ],
+            );
+            ui.add_space(space::S);
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                match self.page_pane.tab {
+                    PaneTab::Content => self.tool_list_view(ui),
+                    PaneTab::Page => self.page_list_view(ui, &mut action),
+                    PaneTab::History => self.history_group(ui, &mut action),
+                }
+                ui.add_space(space::L);
+            });
+        }
         if let Some(f) = action {
             f(self);
         }
     }
 
-    fn content_group(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
-        let Some(v) = self.viewer.as_mut() else { return };
+    /// Keeps the tool that has the pane in step with the tool in use, which
+    /// the folded strip, shortcuts and the page can change too. Selecting
+    /// text opens the Select tool, where marking it is.
+    fn follow_tool(&mut self) {
+        let Some(v) = self.viewer.as_ref() else { return };
+        let pp = &mut self.page_pane;
+        match pp.open_tool {
+            Some(t) if t == v.tool => {}
+            _ if v.tool != Tool::Select => pp.open_tool = Some(v.tool),
+            Some(_) => pp.open_tool = None,
+            None => {}
+        }
         let has_sel = v.selection.is_some_and(|s| !s.is_empty());
-        let mut tool = v.tool;
-
-        theme::section(ui, "Tools");
-        ui.spacing_mut().item_spacing.y = 2.0;
-        for (t, glyph, label, tip) in tool_list() {
-            if theme::tool_row(ui, tool == t, glyph, label, tip) {
-                tool = t;
-            }
+        if has_sel && !pp.had_selection && pp.open_tool.is_none() && pp.tab == PaneTab::Content {
+            pp.open_tool = Some(Tool::Select);
         }
-        ui.spacing_mut().item_spacing.y = space::S;
+        pp.had_selection = has_sel;
+    }
 
-        theme::section(ui, "Mark selected text");
-        let tip = if has_sel { "Marks the selected text" } else { "Select text first" };
-        let (hl, ul, st) = (
-            format!("{} Highlight", icon::HIGHLIGHTER),
-            format!("{} Underline", icon::TEXT_UNDERLINE),
-            format!("{} Strike", icon::TEXT_STRIKETHROUGH),
-        );
-        match row(ui, &[(&hl, has_sel, tip), (&ul, has_sel, tip), (&st, has_sel, tip)]) {
-            Some(0) => *action = Some(Box::new(|a| a.markup(MarkupKind::Highlight))),
-            Some(1) => *action = Some(Box::new(|a| a.markup(MarkupKind::Underline))),
-            Some(2) => *action = Some(Box::new(|a| a.markup(MarkupKind::StrikeOut))),
-            _ => {}
+    /// Opens `tool` and gives it the pane.
+    fn open_tool(&mut self, tool: Tool) {
+        if let Some(v) = self.viewer.as_mut() {
+            v.set_tool(tool);
         }
+        self.page_pane.open_tool = Some(tool);
+    }
 
-        v.set_tool(tool);
-        if tool == Tool::Select {
+    /// Closes the tool that has the pane, dropping anything half placed,
+    /// and goes back to the list.
+    fn close_tool(&mut self) {
+        if self.page_pane.draft.is_some() {
+            self.close_draft();
+        }
+        if let Some(v) = self.viewer.as_mut() {
+            v.set_tool(Tool::Select);
+        }
+        self.page_pane.open_tool = None;
+    }
+
+    /// Apply in a tool: puts on the page what is being placed, then saves.
+    fn apply_tool(&mut self) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        if v.placing().is_some() {
+            v.place_command = Some(AreaCommand::Place);
+        }
+        if v.area_status().is_some_and(|s| s.ready) {
+            v.area_command = Some(AreaCommand::Place);
+        }
+        if v.has_open_edit() {
+            // Placing happens as the page is drawn, and an open text box
+            // applies when it loses focus, so wait a few frames.
+            self.page_pane.save_after_place = 4;
+        } else {
+            self.save_doc(false);
+        }
+    }
+
+    /// Saves once what Apply placed is in, or says what is still open.
+    pub(super) fn finish_apply(&mut self, ctx: &egui::Context) {
+        if self.page_pane.save_after_place == 0 {
             return;
         }
-        ui.add_space(space::M);
-        theme::card(ui, |ui| {
-            ui.label(RichText::new(format!("{} options", tool_name(tool))).strong());
-            match tool {
-                Tool::Select => {}
-                Tool::Note => hint(ui, "Click the page where the note should go, then type it."),
-                Tool::EditText => hint(
-                    ui,
-                    "Click a paragraph or a line of the page's own text. It opens for editing in its own font; Enter or clicking away applies it.",
-                ),
-                Tool::AddText => {
-                    hint(ui, "Click the page where the text should start, then type.");
+        let open = self.viewer.as_ref().is_some_and(|v| v.has_open_edit());
+        if !open {
+            self.page_pane.save_after_place = 0;
+            self.save_doc(false);
+            return;
+        }
+        self.page_pane.save_after_place -= 1;
+        if self.page_pane.save_after_place == 0 {
+            self.notice = Some("Finish what is open on the page first (draw the whole outline, or press Enter in the text), then press Apply.".into());
+        } else {
+            ctx.request_repaint();
+        }
+    }
+
+    /// The tools, in groups. Picking one gives it the pane.
+    fn tool_list_view(&mut self, ui: &mut egui::Ui) {
+        let Some(v) = self.viewer.as_ref() else { return };
+        let current = v.tool;
+        let mut pick = None;
+        for (title, tools) in tool_groups() {
+            theme::section(ui, title);
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for &t in tools {
+                let (glyph, label, tip) = tool_info(t);
+                if theme::tool_row(ui, current == t && t != Tool::Select, glyph, label, tip) {
+                    pick = Some(t);
+                }
+            }
+            ui.spacing_mut().item_spacing.y = space::S;
+        }
+        if let Some(t) = pick {
+            self.open_tool(t);
+        }
+    }
+
+    /// A tool with the whole pane: its bar, then its options in groups.
+    fn tool_view(&mut self, ui: &mut egui::Ui, tool: Tool, action: &mut Option<Action>) {
+        let Some(v) = self.viewer.as_ref() else { return };
+        let (glyph, label, _) = tool_info(tool);
+        let open = v.has_open_edit();
+        let dirty = v.edit.dirty;
+        let apply_tip = if open {
+            "Put what you're adding on the page, then save the changes into this file (Ctrl+S)"
+        } else if dirty {
+            "Save the changes into this file (Ctrl+S)"
+        } else {
+            "Nothing to save yet"
+        };
+        let close_tip = format!("Close {label} and go back to the tools");
+        let bar = ViewBar { icon: glyph, title: label, close_tip: &close_tip, can_undo: v.edit.can_undo, can_redo: v.edit.can_redo, apply: open || dirty, apply_tip };
+        match bar.show(ui) {
+            Some(BarPress::Close) => *action = Some(Box::new(|a| a.close_tool())),
+            Some(BarPress::Undo) => *action = Some(Box::new(|a| a.undo())),
+            Some(BarPress::Redo) => *action = Some(Box::new(|a| a.redo())),
+            Some(BarPress::Apply) => *action = Some(Box::new(|a| a.apply_tool())),
+            None => {}
+        }
+        ui.add_space(space::S);
+        egui::ScrollArea::vertical().id_salt("tool-view").auto_shrink([false, false]).show(ui, |ui| {
+            self.tool_options(ui, tool, action);
+            if self.page_pane.draft.is_some() {
+                self.draft_card(ui, action);
+            }
+            ui.add_space(space::L);
+        });
+    }
+
+    /// A tool's options, in groups.
+    fn tool_options(&mut self, ui: &mut egui::Ui, tool: Tool, action: &mut Option<Action>) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        match tool {
+            Tool::Select => {
+                let has_sel = v.selection.is_some_and(|s| !s.is_empty());
+                theme::group(ui, "select-mark", "Mark selected text", true, |ui| {
+                    if !has_sel {
+                        hint(ui, "Drag across the page's text to select it, then pick how to mark it.");
+                    }
+                    let tip = if has_sel { "Marks the selected text" } else { "Select text first" };
+                    let (hl, ul, st) = (
+                        format!("{} Highlight", icon::HIGHLIGHTER),
+                        format!("{} Underline", icon::TEXT_UNDERLINE),
+                        format!("{} Strike", icon::TEXT_STRIKETHROUGH),
+                    );
+                    match row(ui, &[(&hl, has_sel, tip), (&ul, has_sel, tip), (&st, has_sel, tip)]) {
+                        Some(0) => *action = Some(Box::new(|a| a.markup(MarkupKind::Highlight))),
+                        Some(1) => *action = Some(Box::new(|a| a.markup(MarkupKind::Underline))),
+                        Some(2) => *action = Some(Box::new(|a| a.markup(MarkupKind::StrikeOut))),
+                        _ => {}
+                    }
+                });
+                theme::group(ui, "select-links", "Links and form fields", false, |ui| {
+                    hint(ui, "Click a link to open it; you're asked first. Click a form field to type in it, tick it or pick an option.");
+                });
+            }
+            Tool::Note => {
+                theme::card(ui, |ui| hint(ui, "Click the page where the note should go, then type it."));
+            }
+            Tool::EditText => {
+                theme::card(ui, |ui| {
+                    hint(ui, "Click a paragraph or a line of the page's own text. It opens for editing in its own font; Enter or clicking away applies it.")
+                });
+            }
+            Tool::AddText => {
+                theme::card(ui, |ui| hint(ui, "Click the page where the text should start, then type."));
+                ui.add_space(space::XS);
+                theme::group(ui, "addtext-font", "Font", true, |ui| {
                     egui::ComboBox::from_id_salt("pane-font").selected_text(v.text_font.label()).show_ui(ui, |ui| {
                         for f in StdFont::ALL {
                             ui.selectable_value(&mut v.text_font, f, f.label());
@@ -245,68 +522,81 @@ impl PdfEditorApp {
                         ui.color_edit_button_srgb(&mut v.text_color);
                         ui.label("colour");
                     });
-                }
-                Tool::Image => {
-                    let placing = v.placing() == Some(StampKind::Picture);
+                });
+            }
+            Tool::Image => {
+                let placing = v.placing() == Some(StampKind::Picture);
+                let pp = &mut self.page_pane;
+                let error = &mut self.error;
+                theme::group(ui, "image-pick", "Picture", true, |ui| {
                     if !placing {
                         hint(ui, "Choose a PNG or JPEG picture. It appears on the page in view, to drag into place and resize.");
                     }
                     if ui.button(if placing { "Choose another picture…" } else { "Choose picture…" }).clicked()
                         && let Some(path) = rfd::FileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg"]).pick_file()
-                        && let Err(e) = start_picture(&mut self.page_pane, v, &path)
+                        && let Err(e) = start_picture(pp, v, &path)
                     {
-                        self.error = Some(e);
+                        *error = Some(e);
                     }
                     // A picture reopened from the edit history has no file
                     // to go back to, so its paper can't be changed.
-                    let can_clear = !placing || self.page_pane.picture_original.is_some();
+                    let can_clear = !placing || pp.picture_original.is_some();
                     let clear = ui
-                        .add_enabled(can_clear, egui::Checkbox::new(&mut self.page_pane.picture_clear, "Make white paper see-through"))
+                        .add_enabled(can_clear, egui::Checkbox::new(&mut pp.picture_clear, "Make white paper see-through"))
                         .on_hover_text("For a photo or scan of a signature, stamp or logo on paper: clears the paper and keeps the ink");
                     if clear.changed()
                         && placing
-                        && let Some(data) = self.page_pane.picture_original.clone()
+                        && let Some(data) = pp.picture_original.clone()
                     {
-                        match picture_stamp(&data, self.page_pane.picture_clear) {
+                        match picture_stamp(&data, pp.picture_clear) {
                             Ok((stamp, _)) => {
                                 if let Some(pl) = v.placer_mut() {
                                     pl.set_stamp(stamp);
                                 }
                             }
-                            Err(e) => self.error = Some(format!("Could not change the picture: {e}")),
+                            Err(e) => *error = Some(format!("Could not change the picture: {e}")),
                         }
                     }
-                    if placing {
+                });
+                if v.placing() == Some(StampKind::Picture) {
+                    theme::group(ui, "image-place", "Place it", true, |ui| {
                         hint(ui, "Drag the picture into place, or click where it should go. Its corners resize it; hold Shift to stretch.");
                         place_buttons(ui, v, "Place picture");
-                    }
+                    });
                 }
-                Tool::Sign => {
+            }
+            Tool::Sign => {
+                let sign = &mut self.page_pane.sign;
+                theme::group(ui, "sign-mark", "Signature or initials", true, |ui| {
                     hint(ui, "This puts your signature on the page as it looks on paper. It is not a certificate signature.");
-                    if let Some((stamp, kind, height)) = self.page_pane.sign.ui(ui) {
+                    if let Some((stamp, kind, height)) = sign.ui(ui) {
                         v.start_place(stamp, kind, height, SignPanel::max_width());
                     }
-                    if let Some(kind) = v.placing() {
-                        ui.add_space(4.0);
+                });
+                if let Some(kind) = v.placing() {
+                    theme::group(ui, "sign-place", "Place it", true, |ui| {
                         hint(ui, &format!("Drag the {} into place, or click where it should go. Its corners resize it.", kind.noun()));
                         place_buttons(ui, v, &format!("Place {}", kind.noun()));
-                    }
-                    theme::section(ui, "Certificate signature");
+                    });
+                }
+                theme::group(ui, "sign-cert", "Certificate signature", false, |ui| {
                     hint(ui, "Proves who signed and shows if the file changes later. Needs a .p12 or .pfx certificate file.");
                     if ui.button(format!("{} Sign with a certificate…", icon::CERTIFICATE)).clicked() {
                         *action = Some(Box::new(|a| a.cert.open = true));
                     }
-                }
-                Tool::SmartText => {
-                    self.page_pane.smart.ui(ui, v);
-                    if v.placing() == Some(StampKind::Text) {
-                        ui.add_space(4.0);
+                });
+            }
+            Tool::SmartText => {
+                self.page_pane.smart.ui(ui, v);
+                if v.placing() == Some(StampKind::Text) {
+                    theme::group(ui, "smart-place", "Place it", true, |ui| {
                         hint(ui, "Drag the text anywhere, or click where it should go. Its corners make it bigger or smaller.");
                         place_buttons(ui, v, "Place text");
-                    }
+                    });
                 }
-                Tool::Area(mode) => {
-                    let status = v.area_status();
+            }
+            Tool::Area(mode) => {
+                theme::group(ui, "area-outline", "Outline", true, |ui| {
                     let mut shape = v.area_shape;
                     egui::ComboBox::from_id_salt("pane-shape").selected_text(shape.label()).show_ui(ui, |ui| {
                         for k in ShapeKind::ALL {
@@ -320,7 +610,7 @@ impl PdfEditorApp {
                         ui.add(egui::Slider::new(&mut v.area_feather, 0.0..=12.0).text("smoothing").suffix(" pt"))
                             .on_hover_text("How far the cover's edge and the seams between repeated patches blend in");
                     }
-                    match status {
+                    match v.area_status() {
                         None => hint(
                             ui,
                             if mode == AreaMode::Copy {
@@ -330,193 +620,324 @@ impl PdfEditorApp {
                             },
                         ),
                         Some(s) if !s.ready => hint(ui, "Finish drawing the outline."),
-                        Some(s) => {
-                            if mode == AreaMode::Cover {
-                                hint(ui, "Drag each orange patch onto clean background. Smaller patches repeat to fill the area; several patches are mixed.");
-                                ui.horizontal(|ui| {
-                                    ui.label(format!("{} patch{}", s.patches, if s.patches == 1 { "" } else { "es" }));
-                                    if ui.add_enabled(s.patches < crate::area::MAX_PATCHES, egui::Button::new(format!("{} Patch", crate::theme::icon::PLUS))).clicked() {
-                                        v.area_command = Some(AreaCommand::AddPatch);
-                                    }
-                                    if ui.add_enabled(s.patches > 1, egui::Button::new(format!("{} Patch", crate::theme::icon::MINUS))).clicked() {
-                                        v.area_command = Some(AreaCommand::RemovePatch);
-                                    }
-                                });
-                            } else {
-                                hint(ui, "Drag the orange copy into place. Its corners resize it; hold Shift to stretch.");
-                            }
-                            let label = if mode == AreaMode::Copy { "Place copy" } else { "Cover" };
-                            match row(ui, &[(label, true, "Enter"), ("Cancel", true, "Esc")]) {
-                                Some(0) => v.area_command = Some(AreaCommand::Place),
-                                Some(1) => v.area_command = Some(AreaCommand::Cancel),
-                                _ => {}
-                            }
-                        }
+                        Some(_) => {}
                     }
+                });
+                if let Some(s) = v.area_status().filter(|s| s.ready) {
+                    let title = if mode == AreaMode::Copy { "Place the copy" } else { "Patches" };
+                    theme::group(ui, "area-place", title, true, |ui| {
+                        if mode == AreaMode::Cover {
+                            hint(ui, "Drag each orange patch onto clean background. Smaller patches repeat to fill the area; several patches are mixed.");
+                            ui.horizontal(|ui| {
+                                ui.label(format!("{} patch{}", s.patches, if s.patches == 1 { "" } else { "es" }));
+                                if ui.add_enabled(s.patches < crate::area::MAX_PATCHES, egui::Button::new(format!("{} Patch", icon::PLUS))).clicked() {
+                                    v.area_command = Some(AreaCommand::AddPatch);
+                                }
+                                if ui.add_enabled(s.patches > 1, egui::Button::new(format!("{} Patch", icon::MINUS))).clicked() {
+                                    v.area_command = Some(AreaCommand::RemovePatch);
+                                }
+                            });
+                        } else {
+                            hint(ui, "Drag the orange copy into place. Its corners resize it; hold Shift to stretch.");
+                        }
+                        let label = if mode == AreaMode::Copy { "Place copy" } else { "Cover" };
+                        match row(ui, &[(label, true, "Enter"), ("Cancel", true, "Esc")]) {
+                            Some(0) => v.area_command = Some(AreaCommand::Place),
+                            Some(1) => v.area_command = Some(AreaCommand::Cancel),
+                            _ => {}
+                        }
+                    });
                 }
             }
-            ui.add_space(space::XS);
-            if ui.add(egui::Button::new(format!("{} Done with this tool", icon::CHECK)).frame_when_inactive(false)).clicked() {
-                v.set_tool(Tool::Select);
-            }
-        });
+        }
     }
 
-    fn page_group(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
+    /// The Pages tab: the page these work on, then the actions in groups.
+    fn page_list_view(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
         let Some(v) = self.viewer.as_mut() else { return };
         let count = v.page_count();
         let page = v.current_page.min(count.saturating_sub(1));
         let size = v.page_size(page);
-        let pp = &mut self.page_pane;
-        let mut op: Option<EditOp> = None;
-
-        ui.horizontal(|ui| {
-            ui.label("Page");
-            let mut shown = page + 1;
-            if ui.add(egui::DragValue::new(&mut shown).range(1..=count.max(1))).changed() {
-                v.go_to_page(shown - 1);
-            }
-            ui.label(format!("of {count}"));
-        });
-        hint(ui, "These act on the page shown here; change it to work on another page.");
-
-        theme::section(ui, "Turn");
-        let (l, r) = (format!("{} Left", icon::ARROW_COUNTER_CLOCKWISE), format!("{} Right", icon::ARROW_CLOCKWISE));
-        match row(ui, &[(&l, true, "Turn this page a quarter turn left"), (&r, true, "Turn this page a quarter turn right")]) {
-            Some(0) => op = Some(EditOp::RotatePage { page, quarter_turns: -1 }),
-            Some(1) => op = Some(EditOp::RotatePage { page, quarter_turns: 1 }),
-            _ => {}
-        }
-        let all = |q: i32| EditOp::Batch { ops: (0..count).map(|p| EditOp::RotatePage { page: p, quarter_turns: q }).collect() };
-        let (l, r) = (format!("{} All pages", icon::ARROW_COUNTER_CLOCKWISE), format!("{} All pages", icon::ARROW_CLOCKWISE));
-        match row(ui, &[(&l, true, "Turn every page left, as one change"), (&r, true, "Turn every page right, as one change")]) {
-            Some(0) => op = Some(all(-1)),
-            Some(1) => op = Some(all(1)),
-            _ => {}
-        }
-
-        theme::section(ui, "Order");
-        let (u, d) = (format!("{} Up", icon::ARROW_UP), format!("{} Down", icon::ARROW_DOWN));
-        match row(ui, &[(&u, page > 0, "Move this page one place earlier"), (&d, page + 1 < count, "Move this page one place later")]) {
-            Some(0) => op = Some(EditOp::MovePage { from: page, to: page - 1 }),
-            Some(1) => op = Some(EditOp::MovePage { from: page, to: page + 1 }),
-            _ => {}
-        }
-        let (u, d) = (format!("{} To start", icon::ARROW_LINE_UP), format!("{} To end", icon::ARROW_LINE_DOWN));
-        match row(ui, &[(&u, page > 0, "Make this the first page"), (&d, page + 1 < count, "Make this the last page")]) {
-            Some(0) => op = Some(EditOp::MovePage { from: page, to: 0 }),
-            Some(1) => op = Some(EditOp::MovePage { from: page, to: count - 1 }),
-            _ => {}
-        }
-
-        theme::section(ui, "Add");
-        match row(ui, &[("Blank before", true, "Add an empty page of this size before it"), ("Blank after", true, "Add an empty page of this size after it")]) {
-            Some(0) => op = Some(EditOp::InsertBlankPage { at: page, width: size.0, height: size.1 }),
-            Some(1) => op = Some(EditOp::InsertBlankPage { at: page + 1, width: size.0, height: size.1 }),
-            _ => {}
-        }
-        if row(ui, &[("Duplicate this page", true, "Add a copy of this page right after it")]).is_some() {
-            op = Some(EditOp::DuplicatePage { page });
-        }
-        ui.horizontal(|ui| {
-            ui.label("Pages");
-            ui.add(egui::TextEdit::singleline(&mut pp.insert_range).hint_text("all, or 1-3,5").desired_width(ui.available_width() - 16.0));
-        });
-        if row(ui, &[("Insert from a PDF…", true, "Pick a PDF file; its pages (or the ones listed above) go in after this page")]).is_some()
-            && let Some(path) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).pick_file()
-        {
-            op = Some(EditOp::InsertPages { at: page + 1, path, pages: pp.insert_range.trim().to_string(), password: None });
-        }
-
-        theme::section(ui, "Crop margins (pt)");
-        egui::Grid::new("pane-crop").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
-            for (i, name) in ["left", "top", "right", "bottom"].iter().enumerate() {
-                ui.add(egui::DragValue::new(&mut pp.crop[i]).range(0.0..=2000.0).speed(0.5));
-                ui.label(*name);
-                if i % 2 == 1 {
-                    ui.end_row();
+        page_picker(ui, v, page, count);
+        let mut pick = None;
+        for (title, entries) in page_groups() {
+            theme::section(ui, title);
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for &e in entries {
+                let (glyph, label, tip) = page_entry_info(e);
+                if theme::action_row(ui, glyph, label, tip) {
+                    pick = Some(e);
                 }
             }
-        });
-        let crop = pp.crop;
-        match row(ui, &[("Crop page", true, "Hide these margins on this page"), ("Crop all", true, "Hide these margins on every page, as one change")]) {
-            Some(0) => op = Some(EditOp::CropPage { page, margins: crop }),
-            Some(1) => op = Some(EditOp::Batch { ops: (0..count).map(|p| EditOp::CropPage { page: p, margins: crop }).collect() }),
-            _ => {}
+            ui.spacing_mut().item_spacing.y = space::S;
         }
-        if row(ui, &[("Show whole page again", true, "Remove this page's crop")]).is_some() {
-            op = Some(EditOp::CropPage { page, margins: [0.0; 4] });
+        let pp = &mut self.page_pane;
+        match pick {
+            Some(PageEntry::Detail(pa)) => {
+                pp.page_action = Some(pa);
+                pp.move_to = page + 1;
+                pp.blank_size = [size.0, size.1];
+            }
+            Some(PageEntry::Shrink) => *action = Some(Box::new(|a| a.shrink.open = true)),
+            Some(PageEntry::Certificate) => *action = Some(Box::new(|a| a.cert.open = true)),
+            None => {}
         }
+    }
 
-        theme::section(ui, "Remove");
-        let del = format!("{} Delete this page", icon::TRASH);
-        if row(ui, &[(&del, count > 1, "Delete the page shown (Undo brings it back)")]).is_some() {
-            op = Some(EditOp::DeletePage { page });
-        }
-        ui.horizontal(|ui| {
-            ui.label("Pages");
-            ui.add(egui::TextEdit::singleline(&mut pp.delete_range).hint_text("e.g. 2,4-6").desired_width(ui.available_width() - 16.0));
+    /// A page action with the whole pane: its bar, the page it works on,
+    /// then its details. Apply does it.
+    fn page_action_view(&mut self, ui: &mut egui::Ui, pa: PageAction, action: &mut Option<Action>) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        let count = v.page_count();
+        let page = v.current_page.min(count.saturating_sub(1));
+        let size = v.page_size(page);
+        let (glyph, label, _) = page_entry_info(PageEntry::Detail(pa));
+        let pp = &mut self.page_pane;
+
+        let ready = match pa {
+            PageAction::Move => pp.move_to.clamp(1, count.max(1)) != page + 1,
+            PageAction::Delete => match pp.delete_scope {
+                Scope::Listed => !pp.delete_range.trim().is_empty(),
+                _ => count > 1,
+            },
+            PageAction::Insert => pp.insert_path.is_some(),
+            PageAction::Turn if pp.turn_scope == Scope::Listed => !pp.turn_range.trim().is_empty(),
+            PageAction::Extract if pp.extract_scope == Scope::Listed => !pp.extract_range.trim().is_empty(),
+            _ => true,
+        };
+        let apply_tip = match pa {
+            PageAction::Extract => "Choose where to save the new PDF",
+            PageAction::Move if !ready => "Pick another place first",
+            PageAction::Delete if !ready => "A PDF needs at least one page",
+            PageAction::Insert if !ready => "Choose a PDF first",
+            _ => "Make this change (Undo takes it back)",
+        };
+        let bar = ViewBar {
+            icon: glyph,
+            title: label,
+            close_tip: "Back to the page actions",
+            can_undo: v.edit.can_undo,
+            can_redo: v.edit.can_redo,
+            apply: ready,
+            apply_tip,
+        };
+        let press = bar.show(ui);
+        ui.add_space(space::S);
+
+        egui::ScrollArea::vertical().id_salt("page-action").auto_shrink([false, false]).show(ui, |ui| {
+            theme::card(ui, |ui| page_picker(ui, v, page, count));
+            ui.add_space(space::XS);
+            match pa {
+                PageAction::Turn => {
+                    theme::group(ui, "turn-way", "Which way", true, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.selectable_value(&mut pp.turn_q, -1, format!("{} Left", icon::ARROW_COUNTER_CLOCKWISE));
+                            ui.selectable_value(&mut pp.turn_q, 1, format!("{} Right", icon::ARROW_CLOCKWISE));
+                            ui.selectable_value(&mut pp.turn_q, 2, "Half turn");
+                        });
+                    });
+                    theme::group(ui, "turn-pages", "Pages", true, |ui| {
+                        let choices = [(Scope::This, format!("This page ({})", page + 1)), (Scope::All, "Every page".into()), (Scope::Listed, "These pages".into())];
+                        scope_choice(ui, &mut pp.turn_scope, &choices, Some(&mut pp.turn_range));
+                    });
+                }
+                PageAction::Crop => {
+                    theme::group(ui, "crop-margins", "Margins (pt)", true, |ui| {
+                        egui::Grid::new("pane-crop").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
+                            for (i, name) in ["left", "top", "right", "bottom"].iter().enumerate() {
+                                ui.add(egui::DragValue::new(&mut pp.crop[i]).range(0.0..=2000.0).speed(0.5));
+                                ui.label(*name);
+                                if i % 2 == 1 {
+                                    ui.end_row();
+                                }
+                            }
+                        });
+                        if ui.small_button("Set all to 0").on_hover_text("With every margin at 0, Apply shows the whole page again").clicked() {
+                            pp.crop = [0.0; 4];
+                        }
+                    });
+                    theme::group(ui, "crop-pages", "Pages", true, |ui| {
+                        pick_one(ui, &mut pp.crop_all, &[(false, format!("This page ({})", page + 1)), (true, "Every page".into())]);
+                    });
+                }
+                PageAction::Move => {
+                    theme::group(ui, "move-where", "Where to", true, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(format!("Page {} goes to place", page + 1));
+                            ui.add(egui::DragValue::new(&mut pp.move_to).range(1..=count.max(1)));
+                        });
+                        let (s, e, u, d) = (
+                            format!("{} Start", icon::ARROW_LINE_UP),
+                            format!("{} Earlier", icon::ARROW_UP),
+                            format!("{} Later", icon::ARROW_DOWN),
+                            format!("{} End", icon::ARROW_LINE_DOWN),
+                        );
+                        match row(ui, &[(&s, page > 0, "The first page"), (&e, page > 0, "One place earlier")]) {
+                            Some(0) => pp.move_to = 1,
+                            Some(1) => pp.move_to = page,
+                            _ => {}
+                        }
+                        match row(ui, &[(&u, page + 1 < count, "One place later"), (&d, page + 1 < count, "The last page")]) {
+                            Some(0) => pp.move_to = page + 2,
+                            Some(1) => pp.move_to = count,
+                            _ => {}
+                        }
+                    });
+                }
+                PageAction::Delete => {
+                    theme::group(ui, "delete-pages", "Pages", true, |ui| {
+                        let choices = [(Scope::This, format!("This page ({})", page + 1)), (Scope::Listed, "These pages".into())];
+                        scope_choice(ui, &mut pp.delete_scope, &choices, Some(&mut pp.delete_range));
+                        hint(ui, "Undo brings them back.");
+                    });
+                }
+                PageAction::AddBlank => {
+                    theme::group(ui, "blank-where", "Where", true, |ui| {
+                        pick_one(ui, &mut pp.blank_after, &[(false, format!("Before page {}", page + 1)), (true, format!("After page {}", page + 1))]);
+                    });
+                    theme::group(ui, "blank-size", "Size (pt)", false, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.add(egui::DragValue::new(&mut pp.blank_size[0]).range(36.0..=5000.0));
+                            ui.label("×");
+                            ui.add(egui::DragValue::new(&mut pp.blank_size[1]).range(36.0..=5000.0));
+                        });
+                        if ui.small_button(format!("Same as page {}", page + 1)).clicked() {
+                            pp.blank_size = [size.0, size.1];
+                        }
+                    });
+                }
+                PageAction::Duplicate => {
+                    theme::card(ui, |ui| hint(ui, &format!("Adds a copy of page {} right after it.", page + 1)));
+                }
+                PageAction::Insert => {
+                    theme::group(ui, "insert-file", "File", true, |ui| {
+                        let name = pp.insert_path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
+                        if let Some(n) = &name {
+                            ui.add(egui::Label::new(RichText::new(n).strong()).truncate());
+                        }
+                        if ui.button(if name.is_some() { "Choose another PDF…" } else { "Choose a PDF…" }).clicked()
+                            && let Some(path) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).pick_file()
+                        {
+                            pp.insert_path = Some(path);
+                        }
+                    });
+                    theme::group(ui, "insert-pages", "Its pages", true, |ui| {
+                        ui.add(egui::TextEdit::singleline(&mut pp.insert_range).hint_text("all, or 1-3,5").desired_width(ui.available_width() - space::M));
+                    });
+                    theme::group(ui, "insert-where", "Where they go", true, |ui| {
+                        let choices = [(InsertAt::Before, format!("Before page {}", page + 1)), (InsertAt::After, format!("After page {}", page + 1)), (InsertAt::End, "At the end".into())];
+                        pick_one(ui, &mut pp.insert_at, &choices);
+                    });
+                }
+                PageAction::Extract => {
+                    theme::group(ui, "extract-pages", "Pages", true, |ui| {
+                        let choices = [(Scope::This, format!("This page ({})", page + 1)), (Scope::All, "Every page".into()), (Scope::Listed, "These pages".into())];
+                        scope_choice(ui, &mut pp.extract_scope, &choices, Some(&mut pp.extract_range));
+                        hint(ui, "The new file has your changes; this document stays as it is.");
+                    });
+                }
+            }
+            ui.add_space(space::L);
         });
-        if row(ui, &[("Delete these pages", !pp.delete_range.trim().is_empty(), "Delete every page listed, as one change")]).is_some() {
-            match RenderService::page_range(&pp.delete_range, count) {
-                Ok(mut list) => {
-                    list.sort_unstable();
-                    list.dedup();
-                    if list.len() >= count {
-                        self.error = Some("A PDF needs at least one page, so not every page can be deleted.".into());
-                    } else {
-                        op = Some(EditOp::Batch { ops: list.into_iter().rev().map(|p| EditOp::DeletePage { page: p }).collect() });
+
+        match press {
+            Some(BarPress::Close) => pp.page_action = None,
+            Some(BarPress::Undo) => *action = Some(Box::new(|a| a.undo())),
+            Some(BarPress::Redo) => *action = Some(Box::new(|a| a.redo())),
+            Some(BarPress::Apply) => match page_action_op(pp, pa, page, count) {
+                Ok(Some(op)) => {
+                    if pa == PageAction::Delete {
+                        pp.page_action = None;
                         pp.delete_range.clear();
                     }
+                    *action = Some(Box::new(move |a| a.edit(op)));
                 }
-                Err(e) => self.error = Some(e.to_string()),
-            }
-        }
-
-        theme::section(ui, "File size");
-        hint(ui, "Scanned pages are big pictures. Store them again at the size they're shown, for a much smaller file.");
-        let small = format!("{} Make the file smaller…", icon::ARROWS_IN_SIMPLE);
-        if row(ui, &[(&small, true, "Save a smaller copy of this document")]).is_some() {
-            *action = Some(Box::new(|a| a.shrink.open = true));
-        }
-
-        theme::section(ui, "Save pages as a new PDF");
-        ui.horizontal(|ui| {
-            ui.label("Pages");
-            ui.add(egui::TextEdit::singleline(&mut pp.extract_range).hint_text("this page, or 1-3,5").desired_width(ui.available_width()));
-        });
-        if row(ui, &[("Save as new PDF…", true, "Save the listed pages, with your changes, as a separate file; this document stays as it is")]).is_some() {
-            let range = pp.extract_range.trim().to_string();
-            let pages = if range.is_empty() { Ok(vec![page]) } else { RenderService::page_range(&range, count) };
-            match pages {
-                Ok(pages) => {
-                    let stem = v.info.path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
-                    let what = if range.is_empty() { format!("page {}", page + 1) } else { format!("pages {range}") };
-                    let name = format!("{stem} ({}).pdf", what.replace(',', " "));
-                    let doc = v.info.id;
-                    if let Some(path) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(&name).save_file() {
-                        *action = Some(Box::new(move |a| {
-                            let Ok(svc) = &a.svc else { return };
-                            let n = pages.len();
-                            match svc.save_pages(doc, pages, &path) {
-                                Ok(()) => {
-                                    let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
-                                    a.notice = Some(format!("Saved {n} page{} as {file}.", if n == 1 { "" } else { "s" }));
+                Ok(None) => {
+                    if pa == PageAction::Extract {
+                        match scope_pages(pp.extract_scope, &pp.extract_range, page, count) {
+                            Ok(pages) => {
+                                let stem = v.info.path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
+                                let what = match pp.extract_scope {
+                                    Scope::This => format!("page {}", page + 1),
+                                    Scope::All => "all pages".into(),
+                                    Scope::Listed => format!("pages {}", pp.extract_range.trim()),
+                                };
+                                let name = format!("{stem} ({}).pdf", what.replace(',', " "));
+                                let doc = v.info.id;
+                                if let Some(path) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(&name).save_file() {
+                                    *action = Some(Box::new(move |a| {
+                                        let Ok(svc) = &a.svc else { return };
+                                        let n = pages.len();
+                                        match svc.save_pages(doc, pages, &path) {
+                                            Ok(()) => {
+                                                let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+                                                a.notice = Some(format!("Saved {n} page{} as {file}.", if n == 1 { "" } else { "s" }));
+                                            }
+                                            Err(e) => a.error = Some(format!("Could not save the pages: {e}")),
+                                        }
+                                    }));
                                 }
-                                Err(e) => a.error = Some(format!("Could not save the pages: {e}")),
                             }
-                        }));
+                            Err(e) => self.error = Some(e),
+                        }
                     }
                 }
-                Err(e) => self.error = Some(e.to_string()),
-            }
-        }
-
-        if let Some(op) = op {
-            *action = Some(Box::new(move |a| a.edit(op)));
+                Err(e) => self.error = Some(e),
+            },
+            None => {}
         }
     }
 }
+
+/// "Page [n] of N": the page that page actions work on.
+fn page_picker(ui: &mut egui::Ui, v: &mut crate::viewer::Viewer, page: usize, count: usize) {
+    ui.horizontal(|ui| {
+        ui.label("Page");
+        let mut shown = page + 1;
+        if ui.add(egui::DragValue::new(&mut shown).range(1..=count.max(1))).changed() {
+            v.go_to_page(shown - 1);
+        }
+        ui.label(format!("of {count}"));
+    });
+}
+
+/// The change a page action's details describe. `None` for an action that
+/// isn't a change to this document (saving pages as a new file).
+fn page_action_op(pp: &PagePane, pa: PageAction, page: usize, count: usize) -> Result<Option<EditOp>, String> {
+    let one_or_batch = |mut ops: Vec<EditOp>| if ops.len() == 1 { ops.remove(0) } else { EditOp::Batch { ops } };
+    Ok(Some(match pa {
+        PageAction::Turn => {
+            let pages = scope_pages(pp.turn_scope, &pp.turn_range, page, count)?;
+            one_or_batch(pages.into_iter().map(|p| EditOp::RotatePage { page: p, quarter_turns: pp.turn_q }).collect())
+        }
+        PageAction::Crop => {
+            let pages: Vec<usize> = if pp.crop_all { (0..count).collect() } else { vec![page] };
+            one_or_batch(pages.into_iter().map(|p| EditOp::CropPage { page: p, margins: pp.crop }).collect())
+        }
+        PageAction::Move => EditOp::MovePage { from: page, to: pp.move_to.clamp(1, count.max(1)) - 1 },
+        PageAction::Delete => {
+            let pages = scope_pages(pp.delete_scope, &pp.delete_range, page, count)?;
+            if pages.len() >= count {
+                return Err("A PDF needs at least one page, so not every page can be deleted.".into());
+            }
+            // Last first, so the earlier ones keep their numbers.
+            one_or_batch(pages.into_iter().rev().map(|p| EditOp::DeletePage { page: p }).collect())
+        }
+        PageAction::AddBlank => EditOp::InsertBlankPage { at: if pp.blank_after { page + 1 } else { page }, width: pp.blank_size[0], height: pp.blank_size[1] },
+        PageAction::Duplicate => EditOp::DuplicatePage { page },
+        PageAction::Insert => {
+            let Some(path) = pp.insert_path.clone() else { return Err("Choose a PDF first.".into()) };
+            let at = match pp.insert_at {
+                InsertAt::Before => page,
+                InsertAt::After => page + 1,
+                InsertAt::End => count,
+            };
+            EditOp::InsertPages { at, path, pages: pp.insert_range.trim().to_string(), password: None }
+        }
+        PageAction::Extract => return Ok(None),
+    }))
+}
+
 
 impl PdfEditorApp {
     fn history_group(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
@@ -550,6 +971,12 @@ impl PdfEditorApp {
             }
         });
 
+        self.draft_card(ui, action);
+    }
+
+    /// The earlier change open for changing, with Apply, Take out and Close.
+    fn draft_card(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
+        let Some(v) = self.viewer.as_mut() else { return };
         let Some((index, draft)) = self.page_pane.draft.as_mut() else { return };
         let index = *index;
         let reopened = v.area_is_reopened();
@@ -724,6 +1151,50 @@ fn draft_fields(ui: &mut egui::Ui, op: &mut EditOp, pages: usize, reopened: bool
         EditOp::DeletePage { .. } | EditOp::DuplicatePage { .. } | EditOp::Batch { .. } => {
             hint(ui, "Nothing to adjust here; you can take it out.");
             false
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn turning_every_page_is_one_change() {
+        let pp = PagePane { turn_scope: Scope::All, turn_q: -1, ..Default::default() };
+        let Ok(Some(EditOp::Batch { ops })) = page_action_op(&pp, PageAction::Turn, 0, 3) else { panic!("expected a batch") };
+        assert_eq!(ops.len(), 3);
+        let pp = PagePane { turn_scope: Scope::This, turn_q: 2, ..Default::default() };
+        assert!(matches!(page_action_op(&pp, PageAction::Turn, 1, 3), Ok(Some(EditOp::RotatePage { page: 1, quarter_turns: 2 }))));
+    }
+
+    #[test]
+    fn deleting_keeps_at_least_one_page_and_goes_from_the_back() {
+        let pp = PagePane { delete_scope: Scope::Listed, delete_range: "1-3".into(), ..Default::default() };
+        assert!(page_action_op(&pp, PageAction::Delete, 0, 3).is_err());
+        let pp = PagePane { delete_scope: Scope::Listed, delete_range: "3,1".into(), ..Default::default() };
+        let Ok(Some(EditOp::Batch { ops })) = page_action_op(&pp, PageAction::Delete, 0, 4) else { panic!("expected a batch") };
+        assert!(matches!(ops[..], [EditOp::DeletePage { page: 2 }, EditOp::DeletePage { page: 0 }]));
+    }
+
+    #[test]
+    fn moving_and_adding_go_where_the_details_say() {
+        let pp = PagePane { move_to: 1, ..Default::default() };
+        assert!(matches!(page_action_op(&pp, PageAction::Move, 2, 4), Ok(Some(EditOp::MovePage { from: 2, to: 0 }))));
+        let pp = PagePane { blank_after: false, blank_size: [100.0, 200.0], ..Default::default() };
+        assert!(matches!(page_action_op(&pp, PageAction::AddBlank, 2, 4), Ok(Some(EditOp::InsertBlankPage { at: 2, .. }))));
+        let pp = PagePane { insert_path: Some("x.pdf".into()), insert_at: InsertAt::End, ..Default::default() };
+        assert!(matches!(page_action_op(&pp, PageAction::Insert, 0, 4), Ok(Some(EditOp::InsertPages { at: 4, .. }))));
+        assert!(page_action_op(&PagePane::default(), PageAction::Insert, 0, 4).is_err());
+        assert!(matches!(page_action_op(&PagePane::default(), PageAction::Extract, 0, 4), Ok(None)));
+    }
+
+    #[test]
+    fn every_tool_is_listed_once_in_the_groups() {
+        let grouped: Vec<Tool> = tool_groups().iter().flat_map(|(_, t)| t.iter().copied()).collect();
+        assert_eq!(grouped.len(), tool_list().len());
+        for (t, ..) in tool_list() {
+            assert_eq!(grouped.iter().filter(|g| **g == t).count(), 1);
         }
     }
 }

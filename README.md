@@ -99,11 +99,18 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
 ## Editing PDFs
 
 - The edit pane on the right has Undo, Redo, Save and Save as at its top and three tabs.
-  Content holds the tools (Select, Note, Edit text, Add text, Add picture, Sign, Smart text,
-  Copy area, Cover area, marking selected text) with the options of the tool in use, such as
-  the font for new text or the shape, patches and smoothing of a cover. Page holds
-  everything that works on whole pages. History lists every change. The fold button folds
-  the pane to a strip of tool icons
+  Tools lists the tools in groups: Select and mark; Text (Edit text, Add text, Smart text,
+  Note); Pictures and signatures; Copy and cover. Pages lists what works on pages, in groups
+  (Turn and crop, Arrange, Add pages, Document). History lists every change. The fold button
+  folds the pane to a strip of tool icons
+- Picking a tool gives it the whole pane. A bar on top names it, with Close (back to the
+  list), Undo, Redo and Apply, which puts on the page whatever is being placed and saves the
+  file. The tool's options sit below in groups that fold open or shut, such as the font for
+  new text, the sample, your text and the scan look for Smart text, or the outline and
+  patches of a cover. Highlight, underline and strike live in the Select tool, which opens by
+  itself when you select text
+- Picking a page action opens it the same way: the page it works on, its details (which
+  way to turn, which pages, where a page goes, which file to bring pages from) and Apply
 - Page operations from Edit page, the Page menu or by right-clicking a thumbnail: rotate a
   page left or right (this changes the file, unlike view rotation) or rotate every page;
   move it up, down, to the start or to the end; add a blank page before or after it;
@@ -187,8 +194,8 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   their certificates and the file (RSA PKCS#1 v1.5 with SHA-1/256/384/512, ECDSA P-256 and
   P-384); certificates are not yet checked against trusted authorities, revocation lists or
   timestamps, and RSA-PSS signatures are listed but not checked
-- Make the file smaller: the Page tab of the edit pane has Make the file smaller… under File
-  size. Pick High quality (300 dpi, JPEG quality 85), Balanced (200 dpi, 72) or Smallest
+- Make the file smaller: the Pages tab of the edit pane has Make the file smaller… under
+  Document. Pick High quality (300 dpi, JPEG quality 85), Balanced (200 dpi, 72) or Smallest
   (150 dpi, 60) and a colour setting: Automatic (pictures with no real colour become grey),
   Keep colour, Greyscale, or Black and white (whole-page scans become one-bit pictures at
   300 dpi, or 200 for Smallest). Every picture's size on its pages is worked out by

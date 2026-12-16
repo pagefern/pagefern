@@ -21,9 +21,9 @@ covers:
   - Rearrange pages
 steps:
   - Open the PDF and pick the page in the thumbnails on the left.
-  - Right-click the thumbnail, use the Page menu, or open the page tools in the edit pane.
-  - Choose what to do, such as Rotate page right, Duplicate this page, Crop page or Delete this page.
-  - To delete several pages, type a list such as 2,5-7 and choose Delete these pages.
+  - Right-click the thumbnail, use the Page menu, or open the **Pages** tab of the edit pane.
+  - In the edit pane, pick an action such as **Turn pages**, **Crop margins**, **Move this page** or **Delete pages**, set its details, and press **Apply**.
+  - To turn or delete several pages, choose **These pages** and type a list such as 2,5-7.
   - Save. Undo brings back any change, including a deleted page.
 faq:
   - q: Does rotating a page change the file?

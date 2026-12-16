@@ -246,6 +246,89 @@ pub fn tool_row(ui: &mut Ui, on: bool, icon: &str, label: &str, tip: &str) -> bo
     .clicked()
 }
 
+/// A row in a list of actions: icon, name and an arrow showing that it
+/// opens its own page of details.
+pub fn action_row(ui: &mut Ui, icon: &str, label: &str, tip: &str) -> bool {
+    let w = ui.available_width() - space::M;
+    let arrow = RichText::new(icon::CARET_RIGHT).size(13.0).color(ui.visuals().weak_text_color());
+    ui.add(egui::Button::new((glyph(icon), label, Atom::grow(), arrow)).frame_when_inactive(false).min_size(Vec2::new(w, BUTTON_H + 2.0)))
+        .on_hover_text(tip)
+        .clicked()
+}
+
+/// A group of related options on a card, folded open or shut by its title.
+/// `open` is how it starts; after that it stays as the user leaves it.
+pub fn group<R>(ui: &mut Ui, id: &str, title: &str, open: bool, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    let r = card(ui, |ui| {
+        ui.spacing_mut().indent = space::XS;
+        egui::CollapsingHeader::new(RichText::new(title).strong()).id_salt(id).default_open(open).show(ui, add).body_returned
+    });
+    ui.add_space(space::XS);
+    r
+}
+
+/// The bar at the top of the edit pane while one tool or page action has
+/// it: icon and name with a close button, then undo, redo and Apply.
+pub struct ViewBar<'a> {
+    pub icon: &'a str,
+    pub title: &'a str,
+    pub close_tip: &'a str,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub apply: bool,
+    pub apply_tip: &'a str,
+}
+
+/// What was pressed on a [`ViewBar`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BarPress {
+    Close,
+    Undo,
+    Redo,
+    Apply,
+}
+
+impl ViewBar<'_> {
+    pub fn show(&self, ui: &mut Ui) -> Option<BarPress> {
+        let mut press = None;
+        let accent = ui.visuals().hyperlink_color;
+        egui::Frame::new()
+            .fill(ui.visuals().faint_bg_color)
+            .stroke(Stroke::new(1.0, accent.gamma_multiply(0.45)))
+            .corner_radius(CornerRadius::same(RADIUS + 3))
+            .inner_margin(Margin::same(8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let line = Vec2::new(ui.available_width(), BUTTON_H);
+                ui.allocate_ui_with_layout(line, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if icon_button(ui, icon::X, self.close_tip).clicked() {
+                        press = Some(BarPress::Close);
+                    }
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.label(RichText::new(self.icon).size(ICON_SIZE + 2.0).color(accent));
+                        ui.add(egui::Label::new(RichText::new(self.title).strong().size(15.0)).truncate().selectable(false));
+                    });
+                });
+                ui.add_space(space::XS);
+                ui.allocate_ui_with_layout(line, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = space::XS;
+                    if primary(ui, self.apply, icon::CHECK, "Apply", self.apply_tip).clicked() {
+                        press = Some(BarPress::Apply);
+                    }
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        if icon_button_enabled(ui, self.can_undo, icon::ARROW_COUNTER_CLOCKWISE, "Undo (Ctrl+Z)").clicked() {
+                            press = Some(BarPress::Undo);
+                        }
+                        if icon_button_enabled(ui, self.can_redo, icon::ARROW_CLOCKWISE, "Redo (Ctrl+Y)").clicked() {
+                            press = Some(BarPress::Redo);
+                        }
+                    });
+                });
+            });
+        press
+    }
+}
+
 /// A segmented control: one tab per choice, on a raised strip.
 pub fn tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, choices: &[(T, &str, String)]) {
     let width = ui.available_width();
