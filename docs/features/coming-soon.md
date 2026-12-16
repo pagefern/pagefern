@@ -2,8 +2,8 @@
 layout: feature
 title: Coming soon to the open source PDF editor
 description: >-
-  What is planned next for the free, open source PDF editor: more fonts and scripts,
-  including Indian scripts.
+  What is planned next for the free, open source PDF editor, and how to suggest the next
+  feature.
 permalink: /features/coming-soon/
 eyebrow: Roadmap
 h1: Coming soon
@@ -12,7 +12,7 @@ lede: >-
   These features are planned but not in the app yet. Each one moves to the features page as
   soon as it works in a release.
 summary: The features that are planned next.
-keywords: PDF editor roadmap, PDF fonts, Indian scripts PDF, Hindi PDF editor, Malayalam PDF editor
+keywords: PDF editor roadmap, PDF editor feature requests, open source PDF editor plans
 ---
 {%- assign planned_count = 0 -%}
 {%- for group in site.data.features -%}{%- for f in group.items -%}{%- if f.status == "coming-soon" -%}

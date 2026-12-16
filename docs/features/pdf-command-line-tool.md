@@ -43,12 +43,13 @@ related:
 | `search` | Finds a phrase in the file, optionally matching case |
 | `fields` | Lists a form's fields and their values |
 | `paragraphs` | Lists the paragraphs found on a page |
-| `edit` | Fills fields, replaces text, rewrites paragraphs, adds text, highlights, notes, rotates pages, copies and covers areas, adds pictures and signatures, draws lines, arrows, boxes and ovals, and stamps |
+| `edit` | Fills fields, replaces text, rewrites paragraphs, adds text in any installed font and script, highlights, notes, rotates pages, copies and covers areas, adds pictures and signatures, draws lines, arrows, boxes and ovals, and stamps |
 | `sign` | Signs a file with a .p12 or .pfx certificate (PAdES), visibly or not |
 | `verify` | Lists the digital signatures in a file and checks each one; exits with an error if one no longer matches |
 | `redact` | Redacts every match of a phrase and given areas for good, and removes document details, attachments and scripts |
 | `ocr` | Makes scanned pages searchable: reads their words offline and adds them as invisible text |
 | `compress` | Compresses a scanned PDF (`shrink` works too): pictures are stored again at the resolution they're shown at |
+| `fonts` | Lists the installed fonts and the scripts each can write, or, given some words, the fonts that have all their letters |
 | `sample` | Makes sample PDFs to try things on, including a form |
 
 ## Examples
@@ -78,6 +79,10 @@ pe-cli verify contract-signed.pdf
 # Stamp page 1 APPROVED with a name and date, and circle a figure in red
 pe-cli edit invoice.pdf approved.pdf --stamp "1:380,560,48:APPROVED" --stamp-detail "Asha, 16 Dec 2026" \
     --oval 1:430,280,110,26 --ink-color CC2020
+
+# Add a line in Hindi; a font that has the letters is picked, or name one with --font
+pe-cli fonts "नमस्ते"
+pe-cli edit letter.pdf letter-hi.pdf --add-text "1:72,90:नमस्ते, धन्यवाद" --text-size 14 --text-color 1F3A93
 
 # Redact a name everywhere it appears, and remove the document details
 pe-cli redact record.pdf record-redacted.pdf --find "Priya Raman" --remove details

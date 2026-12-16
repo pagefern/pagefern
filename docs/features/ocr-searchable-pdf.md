@@ -86,6 +86,7 @@ fresh, compact file instead of adding the text to the end of the original.
 ## Good to know
 
 - Handwriting, very faint print and unusual decorative fonts are read poorly.
-- Letters outside Western European languages are not added to the text layer yet; support
-  for more scripts, including Indian scripts, is planned.
+- Letters outside Western European languages are not added to the text layer yet, so text
+  read from scans in Indian and other scripts isn't searchable. Text you type in those
+  scripts with Add text is.
 - Pages turned sideways in the scan should be turned upright first with **Turn pages**.

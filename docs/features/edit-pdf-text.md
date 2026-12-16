@@ -71,4 +71,5 @@ file.
 - Every edit is listed in the edit history, where you can [reopen and change it later]({{ '/features/undo-edit-history/' | relative_url }}).
 - To write new text where there was none, use [Add text]({{ '/features/add-text-to-pdf/' | relative_url }}).
 
-{% include planned.html title="More fonts and scripts" text="Writing in any installed font, including Indian and other non-Latin scripts, is planned." %}
+To write new words in any installed font or script, including Indian scripts, use
+[Add text]({{ '/features/indian-scripts-fonts-pdf/' | relative_url }}).

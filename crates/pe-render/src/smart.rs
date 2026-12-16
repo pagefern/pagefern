@@ -122,33 +122,15 @@ impl FontFace {
     }
 }
 
-/// Font files bigger than this are skipped (mostly huge CJK collections).
-const MAX_FONT_FILE: u64 = 40 << 20;
-
 /// The fonts on this computer that can draw Latin text, sorted by name.
 /// Looked up once.
 pub fn system_fonts() -> &'static [FontFace] {
     static FONTS: OnceLock<Vec<FontFace>> = OnceLock::new();
     FONTS.get_or_init(|| {
-        let mut files = Vec::new();
-        for d in crate::stamp::font_dirs() {
-            crate::stamp::walk_fonts(&d, 4, &mut files);
-        }
-        files.sort();
-        files.dedup();
         let mut out: Vec<FontFace> = Vec::new();
-        for path in files {
-            if std::fs::metadata(&path).map_or(true, |m| m.len() > MAX_FONT_FILE) {
-                continue;
-            }
-            let Ok(data) = std::fs::read(&path) else { continue };
-            let count = ttf_parser::fonts_in_collection(&data).unwrap_or(1).min(32);
-            for index in 0..count {
-                if let Some(f) = describe(&data, &path, index)
-                    && !out.iter().any(|o| o.name == f.name)
-                {
-                    out.push(f);
-                }
+        for f in crate::writing::installed_fonts().iter().filter_map(|f| f.latin.clone()) {
+            if !out.iter().any(|o| o.name == f.name) {
+                out.push(f);
             }
         }
         out.sort_by_key(|f| f.name.to_lowercase());
@@ -205,7 +187,7 @@ fn lean_to_common(matches: &mut [FontMatch]) {
     rank(matches);
 }
 
-fn describe(data: &[u8], path: &Path, index: u32) -> Option<FontFace> {
+pub(crate) fn describe(data: &[u8], path: &Path, index: u32) -> Option<FontFace> {
     let face = ttf_parser::Face::parse(data, index).ok()?;
     // Latin letters and digits, and not a symbol, emoji or fallback font.
     if !"AaBbEegHhMmOoRrxz019".chars().all(|c| face.glyph_index(c).is_some()) || face.glyph_index('x') == face.glyph_index('z') {
@@ -236,7 +218,7 @@ fn describe(data: &[u8], path: &Path, index: u32) -> Option<FontFace> {
     })
 }
 
-fn name_of(face: &ttf_parser::Face<'_>, id: u16) -> Option<String> {
+pub(crate) fn name_of(face: &ttf_parser::Face<'_>, id: u16) -> Option<String> {
     let named = || face.names().into_iter().filter(|n| n.name_id == id && n.is_unicode());
     let english = named().filter(|n| n.platform_id != ttf_parser::PlatformId::Windows || n.language_id == 0x0409).find_map(|n| n.to_string());
     english.or_else(|| named().find_map(|n| n.to_string())).map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())

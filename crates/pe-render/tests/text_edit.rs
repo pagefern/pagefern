@@ -147,7 +147,7 @@ fn new_text_is_added_upright_even_on_turned_pages() {
             svc.edit(doc, EditOp::RotatePage { page: 0, quarter_turns: 1 }).unwrap();
         }
         let text = format!("Added text {turn}\nsecond line");
-        svc.edit(doc, EditOp::AddText { page: 0, x: 100.0, y: 150.0, text, font: StdFont::Serif, size: 20.0, color: [200, 0, 0] }).unwrap();
+        svc.edit(doc, EditOp::AddText { page: 0, x: 100.0, y: 150.0, text, font: StdFont::Serif, size: 20.0, color: [200, 0, 0], face: None }).unwrap();
         let runs = svc.page_text_runs(doc, 0).unwrap();
         let r = runs.iter().find(|r| r.text.trim() == format!("Added text {turn}")).unwrap_or_else(|| panic!("{runs:?}"));
         assert_eq!(r.font, "Times-Roman");
@@ -157,6 +157,6 @@ fn new_text_is_added_upright_even_on_turned_pages() {
         let second = runs.iter().rfind(|r| r.text.trim() == "second line").unwrap();
         assert!((second.rect.y - r.rect.y - 24.0).abs() < 3.0, "turn {turn}: {:?}", second.rect);
     }
-    assert!(svc.edit(doc, EditOp::AddText { page: 0, x: 0.0, y: 0.0, text: "  ".into(), font: StdFont::Sans, size: 12.0, color: [0; 3] }).is_err());
+    assert!(svc.edit(doc, EditOp::AddText { page: 0, x: 0.0, y: 0.0, text: "  ".into(), font: StdFont::Sans, size: 12.0, color: [0; 3], face: None }).is_err());
     assert_eq!(StdFont::missing("Café 10 € — Ωx"), "Ω");
 }

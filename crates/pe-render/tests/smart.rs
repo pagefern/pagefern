@@ -109,7 +109,7 @@ fn type_in_the_pdf_is_matched_by_name_and_shape() {
     let svc = service();
     let doc = svc.open_bytes(build(&letter_pages(1), false), None).unwrap().id;
     let words = "Smart text matches this";
-    svc.edit(doc, EditOp::AddText { page: 0, x: 72.0, y: 400.0, text: words.into(), font: StdFont::Serif, size: 18.0, color: [10, 20, 160] })
+    svc.edit(doc, EditOp::AddText { page: 0, x: 72.0, y: 400.0, text: words.into(), font: StdFont::Serif, size: 18.0, color: [10, 20, 160], face: None })
         .unwrap();
     let rect = PageRect { x: 68.0, y: 396.0, w: 230.0, h: 28.0 };
     let sample = svc.smart_sample(doc, 0, rect).unwrap();

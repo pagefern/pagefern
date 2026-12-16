@@ -90,6 +90,9 @@ description: >-
   </div>
 </section>
 
+{%- assign soon_count = 0 -%}
+{%- for group in site.data.features -%}{%- for f in group.items -%}{%- if f.status == "coming-soon" -%}{%- assign soon_count = soon_count | plus: 1 -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
+{%- if soon_count > 0 %}
 <section class="soon">
   <div class="wrap">
     <h2>Coming soon</h2>
@@ -104,6 +107,7 @@ description: >-
     </ul>
   </div>
 </section>
+{%- endif %}
 
 <section class="download-teaser">
   <div class="wrap">

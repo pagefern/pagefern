@@ -88,8 +88,9 @@ points. `--fill-color` fills boxes and ovals, and `--dashed` dashes lines and sh
 
 ## Good to know
 
-- Stamp words and their second line use Western European letters for now. Other scripts,
-  including Indian scripts, are [coming]({{ '/features/coming-soon/' | relative_url }}).
+- Stamp words can be in any script your computer has a font for, such as Hindi or Tamil.
+  Western European words use Helvetica Bold; other scripts use an installed font that has
+  the letters. See [any language, including Indian scripts]({{ '/features/indian-scripts-fonts-pdf/' | relative_url }}).
 - Drawings become part of the page, so other PDF readers can't move or delete them as
   comments. Move or remove them in {{ site.product_name }} before you save, or reopen a
   stamp from the edit history.

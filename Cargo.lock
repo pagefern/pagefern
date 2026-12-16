@@ -4071,6 +4071,7 @@ dependencies = [
  "bincode",
  "crossbeam-channel",
  "flate2",
+ "harfrust",
  "image",
  "log",
  "lopdf",
@@ -4080,6 +4081,7 @@ dependencies = [
  "serde_bytes",
  "thiserror 2.0.21",
  "ttf-parser",
+ "unicode-bidi",
 ]
 
 [[package]]

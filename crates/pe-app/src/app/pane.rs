@@ -15,7 +15,7 @@ use crate::theme::{self, BarPress, ViewBar, icon, space};
 use crate::viewer::{AreaCommand, Tool};
 use egui::RichText;
 use pe_render::draw::{self, RubberStamp, StampFace};
-use pe_render::{EditOp, FieldValue, MarkupKind, RenderService, StdFont};
+use pe_render::{EditOp, FieldValue, MarkupKind, RenderService};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -601,11 +601,8 @@ impl PdfEditorApp {
                 theme::card(ui, |ui| hint(ui, "Click the page where the text should start, then type."));
                 ui.add_space(space::XS);
                 theme::group(ui, "addtext-font", "Font", true, |ui| {
-                    egui::ComboBox::from_id_salt("pane-font").selected_text(v.text_font.label()).show_ui(ui, |ui| {
-                        for f in StdFont::ALL {
-                            ui.selectable_value(&mut v.text_font, f, f.label());
-                        }
-                    });
+                    crate::fontpick::menu(ui, "pane-font", &mut v.text_font, &mut v.text_face, ui.available_width() - 8.0);
+                    hint(ui, "The standard fonts have Western European letters. For Hindi, Tamil, Malayalam, Arabic, Chinese and other scripts, pick an installed font, or just type and one that has the letters is picked.");
                     ui.horizontal(|ui| {
                         ui.add(egui::DragValue::new(&mut v.text_size).range(4.0..=144.0).speed(0.25).suffix(" pt"));
                         ui.label("size");
@@ -1312,13 +1309,19 @@ fn draft_fields(ui: &mut egui::Ui, op: &mut EditOp, pages: usize, reopened: bool
         });
     };
     match op {
-        EditOp::AddText { text, font, size, color, x, y, .. } => {
+        EditOp::AddText { text, font, size, color, x, y, face, .. } => {
             text_box(ui, text);
-            egui::ComboBox::from_id_salt("draft-font").selected_text(font.label()).show_ui(ui, |ui| {
-                for f in StdFont::ALL {
-                    ui.selectable_value(font, f, f.label());
+            crate::fontpick::menu(ui, "draft-font", font, face, ui.available_width() - 8.0);
+            let choice = crate::fontpick::choose(text, *font, face.as_ref());
+            if let Some(problem) = &choice.problem {
+                ui.colored_label(ui.visuals().warn_fg_color, problem);
+            } else if choice.note.is_some() {
+                // The font picked for the letters goes with the change.
+                if let Some(note) = &choice.note {
+                    hint(ui, note);
                 }
-            });
+                *face = choice.face;
+            }
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(size).range(4.0..=144.0).speed(0.25).suffix(" pt"));
                 ui.label("size");

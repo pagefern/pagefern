@@ -10,7 +10,7 @@
 //! pe-cli paragraphs <file.pdf> [--page N]
 //! pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE]
 //!               [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW]
-//!               [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT]
+//!               [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--font NAME] [--text-size PT] [--text-color RRGGBB]
 //!               [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]]
 //!               [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]]
 //!               [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME]
@@ -78,7 +78,11 @@
 //!
 //! Positions are in points from the page's top-left corner, as the page is
 //! shown. `--add-text` writes 12 pt Helvetica, black, with X,Y the top-left
-//! of the first line. `--copy-area` copies the rectangle X,Y,W,H in SHAPE
+//! of the first line; `--text-size` and `--text-color` change that, and
+//! `--font` sets it in an installed font (by name; `fonts` lists them).
+//! Text with letters Helvetica lacks (Hindi, Malayalam, Tamil, Arabic,
+//! Chinese and any other script) is set in an installed font that has them,
+//! shaped for its script, with the font embedded and the words searchable. `--copy-area` copies the rectangle X,Y,W,H in SHAPE
 //! (`rect`, `round` or `oval`) to DX,DY, at the size DW,DH if given.
 //! `--cover` hides the rectangle in SHAPE under clean background taken from
 //! the patch at FX,FY (the area's size, or FW,FH). A patch smaller than
@@ -99,6 +103,9 @@
 //! PAID (in their usual colour, or `--stamp-color`, with an optional
 //! `--stamp-detail` second line), or a check mark, cross or dot.
 //!
+//! `fonts` lists the fonts on this computer and the scripts each writes;
+//! `fonts TEXT` only those that can write TEXT.
+//!
 //! `sample --scan` writes a page that is one greyscale picture with
 //! invisible text over it, like a scanned page after OCR.
 
@@ -109,7 +116,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--line|--arrow PAGE:X1,Y1,X2,Y2] [--rect|--oval PAGE:X,Y,W,H] [--pen PAGE:X Y,X Y,...] [--ink-color RRGGBB] [--line-width PT] [--fill-color RRGGBB] [--dashed] [--stamp PAGE:X,Y,H:WORDS|check|cross|dot] [--stamp-color RRGGBB] [--stamp-detail TEXT] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]\n  pe-cli redact <in.pdf> <out.pdf> [--find TEXT]... [--area PAGE:X,Y,W,H]... [--white] [--remove details,attachments,scripts]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--font NAME] [--text-size PT] [--text-color RRGGBB] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--line|--arrow PAGE:X1,Y1,X2,Y2] [--rect|--oval PAGE:X,Y,W,H] [--pen PAGE:X Y,X Y,...] [--ink-color RRGGBB] [--line-width PT] [--fill-color RRGGBB] [--dashed] [--stamp PAGE:X,Y,H:WORDS|check|cross|dot] [--stamp-color RRGGBB] [--stamp-detail TEXT] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]\n  pe-cli redact <in.pdf> <out.pdf> [--find TEXT]... [--area PAGE:X,Y,W,H]... [--white] [--remove details,attachments,scripts]\n  pe-cli fonts  [TEXT]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -240,6 +247,9 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
+    if cmd == "fonts" {
+        return fonts_cmd(&args);
+    }
     if cmd == "sign" {
         return sign_cmd(&args);
     }
@@ -505,11 +515,10 @@ fn main() -> Result<()> {
                         };
                         let [x, y] = numbers::<2>(at, "--add-text X,Y")?;
                         let text = text.replace("\\n", "\n");
-                        let missing = StdFont::missing(&text);
-                        if !missing.is_empty() {
-                            bail!("the standard fonts have no {missing}");
-                        }
-                        EditOp::AddText { page: page_arg(p)?, x, y, text, font: StdFont::Sans, size: 12.0, color: [0, 0, 0] }
+                        let size: f32 = args.flag("text-size").unwrap_or("12").parse().context("--text-size takes points")?;
+                        let color = args.flag("text-color").map(hex_color).transpose()?.unwrap_or([0, 0, 0]);
+                        let face = text_font(args.flag("font"), &text)?;
+                        EditOp::AddText { page: page_arg(p)?, x, y, text, font: StdFont::Sans, size, color, face }
                     }
                     "copy-area" | "cover" => area_op(name == "cover", v, smooth, page_arg)?,
                     "add-image" => {
@@ -649,6 +658,62 @@ fn paragraph_op(svc: &RenderService, doc: DocId, pages: usize, spec: &str) -> Re
         }
     }
     bail!("\"{old}\" is not in any one paragraph")
+}
+
+/// The installed font for `--add-text`: the one `--font` names (by its
+/// full name, or the first whose name contains it), or, when the text has
+/// letters the standard fonts lack, one that can write them. `None` keeps
+/// the standard font.
+fn text_font(name: Option<&str>, text: &str) -> Result<Option<pe_render::smart::FontSource>> {
+    use pe_render::writing;
+    let fonts = writing::installed_fonts();
+    if let Some(name) = name {
+        let want = name.to_lowercase();
+        let f = fonts
+            .iter()
+            .find(|f| f.name.to_lowercase() == want)
+            .or_else(|| fonts.iter().find(|f| f.name.to_lowercase().contains(&want)))
+            .with_context(|| format!("no installed font is called \"{name}\"; `pe-cli fonts` lists them"))?;
+        let missing = writing::missing_letters(&f.source(), text)?;
+        if !missing.is_empty() {
+            bail!("the font {} has no {missing}; `pe-cli fonts \"{text}\"` lists fonts that can write it", f.name);
+        }
+        return Ok(Some(f.source()));
+    }
+    let missing = StdFont::missing(text);
+    if missing.is_empty() {
+        return Ok(None);
+    }
+    match writing::font_for(text, false) {
+        Some(f) => {
+            println!("using the installed font {} for {missing}", f.name);
+            Ok(Some(f.source()))
+        }
+        None => bail!("no font on this computer can write {missing}; install one (for example a Noto font for that script) or pass --font"),
+    }
+}
+
+/// `pe-cli fonts [TEXT]`: the installed fonts and the scripts they write,
+/// or only those that can write TEXT.
+fn fonts_cmd(args: &Args) -> Result<()> {
+    use pe_render::writing;
+    let text = args.positional.get(1);
+    let mut n = 0;
+    for f in writing::installed_fonts() {
+        if let Some(t) = text
+            && !writing::missing_letters(&f.source(), t).is_ok_and(|m| m.is_empty())
+        {
+            continue;
+        }
+        println!("{:<44} {}", f.name, writing::writing_names(f.writings).join(", "));
+        n += 1;
+    }
+    match text {
+        Some(t) if n == 0 => bail!("no installed font can write \"{t}\""),
+        Some(t) => println!("{n} font(s) can write \"{t}\""),
+        None => println!("{n} font(s)"),
+    }
+    Ok(())
 }
 
 /// Parses a colour written as RRGGBB (a leading # is allowed).

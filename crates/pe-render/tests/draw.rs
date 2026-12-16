@@ -120,8 +120,10 @@ fn a_stamp_is_drawn_in_its_box_and_its_words_can_be_found() {
     assert!(joint[0] > 150 && joint[1] < 80, "the check mark's bottom is red: {joint:?}");
     assert!(white(px(&img, 404.0, 154.0)), "its top-left corner is clear");
 
-    let bad = RubberStamp::words("स्वीकृत", "", STAMP_RED);
-    assert!(svc.edit(doc, EditOp::AddStamp { page: 0, rect: sq, stamp: bad }).is_err(), "letters the built-in fonts lack are refused");
+    // Letters the built-in fonts lack are set in an installed font that has
+    // them (see tests/writing.rs); with none, the stamp is refused.
+    let unwritable = RubberStamp::words("\u{E000}\u{E001}", "", STAMP_RED);
+    assert!(svc.edit(doc, EditOp::AddStamp { page: 0, rect: sq, stamp: unwritable }).is_err(), "letters no font has are refused");
 }
 
 #[test]

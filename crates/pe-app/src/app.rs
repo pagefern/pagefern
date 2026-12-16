@@ -190,6 +190,7 @@ const SC_HIGHLIGHT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND.
 
 impl PdfEditorApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        crate::fontpick::warm_up();
         crate::open_requests::wake_with(&cc.egui_ctx);
         // The app owns Ctrl +/-/0 for document zoom, not UI scaling.
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
@@ -990,8 +991,8 @@ impl eframe::App for PdfEditorApp {
                         Some(CanvasRequest::ReplaceParagraph { page, indices, text }) => {
                             self.edit(EditOp::ReplaceParagraph { page, indices, text });
                         }
-                        Some(CanvasRequest::AddText { page, x, y, text, font, size, color }) => {
-                            self.edit(EditOp::AddText { page, x, y, text, font, size, color });
+                        Some(CanvasRequest::AddText { page, x, y, text, font, size, color, face }) => {
+                            self.edit(EditOp::AddText { page, x, y, text, font, size, color, face });
                         }
                         Some(CanvasRequest::CopyArea { page, shape, source, dest, replace }) => {
                             self.edit_or_replace(replace, EditOp::CopyArea { page, shape, source, dest, feather: 0.0, redact: false });

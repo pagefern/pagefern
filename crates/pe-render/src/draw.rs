@@ -460,8 +460,9 @@ const CAP_HEIGHT: f32 = 0.718;
 /// Room left and right of the words, as a share of the height.
 const SIDE_PAD: f32 = 0.32;
 
-/// The letters a stamp's words can use: the Western European set every
-/// PDF reader has for its built-in fonts.
+/// The letters a stamp's words can use in the built-in fonts: the Western
+/// European set every PDF reader has. Words with other letters are set in an
+/// installed font that has them.
 pub fn stamp_letter_ok(c: char) -> bool {
     matches!(c as u32, 0x20..=0x7e | 0xa0..=0xff) || "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ".contains(c)
 }
@@ -489,9 +490,44 @@ pub fn helvetica_bold_width(text: &str) -> f32 {
             '.' | ',' | ':' | ';' => 0.278,
             '-' | '(' | ')' | '/' => 0.333,
             '·' => 0.278,
+            // Chinese, Japanese and Korean letters are about square.
+            c if c >= '\u{2E80}' => 1.0,
             _ => 0.6,
         })
         .sum()
+}
+
+/// The width of a stamp's words in ems: Helvetica Bold's for the letters it
+/// has, else measured in the installed font they will be set in (once the
+/// fonts have been looked through; remembered, as stamps are laid out on
+/// every frame).
+pub fn words_width(text: &str) -> f32 {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    if text.chars().all(stamp_letter_ok) || crate::writing::installed_fonts_ready().is_none() {
+        return helvetica_bold_width(text);
+    }
+    static SEEN: OnceLock<Mutex<HashMap<String, f32>>> = OnceLock::new();
+    let seen = SEEN.get_or_init(Default::default);
+    if let Some(&w) = seen.lock().expect("stamp widths").get(text) {
+        return w;
+    }
+    let w = crate::writing::font_for(text, true)
+        .and_then(|f| crate::writing::typeset(&f.source(), text, 1.0).ok())
+        .map_or_else(|| helvetica_bold_width(text), |t| t.width());
+    let mut seen = seen.lock().expect("stamp widths");
+    if seen.len() > 200 {
+        seen.clear();
+    }
+    seen.insert(text.to_owned(), w);
+    w
+}
+
+/// How much smaller to set words in other scripts, whose letters stand
+/// taller over the baseline than Helvetica's capitals (marks above the line
+/// in Indian scripts, square Chinese letters).
+fn script_scale(text: &str) -> f32 {
+    if text.chars().all(stamp_letter_ok) { 1.0 } else { 0.8 }
 }
 
 impl RubberStamp {
@@ -505,8 +541,8 @@ impl RubberStamp {
         match &self.face {
             StampFace::Words { text, detail } => {
                 let caps = if detail.is_empty() { CAPS_ALONE } else { CAPS_WITH_DETAIL };
-                let main = helvetica_bold_width(text) * caps / CAP_HEIGHT;
-                let second = helvetica_bold_width(detail) * DETAIL_SIZE * 0.93;
+                let main = words_width(text) * script_scale(text) * caps / CAP_HEIGHT;
+                let second = words_width(detail) * script_scale(detail) * DETAIL_SIZE * 0.93;
                 (main.max(second) + 2.0 * SIDE_PAD).clamp(1.0, 40.0)
             }
             StampFace::Check | StampFace::Cross | StampFace::Dot => 1.0,
@@ -557,11 +593,11 @@ impl RubberStamp {
         let room = (rect.w - 2.0 * SIDE_PAD * h * 0.85).max(1.0);
         let fit = |size: f32, width_em: f32| if width_em * size > room { room / width_em.max(0.001) } else { size };
         if detail.is_empty() {
-            let size = fit(h * CAPS_ALONE / CAP_HEIGHT, helvetica_bold_width(text));
+            let size = fit(h * CAPS_ALONE / CAP_HEIGHT * script_scale(text), words_width(text));
             vec![(text.clone(), size, true, (cx, rect.y + h / 2.0 + size * CAP_HEIGHT / 2.0))]
         } else {
-            let size = fit(h * CAPS_WITH_DETAIL / CAP_HEIGHT, helvetica_bold_width(text));
-            let small = fit(h * DETAIL_SIZE, helvetica_bold_width(detail) * 0.93);
+            let size = fit(h * CAPS_WITH_DETAIL / CAP_HEIGHT * script_scale(text), words_width(text));
+            let small = fit(h * DETAIL_SIZE * script_scale(detail), words_width(detail) * 0.93);
             vec![
                 (text.clone(), size, true, (cx, rect.y + h * 0.53)),
                 (detail.clone(), small, false, (cx, rect.y + h * 0.77)),
@@ -582,8 +618,20 @@ impl RubberStamp {
             if text.chars().count() > 60 || detail.chars().count() > 80 {
                 return Err(err("a stamp's words are too long"));
             }
-            if !text.chars().chain(detail.chars()).all(stamp_letter_ok) {
-                return Err(err("stamps can only use Western European letters for now"));
+            // Other letters are set in an installed font that has them;
+            // when the fonts have been looked through, say now if none
+            // can write the script.
+            if let Some(fonts) = crate::writing::installed_fonts_ready() {
+                for line in [text, detail] {
+                    if line.chars().all(stamp_letter_ok) {
+                        continue;
+                    }
+                    let need = crate::writing::writings_in(line);
+                    if !fonts.iter().any(|f| f.writes(need)) {
+                        let scripts = crate::writing::writing_names(need).join(", ");
+                        return Err(err(format!("no font on this computer can write these words ({scripts})")));
+                    }
+                }
             }
         }
         Ok(())
@@ -634,6 +682,21 @@ pub(crate) fn add_stamp(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FP
         finish(b, p, path.take()?, &paint);
     }
     for (text, size, bold, (cx, baseline)) in stamp.text_lines(rect) {
+        if !text.chars().all(stamp_letter_ok) {
+            // Another script: set in an installed font that has its
+            // letters, shaped, and made smaller if it would reach past the
+            // frame.
+            let font = crate::writing::font_for(&text, bold).ok_or_else(|| {
+                let scripts = crate::writing::writing_names(crate::writing::writings_in(&text)).join(", ");
+                err(format!("no font on this computer can write the stamp's words ({scripts})"))
+            })?;
+            let t = crate::writing::typeset(&font.source(), &text, size)?;
+            let room = rect.w - 2.0 * rect.h * 0.18;
+            let width = t.width().max(0.001);
+            let k = if width > room { room / width } else { 1.0 };
+            crate::writing::place(b, doc, p, &t, c, (cx - width * k / 2.0, baseline - t.ascent * k), k)?;
+            continue;
+        }
         let name = if bold { "Helvetica-Bold" } else { "Helvetica" };
         let font = unsafe { b.FPDFText_LoadStandardFont(doc, name) };
         if font.is_null() {
@@ -715,7 +778,6 @@ mod tests {
         assert!(lines[0].2 && !lines[1].2 && lines[0].3.1 < lines[1].3.1, "big bold words above the small line");
         assert_eq!(RubberStamp { face: StampFace::Check, color: STAMP_GREEN }.aspect(), 1.0);
         assert!(stamp_letter_ok('é') && stamp_letter_ok('€') && !stamp_letter_ok('क'));
-        assert!(RubberStamp::words("अनुमोदित", "", STAMP_RED).check().is_err());
         assert!(RubberStamp::words("  ", "", STAMP_RED).check().is_err());
     }
 }

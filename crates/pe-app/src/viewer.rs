@@ -1,6 +1,6 @@
 //! One open document and its scrolling, zooming, tiled canvas.
 
-use egui::{Color32, CursorIcon, Pos2, Rect, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2};
+use egui::{Color32, CursorIcon, RichText, Pos2, Rect, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2};
 use pe_core::selection::{self, Box2};
 use pe_core::{tiles_in_view, FitMode, Layout, LayoutMode, LruCache, PixelRect, Rotation, Selection, TextPos, Zoom};
 use pe_render::{AreaShape, Comment, DocInfo, EditOp, EditState, FieldKind, FieldValue, FormField, Link, LinkTarget, PageRect, Paragraph, RenderError, RenderService, SearchHit, StdFont, TileKey, TileResult};
@@ -51,7 +51,7 @@ pub enum CanvasRequest {
     /// The user rewrote a paragraph of the page's own text.
     ReplaceParagraph { page: usize, indices: Vec<usize>, text: String },
     /// The user typed new text onto a page (top-left of the first line, as shown).
-    AddText { page: usize, x: f32, y: f32, text: String, font: StdFont, size: f32, color: [u8; 3] },
+    AddText { page: usize, x: f32, y: f32, text: String, font: StdFont, size: f32, color: [u8; 3], face: Option<pe_render::smart::FontSource> },
     /// The user placed a copy of an area, or covered one with a patch.
     /// `replace`: the change in the history this one replaces, when an
     /// earlier area was reopened.
@@ -209,6 +209,10 @@ pub struct Viewer {
     pub tool: Tool,
     /// Font, size and colour for new text; the last ones used are kept.
     pub text_font: StdFont,
+    /// An installed font for new text, in place of `text_font`.
+    pub text_face: Option<pe_render::smart::FontSource>,
+    /// The font new text really uses, after looking at its letters.
+    pub text_choice: crate::fontpick::Chooser,
     pub text_size: f32,
     pub text_color: [u8; 3],
     /// Outline for the copy and cover tools.
@@ -311,6 +315,8 @@ impl Viewer {
             min_generation: generation,
             tool: Tool::Select,
             text_font: StdFont::default(),
+            text_face: None,
+            text_choice: crate::fontpick::Chooser::default(),
             text_size: 12.0,
             text_color: [0, 0, 0],
             area_shape: ShapeKind::Rect,
@@ -906,8 +912,10 @@ impl Viewer {
         }
     }
 
-    fn add_text_request(&self, n: NewText) -> CanvasRequest {
+    fn add_text_request(&mut self, n: NewText) -> CanvasRequest {
+        let face = self.text_choice.get(&n.text, self.text_font, self.text_face.as_ref()).face.clone();
         CanvasRequest::AddText {
+            face,
             page: n.page,
             x: n.x,
             y: n.y,
@@ -1004,12 +1012,19 @@ impl Viewer {
         let z = self.layout.zoom();
         let (font, size, [r, g, b]) = (self.text_font, self.text_size, self.text_color);
         let color = Color32::from_rgb(r, g, b);
+        let typed = self.new_text.as_ref().map(|n| n.text.clone()).unwrap_or_default();
+        let choice = self.text_choice.get(&typed, font, self.text_face.as_ref()).clone();
+        let mut face_pick = self.text_face.clone();
         let Some(n) = self.new_text.as_mut() else { return };
         let lines: Vec<&str> = if n.text.is_empty() { vec![""] } else { n.text.lines().collect() };
         let anchor = map.to_screen(n.x, n.y);
         // A preview of the text at its place and size. Turned views show
         // only where it starts, since the screen text cannot turn.
-        let family = if font == StdFont::Mono { egui::FontFamily::Monospace } else { egui::FontFamily::Proportional };
+        let family = match choice.face.as_ref().and_then(|f| crate::fontpick::preview_family(ctx, f)) {
+            Some(f) => f,
+            None if font == StdFont::Mono && choice.face.is_none() => egui::FontFamily::Monospace,
+            None => egui::FontFamily::Proportional,
+        };
         if self.rotation == Rotation::NONE {
             for (k, line) in lines.iter().enumerate() {
                 let at = map.to_screen(n.x, n.y + k as f32 * 1.2 * size);
@@ -1021,7 +1036,6 @@ impl Viewer {
         let below = map.to_screen(n.x, n.y + lines.len() as f32 * 1.2 * size);
 
         n.frames += 1;
-        let missing = StdFont::missing(&n.text);
         let mut done: Option<bool> = None;
         let (mut font_pick, mut size_pick, mut color_pick) = (font, size, [r, g, b]);
         egui::Area::new(egui::Id::unique("new-text"))
@@ -1045,23 +1059,23 @@ impl Viewer {
                         }
                     }
                     ui.horizontal(|ui| {
-                        egui::ComboBox::from_id_salt("new-text-font").selected_text(font_pick.label()).show_ui(ui, |ui| {
-                            for f in StdFont::ALL {
-                                ui.selectable_value(&mut font_pick, f, f.label());
-                            }
-                        });
+                        crate::fontpick::menu(ui, "new-text-font", &mut font_pick, &mut face_pick, 120.0);
                         ui.add(egui::DragValue::new(&mut size_pick).range(4.0..=200.0).speed(0.25).suffix(" pt"))
                             .on_hover_text("Size");
                         ui.color_edit_button_srgb(&mut color_pick).on_hover_text("Colour");
                     });
-                    if !missing.is_empty() {
-                        ui.colored_label(
-                            Color32::from_rgb(200, 90, 0),
-                            format!("The standard fonts have no {missing}, so it would be left out. Try another font or remove it."),
-                        );
+                    if let Some(note) = &choice.note {
+                        ui.label(RichText::new(note).small().weak());
+                    }
+                    if let Some(problem) = &choice.problem {
+                        ui.colored_label(ui.visuals().warn_fg_color, problem);
+                    }
+                    if choice.pending {
+                        ui.label(RichText::new("Finding a font for these letters…").small().weak());
+                        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
                     }
                     ui.horizontal(|ui| {
-                        let ok = !n.text.trim().is_empty() && missing.is_empty();
+                        let ok = !n.text.trim().is_empty() && choice.ok();
                         if ui.add_enabled(ok, egui::Button::new("Add")).clicked() || (ok && add_key) {
                             done = Some(true);
                         }
@@ -1076,6 +1090,7 @@ impl Viewer {
                 });
             });
         self.text_font = font_pick;
+        self.text_face = face_pick;
         self.text_size = size_pick;
         self.text_color = color_pick;
         if let Some(keep) = done

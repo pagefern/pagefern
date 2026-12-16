@@ -388,11 +388,12 @@ fn draw_rubber(painter: &egui::Painter, map: &PageMap, stamp: &RubberStamp, r: P
         painter.circle_filled(s.center(), s.width().min(s.height()) / 2.0, c);
     }
     for (text, size, bold, (cx, baseline)) in stamp.text_lines(r) {
-        // egui has no Helvetica, so its own font stands in, drawn to the
-        // width the stamp gives the words.
+        // egui has no Helvetica (nor the installed font other scripts use),
+        // so its own font stands in, drawn to the width the stamp gives the
+        // words.
         let font = egui::FontId::proportional((size * z).max(1.0));
         let galley = painter.layout_no_wrap(text.clone(), font.clone(), c);
-        let want = pe_render::draw::helvetica_bold_width(&text) * size * z * if bold { 1.0 } else { 0.93 };
+        let want = pe_render::draw::words_width(&text) * size * z * if bold { 1.0 } else { 0.93 };
         let k = if galley.size().x > 0.0 { (want / galley.size().x).clamp(0.5, 2.0) } else { 1.0 };
         let font = egui::FontId::proportional((size * z * k).max(1.0));
         let galley = painter.layout_no_wrap(text, font, c);

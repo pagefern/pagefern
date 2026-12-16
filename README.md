@@ -63,10 +63,14 @@ that build the next features.
 - **Offline, no upload:** documents are opened, edited and saved on your computer. The desktop
   app sends anonymous usage counts to Google Analytics (see [Usage counts](#usage-counts) and the
   [Terms of Use](TERMS.md))
+- **Any language:** add text and stamps in Hindi, Marathi, Bengali, Punjabi, Gujarati, Odia,
+  Tamil, Telugu, Kannada, Malayalam, Arabic, Hebrew, Chinese, Japanese, Korean and more, in any
+  installed font, shaped correctly, embedded and searchable
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms,
-  apply edits, draw and stamp, redact, sign, check signatures, make scans searchable and compress them
+  apply edits in any script, list fonts, draw and stamp, redact, sign, check signatures, make scans searchable and compress them
 
-Coming next: more fonts and scripts, including Indian scripts. See the [features page](https://pagefern.github.io/pagefern/features/).
+Every feature on the plan has shipped. See the [features page](https://pagefern.github.io/pagefern/features/),
+and suggest what comes next in the [issues](https://github.com/pagefern/pagefern/issues).
 
 The desktop program is called `pdfeditor` and its command-line companion `pe-cli`. Pagefern
 is written in Rust, renders pages with Google's PDFium engine and draws its interface with
@@ -145,10 +149,16 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   paragraph is found when its lines share one font, size and colour; a word in bold inside
   it is edited on its own
 - Add text: press Add text, click where the text should start, type (Enter for a new line),
-  pick the font (Helvetica, Times or Courier, plain or bold), size and colour, and press Add
-  or Ctrl+Enter. A preview shows on the page as you type; clicking the page again moves an
-  empty box or adds what you typed. These are the standard PDF fonts every reader has, so
-  they cover English and Western European letters only (no Indian scripts yet)
+  pick the font, size and colour, and press Add or Ctrl+Enter. A preview shows on the page as
+  you type; clicking the page again moves an empty box or adds what you typed. The font list
+  has the standard PDF fonts (Helvetica, Times, Courier, plain or bold; English and Western
+  European letters) and every installed font, each with the scripts it can write; type in its
+  search box to find a font by name or by script ("tamil"). Text in any script works: when
+  the chosen font lacks some letters, a font that has them all is picked and the box says
+  which, or says that no installed font can write them. Installed fonts are shaped with
+  HarfRust (conjuncts, vowel signs, right-to-left runs), embedded with only the glyphs used
+  (TrueType outlines; CFF fonts whole), and written with a ToUnicode map and ActualText so
+  the words can be searched and copied in any reader
 - Copy area: press Copy area, pick a shape (rectangle, rounded rectangle, oval or freehand)
   and drag around part of a page. An orange copy appears beside it: drag it into place and
   drag its corner handles to resize it (Shift stretches it freely). Zoom in as far as you
@@ -198,8 +208,9 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   mark, cross or dot, in green, red, blue, grey or any colour. Second line adds smaller text
   under the words (today's date to start with). A picked stamp appears on the page to drag
   and resize, then Place stamp; after that each click on the page adds it again. Words are
-  written in Helvetica Bold as real, searchable text inside a rounded double frame; for now
-  only Western European letters are accepted
+  written in Helvetica Bold as real, searchable text inside a rounded double frame; words in
+  other scripts (स्वीकृत, அங்கீகரிக்கப்பட்டது) use an installed bold font that has the letters,
+  if there is one, else a regular one
 - Add picture: press Add picture and choose a PNG or JPEG, or drop the picture file onto an
   open document. It appears in an orange box in the middle of the view: drag it into place
   and drag a corner to resize it (it keeps its shape; Shift stretches it freely), then
@@ -331,7 +342,8 @@ crates/
               editing (page operations, annotations, form filling, text replacement,
               paragraph rewrapping, new text, copied and covered areas with content
               removal, pictures and vector signatures (stamp.rs), drawings and stamps
-              (draw.rs), redaction (scrub.rs), duplicating, inserting, cropping, edit history with re-editing,
+              (draw.rs), redaction (scrub.rs), text in any installed font and script
+              (writing.rs: font list, shaping, subset embedding), duplicating, inserting, cropping, edit history with re-editing,
               undo, incremental and full save, saving pages as a new file);
               runs in process or in a separate crash-safe process (bin: pe-render-host)
   pe-sign     certificate signing (PAdES, PKCS#12) and signature checking, in pure Rust
@@ -341,11 +353,12 @@ crates/
   pe-shrink   makes scanned PDFs smaller: finds each picture's shown size, resamples and
               stores it as JPEG or CCITT G4 (lopdf, image, fax; no engine or GUI dependency)
   pe-cli      command-line tool: info, render, text, search, fields, edit (including
-              drawing and stamps), sign, verify, ocr, redact, compress, sample PDFs
+              drawing, stamps and text in any script), fonts, sign, verify, ocr, redact,
+              compress, sample PDFs
   pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
               pane, app/sign.rs the signature maker, app/certsign.rs certificate signing
               and the signature list, app/shrink.rs the Compress dialog, app/ocr.rs
-              the Make searchable dialog,
+              the Make searchable dialog, fontpick.rs the searchable font list,
               open_requests.rs takes files from the command line and Finder, place.rs
               moves and sizes a picture, signature or stamp on the page, sketch.rs
               draws strokes and shapes with the Draw tool, history.rs describes and
@@ -478,7 +491,10 @@ changes the first piece of text containing OLD and warns about letters the file'
 the font lacks. `--paragraph OLD=>NEW` does the same for the first paragraph containing OLD
 and rewraps it. Positions are in points from the top-left corner of the page as shown.
 `--add-text PAGE:X,Y:TEXT` writes 12 pt Helvetica in black, X,Y being the top-left of the
-first line. `--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]` copies an area (shape `rect`,
+first line; `--text-size PT` and `--text-color RRGGBB` change that and `--font NAME` uses an
+installed font. Text with letters Helvetica lacks is set in an installed font that has them
+(the command says which). `pe-cli fonts` lists installed fonts and their scripts; `pe-cli
+fonts TEXT` lists only those that can write TEXT. `--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]` copies an area (shape `rect`,
 `round` or `oval`) to DX,DY, at a new size if given. `--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]`
 covers an area with background taken from one or more patches (a smaller patch repeats to
 fill the area) and removes what was underneath; `--smooth PT` sets the blending. `--add-image PAGE:X,Y,W[,H]:FILE`
@@ -638,5 +654,7 @@ p12-keystore (MIT or Apache-2.0). Shrinking uses image (MIT or Apache-2.0) and f
 Searchable scans use pure-onnx-ocr (Apache-2.0), tract (MIT or Apache-2.0) and PaddleOCR's
 PP-OCRv4 detection and recognition models with their character list (Apache-2.0), taken
 from the RapidOCR package (Apache-2.0); see `crates/pe-ocr/models/README.md`.
+Text in other scripts uses HarfRust (MIT) for shaping, ttf-parser and unicode-bidi (MIT or
+Apache-2.0); fonts come from the user's computer and are embedded as their licences allow.
 Usage counts are sent with ureq (MIT or Apache-2.0), rustls (Apache-2.0, ISC or MIT), ring
 (Apache-2.0 and ISC) and webpki-roots (CDLA-Permissive-2.0).

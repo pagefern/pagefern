@@ -12,6 +12,8 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 ttf-parser = "0.25"
+harfrust = "0.15"
+unicode-bidi = "0.3"
 pdfium-render = { version = "0.9.7", default-features = false, features = ["pdfium_latest", "image_latest", "thread_safe"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 anyhow = "1"

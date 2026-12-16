@@ -37,6 +37,7 @@ pub mod patch;
 pub mod smart;
 pub mod stamp;
 pub mod testpdf;
+pub mod writing;
 
 pub use host::{HOST_FLAG, HostExe, run_host_if_requested};
 pub use library::{PDFIUM_ENV_VAR, find_pdfium_library};
@@ -275,8 +276,20 @@ pub enum EditOp {
     ReplaceText { page: usize, index: usize, text: String },
     /// Adds new text whose first line's top-left corner is at `(x, y)`.
     /// Each line of `text` becomes its own line on the page, 1.2 × `size`
-    /// apart. The standard fonts cover Western European letters only.
-    AddText { page: usize, x: f32, y: f32, text: String, font: StdFont, size: f32, color: [u8; 3] },
+    /// apart. The standard fonts cover Western European letters only;
+    /// `face`, when set, is an installed font used in their place, for any
+    /// script (see [`writing`]).
+    AddText {
+        page: usize,
+        x: f32,
+        y: f32,
+        text: String,
+        font: StdFont,
+        size: f32,
+        color: [u8; 3],
+        #[serde(default)]
+        face: Option<smart::FontSource>,
+    },
     /// Replaces a paragraph (the text objects in `indices`, as listed by
     /// [`RenderService::page_paragraphs`]) with `text`, set in the first
     /// object's font, size, colour and direction, wrapped to the paragraph's

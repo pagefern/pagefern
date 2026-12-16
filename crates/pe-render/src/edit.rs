@@ -475,9 +475,12 @@ impl<'a> Session<'a> {
                 let ok = unsafe { b.FPDFText_SetText(obj, wide.as_ptr()) != 0 && b.FPDFPage_GenerateContent(p) != 0 };
                 if ok { Ok(()) } else { Err(RenderError::Pdfium("could not change the text".into())) }
             }),
-            EditOp::AddText { page, x, y, text, font, size, color } => {
+            EditOp::AddText { page, x, y, text, font, size, color, face } => {
                 let doc = self.raw;
-                self.with_page(*page, |p| add_text(b, doc, p, (*x, *y), text, *font, *size, *color))
+                match face {
+                    Some(face) => self.with_page(*page, |p| add_font_text(b, doc, p, (*x, *y), text, face, *size, *color)),
+                    None => self.with_page(*page, |p| add_text(b, doc, p, (*x, *y), text, *font, *size, *color)),
+                }
             }
             EditOp::ReplaceParagraph { page, indices, text } => {
                 let doc = self.raw;
@@ -675,6 +678,33 @@ fn add_text(
     }
     unsafe { b.FPDFFont_Close(f) };
     result?;
+    if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
+        return Err(RenderError::Pdfium("could not write the page".into()));
+    }
+    Ok(())
+}
+
+/// [`EditOp::AddText`] in an installed font: shaped for its script and
+/// written as real text with the font embedded (see [`crate::writing`]).
+#[allow(clippy::too_many_arguments)]
+fn add_font_text(
+    b: &dyn PdfiumLibraryBindings,
+    doc: FPDF_DOCUMENT,
+    p: FPDF_PAGE,
+    (x, y): (f32, f32),
+    text: &str,
+    face: &crate::smart::FontSource,
+    size: f32,
+    color: [u8; 3],
+) -> Result<()> {
+    if !(1.0..=500.0).contains(&size) {
+        return Err(RenderError::Pdfium("text size must be between 1 and 500 points".into()));
+    }
+    if text.trim().is_empty() {
+        return Err(RenderError::Pdfium("there is no text to add".into()));
+    }
+    let t = crate::writing::typeset(face, text, size)?;
+    crate::writing::place(b, doc, p, &t, color, (x, y), 1.0)?;
     if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
         return Err(RenderError::Pdfium("could not write the page".into()));
     }

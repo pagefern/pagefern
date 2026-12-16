@@ -158,7 +158,7 @@ mod tests {
     fn a_click_finds_the_newest_change_under_it() {
         let h = vec![
             cover(100.0),
-            EditOp::AddText { page: 0, x: 120.0, y: 100.0, text: "Hi there".into(), font: StdFont::Sans, size: 12.0, color: [0; 3] },
+            EditOp::AddText { page: 0, x: 120.0, y: 100.0, text: "Hi there".into(), font: StdFont::Sans, size: 12.0, color: [0; 3], face: None },
             EditOp::RotatePage { page: 0, quarter_turns: 1 },
         ];
         assert_eq!(hit(&h, 0, 125.0, 105.0), Some(1), "the text is newer and on top");

@@ -49,8 +49,12 @@
       status: available
       highlight: true
     - title: Add text anywhere
-      text: Click where text should go, type, and pick one of the standard PDF fonts, a size and a colour, with a live preview on the page.
+      text: Click where text should go, type, and pick a standard PDF font or any font installed on your computer, a size and a colour, with a live preview on the page.
       status: available
+    - title: Any language, including Indian scripts
+      text: Add text and stamps in Hindi, Marathi, Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Sinhala, Thai, Arabic, Hebrew, Chinese, Japanese, Korean, Greek and Russian. Letters are joined and reordered the way the script needs, the font is embedded, and the words stay searchable and copyable in every reader. Search the font list by name or script, or just type and a font that has the letters is picked.
+      status: available
+      highlight: true
     - title: Fill in forms
       text: Fillable fields are tinted so you can see them. Type in text fields, tick check boxes and radio buttons, and pick from lists; every reader then shows the new values.
       status: available
@@ -133,15 +137,8 @@
       text: Licensed MIT or Apache-2.0. Read, build and change every line.
       status: available
     - title: Command-line companion
-      text: Inspect, render, extract text, search, list form fields, apply edits, draw and stamp, redact, sign, check signatures, make scans searchable and shrink them from scripts with the bundled command-line tool.
+      text: Inspect, render, extract text, search, list form fields and installed fonts, apply edits in any script, draw and stamp, redact, sign, check signatures, make scans searchable and shrink them from scripts with the bundled command-line tool.
       status: available
     - title: Windows, macOS and Linux
       text: Native builds for Intel, AMD and ARM machines, including Apple silicon.
       status: available
-
-- group: Coming soon
-  id: next
-  items:
-    - title: More fonts and scripts
-      text: New text in any installed font, including Indian and other non-Latin scripts.
-      status: coming-soon

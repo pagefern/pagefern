@@ -7,6 +7,7 @@
 
 mod app;
 mod area;
+mod fontpick;
 mod history;
 mod open_requests;
 mod place;

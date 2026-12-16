@@ -6,7 +6,7 @@ use pe_render::{EditOp, HostExe, RenderError, RenderService, SaveMode, StdFont};
 use std::path::PathBuf;
 
 fn add_text(text: &str, y: f32) -> EditOp {
-    EditOp::AddText { page: 0, x: 72.0, y, text: text.into(), font: StdFont::Sans, size: 14.0, color: [0, 0, 0] }
+    EditOp::AddText { page: 0, x: 72.0, y, text: text.into(), font: StdFont::Sans, size: 14.0, color: [0, 0, 0], face: None }
 }
 
 fn has(svc: &RenderService, doc: pe_render::DocId, q: &str) -> bool {
