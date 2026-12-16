@@ -18,6 +18,10 @@ const RECENT_KEY: &str = "recent-files";
 const PANE_KEY: &str = "edit-pane";
 const SIDEBAR_KEY: &str = "sidebar";
 const SIGN_KEY: &str = "saved-signatures";
+/// Which version of the Terms of Use was accepted, and when.
+const TERMS_KEY: &str = "terms-accepted";
+/// The random install number sent with usage counts (see usage.rs).
+const INSTALL_KEY: &str = "install-id";
 
 /// Starts the PDF engine in its own process, so a file that crashes PDFium
 /// does not take the app down. `PDFEDITOR_IN_PROCESS=1` runs it in the app
@@ -151,6 +155,15 @@ pub struct PdfEditorApp {
     /// The edit pane on the right is open.
     edit_pane: bool,
     page_pane: pane::PagePane,
+    /// The Terms of Use the person agreed to; until it is the current
+    /// version, the window shows only the terms.
+    terms: crate::terms::Accepted,
+    install_id: String,
+    usage: crate::usage::Usage,
+    /// The About window is open.
+    about: bool,
+    /// The Terms of Use window (opened from About) is open.
+    terms_window: bool,
 }
 
 const SC_OPEN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
@@ -181,6 +194,20 @@ impl PdfEditorApp {
         crate::theme::install(&cc.egui_ctx);
         let svc = start_engine();
         let recent = cc.storage.and_then(|s| eframe::get_value::<RecentFiles>(s, RECENT_KEY)).unwrap_or_default();
+        let terms = cc.storage.and_then(|s| eframe::get_value::<crate::terms::Accepted>(s, TERMS_KEY)).unwrap_or_default();
+        let install_id = cc
+            .storage
+            .and_then(|s| eframe::get_value::<String>(s, INSTALL_KEY))
+            .filter(|id| !id.is_empty())
+            .unwrap_or_else(crate::usage::new_install_id);
+        // Nothing is counted until the current terms are accepted.
+        let usage = if terms.current() {
+            let mut u = crate::usage::Usage::start(&install_id);
+            u.app_start();
+            u
+        } else {
+            crate::usage::Usage::off()
+        };
         Self {
             svc,
             viewer: None,
@@ -207,6 +234,11 @@ impl PdfEditorApp {
                 sign: sign::SignPanel::with_saved(cc.storage.and_then(|s| eframe::get_value::<sign::SavedMarks>(s, SIGN_KEY)).unwrap_or_default()),
                 ..Default::default()
             },
+            terms,
+            install_id,
+            usage,
+            about: false,
+            terms_window: false,
         }
     }
 
@@ -733,10 +765,32 @@ impl eframe::App for PdfEditorApp {
         eframe::set_value(storage, PANE_KEY, &self.edit_pane);
         eframe::set_value(storage, SIDEBAR_KEY, &self.sidebar);
         eframe::set_value(storage, SIGN_KEY, &self.page_pane.sign.saved);
+        eframe::set_value(storage, TERMS_KEY, &self.terms);
+        eframe::set_value(storage, INSTALL_KEY, &self.install_id);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+
+        // The Terms of Use come first: nothing else is shown (and files from
+        // the command line wait) until they are accepted.
+        if !self.terms.current() {
+            match crate::terms::gate(ui, !self.terms.version.is_empty()) {
+                Some(crate::terms::Choice::Agree) => {
+                    self.terms = crate::terms::Accepted::now();
+                    if let Some(storage) = frame.storage_mut() {
+                        eframe::set_value(storage, TERMS_KEY, &self.terms);
+                        eframe::set_value(storage, INSTALL_KEY, &self.install_id);
+                        storage.flush();
+                    }
+                    self.usage = crate::usage::Usage::start(&self.install_id);
+                    self.usage.app_start();
+                }
+                Some(crate::terms::Choice::Quit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                None => {}
+            }
+            return;
+        }
 
         // Files from the command line or, on macOS, from Finder. Pagefern
         // shows one document at a time, so the first one opens.
@@ -875,6 +929,8 @@ impl eframe::App for PdfEditorApp {
         self.cert_dialog(&ctx);
         self.shrink_dialog(&ctx);
         self.confirm_dialog(&ctx);
+        self.about_window(&ctx);
+        self.count_usage();
     }
 }
 

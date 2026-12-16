@@ -29,11 +29,11 @@ open(dst, "w", encoding="utf-8").write(text)
 PY
 }
 
-# Copies the licence files of the project and of PDFium into $1.
+# Copies the licence files and Terms of Use of the project, and PDFium's licences, into $1.
 copy_licences() {
   local dest="$1" repo="$2" pdfium="$3"
   mkdir -p "$dest/pdfium"
-  for f in LICENSE LICENSE-MIT LICENSE-APACHE COPYING; do
+  for f in LICENSE LICENSE-MIT LICENSE-APACHE COPYING TERMS.md; do
     [[ -f "$repo/$f" ]] && cp "$repo/$f" "$dest/"
   done
   [[ -f "$pdfium/LICENSE" ]] && cp "$pdfium/LICENSE" "$dest/pdfium/"

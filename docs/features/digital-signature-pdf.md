@@ -39,7 +39,7 @@ faq:
   - q: Can I edit the file after signing it?
     a: Yes. Saving appends your changes to the end of the file, so the signature stays valid for the version it signed. Checking the file afterwards shows that it was added to after signing.
   - q: Does my certificate or password leave my computer?
-    a: No. The app makes no network connections. The password is used to open the certificate and is not kept, and the certificate is not saved anywhere by the app.
+    a: No. The certificate, its password and your document are never sent anywhere. The password is used to open the certificate and is not kept, and the certificate is not saved anywhere by the app.
   - q: Can I sign from the command line?
     a: "Yes: pe-cli sign in.pdf out.pdf --p12 cert.p12 signs a file, and pe-cli verify file.pdf lists its signatures and exits with an error when one no longer matches."
 related:

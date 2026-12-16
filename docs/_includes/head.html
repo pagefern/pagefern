@@ -34,3 +34,13 @@
   "author": { "@type": "Organization", "name": {{ site.author | jsonify }}, "url": {{ site.repository_url | jsonify }} }
 }
 </script>
+{%- assign ga_id = site.google_analytics | default: "" | strip -%}
+{%- if ga_id != "" and ga_id contains "G-" and ga_id != "G-XXXXXXXXXX" %}
+<script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_id | uri_escape }}"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', {{ ga_id | jsonify }});
+</script>
+{%- endif %}

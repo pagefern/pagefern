@@ -40,7 +40,7 @@ New-Item -ItemType Directory -Force -Path $Stage, (Join-Path $Stage "licences\pd
 Copy-Item (Join-Path $BinDir $AppExe) $Stage
 Copy-Item (Join-Path $BinDir $CliExe) $Stage
 Copy-Item (Join-Path $Pdfium "bin\pdfium.dll") $Stage
-foreach ($f in "LICENSE", "LICENSE-MIT", "LICENSE-APACHE", "README.md") {
+foreach ($f in "LICENSE", "LICENSE-MIT", "LICENSE-APACHE", "README.md", "TERMS.md") {
   $src = Join-Path $Root $f
   if (Test-Path $src) { Copy-Item $src (Join-Path $Stage "licences") }
 }

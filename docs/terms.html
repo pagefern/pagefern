@@ -1,0 +1,27 @@
+---
+title: Terms of Use
+description: >-
+  The terms for using Pagefern: no warranty, no liability, your documents are not
+  protected or checked, no forged documents, and the anonymous usage counts the app sends.
+permalink: /terms/
+---
+<section class="page-head">
+  <div class="wrap">
+    <h1>Terms of Use</h1>
+    <p class="lede">The desktop app shows these terms the first time it starts and can't be used until
+      you agree. They are also in the source code as
+      <a href="{{ site.repository_url }}/blob/main/TERMS.md">TERMS.md</a>.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap prose">
+{%- capture terms %}{% include terms.md %}{% endcapture %}
+{{ terms | remove_first: "# Pagefern Terms of Use" | markdownify }}
+
+<h2>This website</h2>
+<p>This website counts visits with Google Analytics, which sets cookies in your browser and sends
+  Google the pages you open, your browser and screen size, and your network (IP) address. Google's own
+  terms and privacy policy cover how Google handles that data. The website collects nothing else.</p>
+  </div>
+</section>

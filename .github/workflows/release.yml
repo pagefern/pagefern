@@ -20,6 +20,11 @@
 #   MACOS_SIGN_IDENTITY           e.g. "Developer ID Application: Jane Doe (TEAMID)"
 #   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD  notarisation (app-specific password)
 #   WINDOWS_CERTIFICATE_PFX_BASE64, WINDOWS_CERTIFICATE_PASSWORD  code signing .pfx
+#
+# Anonymous usage counts in the desktop app (crates/pe-app/src/usage.rs).
+# With these unset, the app is built to send nothing:
+#   PAGEFERN_GA_MEASUREMENT_ID  Google Analytics 4 measurement ID, G-...
+#   PAGEFERN_GA_API_SECRET      that data stream's Measurement Protocol API secret
 name: Release
 
 on:
@@ -42,6 +47,9 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # Built into pe-app at compile time; empty when the secrets aren't set.
+  PAGEFERN_GA_MEASUREMENT_ID: ${{ secrets.PAGEFERN_GA_MEASUREMENT_ID }}
+  PAGEFERN_GA_API_SECRET: ${{ secrets.PAGEFERN_GA_API_SECRET }}
 
 jobs:
   meta:

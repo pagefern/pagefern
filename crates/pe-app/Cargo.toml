@@ -32,3 +32,15 @@ egui-phosphor.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.5.2"
 objc2-foundation = { version = "0.2.2", features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSNotification", "NSString", "NSURL"] }
+
+# HTTPS for the anonymous usage counts (src/usage.rs): Windows and macOS use
+# the system's TLS (SChannel, Security.framework) and root certificates, so
+# nothing needs a C compiler there (ring would need clang on Windows ARM64).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+ureq = { workspace = true, features = ["native-tls-no-default"] }
+
+# Linux uses rustls with ring and the Mozilla root certificates, so it
+# doesn't depend on the system's OpenSSL version.
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+ureq = { workspace = true, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls.workspace = true

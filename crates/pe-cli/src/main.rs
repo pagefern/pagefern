@@ -21,7 +21,12 @@
 //! pe-cli verify <file.pdf>
 //! pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw]
 //!               [--dpi N] [--quality Q]
+//! pe-cli terms
 //! ```
+//!
+//! Using pe-cli means agreeing to the Pagefern Terms of Use (TERMS.md);
+//! `terms` prints them, and the first run prints a short notice about them.
+//! pe-cli sends no usage counts and makes no network connections.
 //!
 //! `sign` adds a certificate signature (PAdES, `ETSI.CAdES.detached`) with
 //! the key and certificates in a PKCS#12 file, as an incremental update.
@@ -76,7 +81,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -130,9 +135,59 @@ fn parse_pages(spec: &str, count: usize) -> Result<Vec<usize>> {
     Ok(out)
 }
 
+/// The Terms of Use, as shipped (the same file the desktop app shows).
+const TERMS: &str = include_str!("../../../TERMS.md");
+/// Keep in step with the "Version" line in TERMS.md and `terms::VERSION` in
+/// pe-app.
+const TERMS_VERSION: &str = "2026-12-16";
+const TERMS_URL: &str = "https://pagefern.github.io/pagefern/terms/";
+
+/// Where pe-cli remembers that it showed the terms notice.
+fn terms_marker() -> Option<PathBuf> {
+    let base = if cfg!(windows) {
+        std::env::var_os("APPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+    }?;
+    Some(base.join("pdfeditor").join("pe-cli-terms"))
+}
+
+/// Prints a short notice about the Terms of Use, once per terms version.
+fn terms_notice(print_anyway: bool) {
+    let marker = terms_marker();
+    let seen = marker.as_ref().and_then(|m| std::fs::read_to_string(m).ok()).is_some_and(|v| v.trim() == TERMS_VERSION);
+    if seen && !print_anyway {
+        return;
+    }
+    if !print_anyway {
+        eprintln!(
+            "Using pe-cli means agreeing to the Pagefern Terms of Use (version {TERMS_VERSION}): the software comes with no warranty \
+             and no liability, it does not protect or check your documents, and you must not use it to forge or fake \
+             documents or signatures. Read them with `pe-cli terms` or at {TERMS_URL}. (Shown once.)\n"
+        );
+    }
+    if let Some(m) = marker {
+        if let Some(dir) = m.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(m, TERMS_VERSION);
+    }
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     let Some(cmd) = args.positional.first().map(String::as_str) else { usage() };
+    if cmd == "terms" {
+        print!("{TERMS}");
+        terms_notice(true);
+        return Ok(());
+    }
+    terms_notice(false);
 
     if cmd == "sample" {
         let out = args.positional.get(1).unwrap_or_else(|| usage());
@@ -645,6 +700,11 @@ fn verify_cmd(args: &Args) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn terms_version_matches_the_text() {
+        assert!(super::TERMS.contains(&format!("Version {}", super::TERMS_VERSION)));
+    }
+
     use super::parse_pages;
 
     #[test]

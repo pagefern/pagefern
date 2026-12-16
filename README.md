@@ -8,8 +8,8 @@
 Edit the existing text in a PDF, fill in PDF forms, add pictures and sign PDFs, highlight
 and annotate, rearrange, rotate, crop and delete pages, and cover or remove content, even on
 scanned PDFs. Every change can be undone. It runs offline on **Windows, macOS and Linux**,
-with no account, no subscription, no ads and no tracking, which makes it a lightweight
-open source alternative to Adobe Acrobat Reader for everyday PDF work.
+with no account, no subscription and no ads, and it never uploads your documents, which makes
+it a lightweight open source alternative to Adobe Acrobat Reader for everyday PDF work.
 
 - **Website:** https://pagefern.github.io/pagefern/
 - **Download** for Windows, macOS and Linux: https://pagefern.github.io/pagefern/download/
@@ -51,7 +51,9 @@ that build the next features.
 - **Safe saving:** changes are appended to the file, so existing digital signatures stay
   valid, and a failed save never damages your document
 - **Unlimited undo** and an edit history where any earlier change can be reopened and changed
-- **Private and offline:** the app makes no network connections of its own
+- **Offline, no upload:** documents are opened, edited and saved on your computer. The desktop
+  app sends anonymous usage counts to Google Analytics (see [Usage counts](#usage-counts) and the
+  [Terms of Use](TERMS.md))
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms,
   apply edits, sign, check signatures and compress scans
 
@@ -320,6 +322,17 @@ package and how to build one locally. The website in `docs/` is published by
 GitHub Actions. When a feature lands, change its entry in `docs/_data/features.yml` to
 `status: available`.
 
+Analytics keys (all optional; without them nothing is counted):
+
+- **Website:** put the Google Analytics 4 measurement ID of a web data stream (`G-...`) in
+  `google_analytics` in `docs/_config.yml`. While it is the placeholder `G-XXXXXXXXXX`, the
+  site loads no analytics script.
+- **Desktop app:** add two repository secrets under Settings > Secrets and variables >
+  Actions: `PAGEFERN_GA_MEASUREMENT_ID` (the data stream's `G-...` ID) and
+  `PAGEFERN_GA_API_SECRET` (the stream's Measurement Protocol API secret). The release
+  workflow builds them into the app. To try it locally, set the same two environment
+  variables before `cargo build`.
+
 ## Building and running
 
 You need Rust 1.95 or later (edition 2024). Install it from <https://rustup.rs>. The
@@ -440,6 +453,9 @@ cargo run --release -p pe-cli -- compress scan.pdf small.pdf --preset balanced -
 auto|keep|grey|bw` and, to override the preset, `--dpi N` and `--quality 1-100`. It prints
 the sizes before and after, and writes nothing when the file can't be made smaller.
 
+`pe-cli terms` prints the Terms of Use. The first time pe-cli runs, it prints a short notice
+about them on stderr. pe-cli sends no usage counts.
+
 ## Tests
 
 ```bash
@@ -485,6 +501,34 @@ To run real-world files through the renderer, put them in a folder and run:
 PE_CORPUS_DIR=/path/to/pdfs cargo test -p pe-render --test corpus -- --nocapture
 ```
 
+## Terms of Use
+
+The desktop app shows the [Terms of Use](TERMS.md) the first time it starts, and again when
+they change; it can't be used until you agree. They say, in short: the software comes with no
+warranty or guarantee of any kind and no liability; it does not protect, secure or check your
+documents, and edits, redactions and signatures made with it may not be legally valid; you use
+it at your sole discretion and are solely responsible for that use; and you must not use it to
+forge, falsify or fake documents or signatures, or for anything unlawful. The About button (the
+ⓘ in the toolbar) shows them again. `pe-cli` prints a short notice about them on its first run,
+and `pe-cli terms` prints them in full. When you change `TERMS.md`, update its Version line,
+`terms::VERSION` in `crates/pe-app/src/terms.rs` and `TERMS_VERSION` in `crates/pe-cli/src/main.rs`,
+and copy it to `docs/_includes/terms.md` (tests check all of this).
+
+## Usage counts
+
+The desktop app sends anonymous usage counts to Google Analytics 4 (`crates/pe-app/src/usage.rs`),
+starting once the Terms of Use are accepted. They can't be turned off in the app. Each count holds:
+
+- a random install number made on first run (not linked to a name, email address or account)
+- the event: the app started, a tool was picked (such as Smart text), or a page action or
+  dialog was opened (such as Rotate, Compress or Print), each at most once per session
+- the app version, the operating system, the processor type and a session number
+
+File names, paths, document contents, typed text, pictures, signatures, certificates and
+passwords are never sent. Counts go from a background thread with a short timeout and are
+dropped silently when there is no connection, so the app never waits for them. `pe-cli` sends
+nothing, and a build without the analytics keys (any local build or fork) sends nothing.
+
 ## Support Pagefern
 
 Pagefern is free and will stay free. If it saves you time, you can
@@ -510,3 +554,5 @@ bincode 1.3 is MIT. The icons are Phosphor Icons (MIT), bundled through egui-pho
 (MIT or Apache-2.0). Certificate signing uses lopdf (MIT), the RustCrypto crates (cms,
 x509-cert, der, spki, pkcs8, rsa, p256, p384, sha1, sha2: MIT or Apache-2.0) and
 p12-keystore (MIT or Apache-2.0). Shrinking uses image (MIT or Apache-2.0) and fax (MIT).
+Usage counts are sent with ureq (MIT or Apache-2.0), rustls (Apache-2.0, ISC or MIT), ring
+(Apache-2.0 and ISC) and webpki-roots (CDLA-Permissive-2.0).

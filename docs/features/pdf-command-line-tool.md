@@ -8,7 +8,7 @@ description: >-
   compress PDFs from scripts with the bundled command-line tool. Free and open source for Windows,
   macOS and Linux.
 permalink: /features/pdf-command-line-tool/
-eyebrow: Private and open
+eyebrow: Offline and open
 h1: A PDF command-line tool for scripts
 crumb: Command-line tool
 lede: >-

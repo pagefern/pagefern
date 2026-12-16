@@ -114,8 +114,8 @@
 - group: Private and open
   id: open
   items:
-    - title: No account, no tracking
-      text: The app makes no network connections of its own. Your files never leave your computer.
+    - title: No account, no upload
+      text: Your files are opened, edited and saved on your computer and never uploaded. The app sends only anonymous usage counts (version, system type and which tools are used).
       status: available
     - title: Open source
       text: Licensed MIT or Apache-2.0. Read, build and change every line.

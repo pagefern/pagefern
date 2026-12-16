@@ -37,7 +37,7 @@ faq:
   - q: What happens to digital signatures?
     a: The smaller copy is a new file, so signatures in it no longer hold. The app warns you first; sign the smaller copy again if you need a signature.
   - q: Are my files uploaded anywhere?
-    a: No. Everything runs on your computer and the app makes no network connections.
+    a: No. Compressing runs on your computer and your files are never uploaded. The app sends only anonymous usage counts, such as that Compress was used.
 related:
   - /features/edit-scanned-pdf/
   - /features/save-signed-pdf/

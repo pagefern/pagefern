@@ -27,6 +27,15 @@ repository root (macOS sed shown; on Linux drop the `''`):
     grep -rl ysaakpr README.md docs/_config.yml .github/FUNDING.yml \
       | xargs sed -i '' 's/ysaakpr/new-name/g'
 
+## Analytics and the Terms page
+
+Set `google_analytics` in `_config.yml` to the Google Analytics 4 measurement ID of a web
+data stream (`G-...`). While it is empty or the placeholder `G-XXXXXXXXXX`, `head.html` adds
+no analytics script. The Terms page (`terms.html`, linked from the footer) shows
+`_includes/terms.md`, a copy of `TERMS.md` at the root of the repository; a pe-app test fails
+if the two differ. Its last section describes the website's own analytics: keep it true if the
+site's tracking changes.
+
 ## When a feature lands
 
 All feature text comes from `_data/features.yml`: the home page highlights,

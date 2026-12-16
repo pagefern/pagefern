@@ -31,7 +31,7 @@ faq:
   - q: Does extracting pages change the original file?
     a: No. Save pages as a new PDF writes a separate file and leaves the document you have open as it is.
   - q: Are my files uploaded to merge them?
-    a: No. Everything happens on your computer; the app makes no network connections of its own.
+    a: No. Everything happens on your computer and your files are never uploaded.
 related:
   - /features/organize-pdf-pages/
   - /features/private-offline-pdf-editor/
@@ -57,8 +57,8 @@ Choose the pages you need, such as a single chapter, the pages that need a signa
 one invoice from a batch, and save them as a new PDF. The document you have open stays as
 it is, so you can save several parts one after another.
 
-## Private by design
+## No upload
 
 Online PDF mergers ask you to upload your documents. {{ site.product_name }} merges and splits on
 your own computer, with no account and no upload. Read more about
-[privacy]({{ '/features/private-offline-pdf-editor/' | relative_url }}).
+[what stays on your computer]({{ '/features/private-offline-pdf-editor/' | relative_url }}).

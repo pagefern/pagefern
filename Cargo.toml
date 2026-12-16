@@ -41,6 +41,11 @@ p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 p384 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 p12-keystore = "0.1.3"
 fax = "0.2"
+# Anonymous usage counts (pe-app/src/usage.rs) are sent with ureq. pe-app
+# picks its TLS per platform: the system's own on Windows and macOS (nothing
+# to compile), rustls with ring on Linux.
+ureq = { version = "3", default-features = false }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 
 # Picture work (decoding, resampling, JPEG and fax encoding) is slow without
 # optimisation; keep debug builds and `cargo test` quick.

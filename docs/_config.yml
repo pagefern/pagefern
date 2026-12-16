@@ -21,6 +21,11 @@ license: MIT OR Apache-2.0
 # Leave it empty to hide the site's donation links.
 buymeacoffee: ysaakpr
 
+# Google Analytics 4 measurement ID for this website (Admin > Data streams >
+# the web stream > Measurement ID, it starts with G-). While it is empty or
+# still the placeholder, the site loads no analytics at all.
+google_analytics: G-XXXXXXXXXX
+
 # Filled in by .github/workflows/pages.yml from the latest GitHub release
 latest_version: ""
 

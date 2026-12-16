@@ -33,7 +33,7 @@ faq:
   - q: Will my signature look blurry when printed?
     a: Drawn and typed signatures are stored as vector ink, so they stay sharp at any zoom and print size. A photo of a signature is stored as a picture with its paper made see-through.
   - q: Does signing send my document anywhere?
-    a: No. The app makes no network connections of its own, so the document and your signature stay on your computer.
+    a: No. The document and your signature stay on your computer and are never uploaded.
   - q: Can I sign a PDF that someone already signed digitally?
     a: Yes. Saving appends your changes and leaves the signed bytes untouched, so the existing digital signature stays valid for the part that was signed.
 related:

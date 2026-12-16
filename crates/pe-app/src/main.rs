@@ -12,6 +12,8 @@ mod open_requests;
 mod place;
 mod theme;
 mod print;
+mod terms;
+mod usage;
 mod viewer;
 
 /// The product name shown in the title bar.

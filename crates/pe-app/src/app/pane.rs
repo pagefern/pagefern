@@ -362,6 +362,27 @@ impl PdfEditorApp {
         pp.had_selection = has_sel;
     }
 
+    /// Counts the tool or page action that has the pane, and the Compress
+    /// and certificate dialogs, by name only (see usage.rs). Each name is
+    /// sent at most once a session.
+    pub(super) fn count_usage(&mut self) {
+        if let Some(t) = self.page_pane.open_tool {
+            self.usage.tool(tool_info(t).1);
+        }
+        if let Some(pa) = self.page_pane.page_action {
+            self.usage.action(page_entry_info(PageEntry::Detail(pa)).1);
+        }
+        if self.shrink.open {
+            self.usage.action(page_entry_info(PageEntry::Shrink).1);
+        }
+        if self.cert.open {
+            self.usage.action(page_entry_info(PageEntry::Certificate).1);
+        }
+        if self.print_ui.is_some() {
+            self.usage.action("Print");
+        }
+    }
+
     /// Opens `tool` and gives it the pane.
     fn open_tool(&mut self, tool: Tool) {
         if let Some(v) = self.viewer.as_mut() {

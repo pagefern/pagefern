@@ -115,6 +115,9 @@ impl PdfEditorApp {
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 theme::theme_button(ui);
+                if theme::icon_button(ui, icon::INFO, "About Pagefern, and the Terms of Use").clicked() {
+                    self.about = true;
+                }
                 if self.viewer.is_none() {
                     return;
                 }
@@ -449,6 +452,79 @@ fn gap(ui: &mut egui::Ui) {
     ui.add_space(space::XS);
     ui.add(egui::Separator::default().vertical().spacing(space::S));
     ui.add_space(space::XS);
+}
+
+/// The website and the source code, for the About window.
+const SITE_URL: &str = "https://pagefern.github.io/pagefern/";
+const SOURCE_URL: &str = "https://github.com/pagefern/pagefern";
+
+impl PdfEditorApp {
+    /// The About window, and the Terms of Use opened from it.
+    pub(super) fn about_window(&mut self, ctx: &egui::Context) {
+        if self.terms_window {
+            let modal = egui::Modal::new(egui::Id::unique("terms-window")).show(ctx, |ui| {
+                ui.set_width(620.0);
+                ui.heading("Terms of Use");
+                ui.label(
+                    RichText::new(format!("Version {}. You agreed to them on {}.", crate::terms::VERSION, self.terms.date))
+                        .small()
+                        .weak(),
+                );
+                ui.add_space(space::S);
+                egui::ScrollArea::vertical().max_height((ctx.content_rect().height() - 200.0).max(160.0)).show(ui, |ui| {
+                    // Clear of the scroll bar.
+                    ui.set_width(ui.available_width() - 12.0);
+                    crate::terms::show_text(ui);
+                });
+                ui.add_space(space::S);
+                ui.separator();
+                if ui.button("Close").clicked() {
+                    self.terms_window = false;
+                }
+            });
+            if modal.should_close() {
+                self.terms_window = false;
+            }
+            return;
+        }
+        if !self.about {
+            return;
+        }
+        let mut close = false;
+        let modal = egui::Modal::new(egui::Id::unique("about")).show(ctx, |ui| {
+            ui.set_width(420.0);
+            ui.heading(crate::PRODUCT_NAME);
+            ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).weak());
+            ui.add_space(space::S);
+            ui.label("A free, open source PDF viewer and editor, licensed MIT or Apache 2.0. Written by AI agents, directed by a human maintainer.");
+            ui.add_space(space::S);
+            ui.horizontal(|ui| {
+                ui.hyperlink_to("Website", SITE_URL);
+                ui.label("·");
+                ui.hyperlink_to("Source code", SOURCE_URL);
+            });
+            ui.add_space(space::M);
+            ui.label(RichText::new("Usage counts").strong());
+            let counts = if crate::usage::keys().is_some() {
+                "This app sends anonymous usage counts to Google Analytics: that it started, its version, your system type and the names of the tools you use. Never file names, paths, document contents or anything you type. Section 6 of the Terms of Use has the details."
+            } else {
+                "This copy of the app was built without an analytics key, so it sends no usage counts."
+            };
+            ui.label(RichText::new(counts).small());
+            ui.add_space(space::M);
+            ui.horizontal(|ui| {
+                if ui.button("Read the Terms of Use").clicked() {
+                    self.terms_window = true;
+                }
+                if ui.button("Close").clicked() {
+                    close = true;
+                }
+            });
+        });
+        if close || modal.should_close() {
+            self.about = false;
+        }
+    }
 }
 
 #[cfg(test)]

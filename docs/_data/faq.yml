@@ -7,7 +7,7 @@
 - q: Is it affiliated with Adobe?
   a: No. It is an independent open source project, not affiliated with, endorsed by or sponsored by Adobe. It reads and writes standard PDF files (ISO 32000), so it works alongside any other PDF software.
 - q: Does it send my files anywhere?
-  a: No. The app makes no network connections of its own; your documents stay on your computer.
+  a: No. Your documents stay on your computer. The desktop app does send anonymous usage counts to Google Analytics (its version, your system type and which tools are used, never file names or contents), as the Terms of Use explain.
 - q: Can I edit the existing text in a PDF?
   a: Yes. Click a line or paragraph and retype it; it keeps the original font, size and colour and rewraps to the paragraph's width. If the file's embedded font lacks a letter you typed, the app tells you before you keep the change.
 - q: Can it sign PDFs?
