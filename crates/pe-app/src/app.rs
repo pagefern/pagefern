@@ -7,6 +7,7 @@ use pe_core::{FitMode, RecentFiles, Zoom};
 use pe_render::{DocId, DocInfo, EditOp, EditState, HostExe, MarkupKind, RenderError, RenderService, SaveMode};
 use std::path::PathBuf;
 
+mod certsign;
 mod pane;
 mod shell;
 mod sign;
@@ -53,6 +54,7 @@ struct PrintUi {
 enum SideTab {
     Thumbnails,
     Outline,
+    Signatures,
 }
 
 struct NotePrompt {
@@ -137,6 +139,10 @@ pub struct PdfEditorApp {
     recent: RecentFiles,
     uri_prompt: Option<String>,
     notice: Option<String>,
+    /// The certificate signing dialog.
+    cert: certsign::CertSign,
+    /// The signatures in the open file.
+    sigs: certsign::Signatures,
     print_ui: Option<PrintUi>,
     note_prompt: Option<NotePrompt>,
     confirm: Option<AfterConfirm>,
@@ -188,6 +194,8 @@ impl PdfEditorApp {
             recent,
             uri_prompt: None,
             notice: None,
+            cert: Default::default(),
+            sigs: Default::default(),
             print_ui: None,
             note_prompt: None,
             confirm: None,
@@ -347,6 +355,9 @@ impl PdfEditorApp {
                 v.edit = state;
                 v.info.path = Some(path.clone());
                 self.recent.opened(&path);
+                if signed > 0 {
+                    self.sigs.request(&path);
+                }
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 self.notice = Some(if signed > 0 && removes {
                     format!("Saved {name}. Removing covered content rewrote the file, so its signature{} no longer valid", if signed == 1 { " is" } else { "s are" })
@@ -397,6 +408,11 @@ impl PdfEditorApp {
                 }
                 // Outline-first documents open on the outline tab.
                 self.side_tab = if info.outline.is_empty() { SideTab::Thumbnails } else { SideTab::Outline };
+                if info.signature_count > 0 {
+                    self.sigs.request(&path);
+                } else {
+                    self.sigs.clear();
+                }
                 let mut viewer = Viewer::new(info);
                 if let Some(r) = self.recent.get(&path) {
                     for _ in 0..r.rotation % 4 {
@@ -602,7 +618,7 @@ impl PdfEditorApp {
         }
     }
 
-    fn status_bar(&self, ui: &mut egui::Ui) {
+    fn status_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             if let Some(e) = &self.error {
                 ui.colored_label(ui.visuals().error_fg_color, e);
@@ -623,6 +639,19 @@ impl PdfEditorApp {
                         .unwrap_or_default();
                     let changes = if v.edit.dirty { "  ·  unsaved changes" } else { "" };
                     ui.label(format!("{name}  ·  page {} of {}  ·  {}%{changes}", v.current_page + 1, v.page_count(), v.zoom.percent()));
+                    if !self.sigs.list.is_empty() {
+                        let n = self.sigs.list.len();
+                        let (glyph, text, color) = if self.sigs.any_bad() {
+                            (crate::theme::icon::SEAL_WARNING, "signature problem".to_owned(), ui.visuals().error_fg_color)
+                        } else {
+                            (crate::theme::icon::SEAL_CHECK, if n == 1 { "signed".to_owned() } else { format!("{n} signatures") }, ui.visuals().hyperlink_color)
+                        };
+                        let r = ui.add(egui::Button::new(RichText::new(format!("{glyph} {text}")).color(color).small()).frame_when_inactive(false));
+                        if r.on_hover_text("Show the signatures").clicked() {
+                            self.side_tab = SideTab::Signatures;
+                            self.sidebar = true;
+                        }
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let s = v.stats;
                         let (thumbs, thumb_bytes) = v.thumb_memory();
@@ -727,6 +756,8 @@ impl eframe::App for PdfEditorApp {
             }
         }
 
+        self.poll_signatures(&ctx);
+
         // Closing the window with unsaved changes asks first.
         if ctx.input(|i| i.viewport().close_requested()) && self.is_dirty() && !self.allow_close {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -822,6 +853,7 @@ impl eframe::App for PdfEditorApp {
         self.uri_dialog(&ctx);
         self.print_dialog(&ctx);
         self.note_dialog(&ctx);
+        self.cert_dialog(&ctx);
         self.confirm_dialog(&ctx);
     }
 }

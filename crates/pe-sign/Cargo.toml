@@ -1,0 +1,25 @@
+[package]
+name = "pe-sign"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Certificate signatures for PDF files: PAdES signing from a PKCS#12 file, and checking existing signatures."
+
+[dependencies]
+lopdf.workspace = true
+cms.workspace = true
+der.workspace = true
+x509-cert.workspace = true
+spki.workspace = true
+const-oid.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+rsa.workspace = true
+p256.workspace = true
+p384.workspace = true
+p12-keystore.workspace = true
+thiserror.workspace = true
+pkcs8 = "0.10"

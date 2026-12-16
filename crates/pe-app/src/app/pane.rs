@@ -291,6 +291,11 @@ impl PdfEditorApp {
                         hint(ui, &format!("Drag the {} into place, or click where it should go. Its corners resize it.", kind.noun()));
                         place_buttons(ui, v, &format!("Place {}", kind.noun()));
                     }
+                    theme::section(ui, "Certificate signature");
+                    hint(ui, "Proves who signed and shows if the file changes later. Needs a .p12 or .pfx certificate file.");
+                    if ui.button(format!("{} Sign with a certificate…", icon::CERTIFICATE)).clicked() {
+                        *action = Some(Box::new(|a| a.cert.open = true));
+                    }
                 }
                 Tool::SmartText => {
                     self.page_pane.smart.ui(ui, v);

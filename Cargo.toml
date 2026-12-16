@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/pe-core", "crates/pe-render", "crates/pe-cli", "crates/pe-app"]
+members = ["crates/pe-core", "crates/pe-render", "crates/pe-sign", "crates/pe-cli", "crates/pe-app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -27,3 +27,16 @@ bincode = "1.3"
 serde_bytes = "0.11"
 open = "5"
 egui-phosphor = { version = "0.15", default-features = false, features = ["regular"] }
+# Certificate signatures (pe-sign): one RustCrypto generation (der 0.7).
+lopdf = { version = "0.38", default-features = false }
+cms = "0.2.3"
+der = { version = "0.7", features = ["alloc", "oid", "std"] }
+x509-cert = "0.2"
+spki = "0.7"
+const-oid = { version = "0.9", features = ["db"] }
+sha1 = { version = "0.10", features = ["oid"] }
+sha2 = { version = "0.10", features = ["oid"] }
+rsa = { version = "0.9", features = ["sha2"] }
+p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
+p384 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
+p12-keystore = "0.1.3"

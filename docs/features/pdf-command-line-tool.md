@@ -30,6 +30,7 @@ related:
   - /features/fill-pdf-forms/
   - /features/search-copy-pdf-text/
   - /features/merge-split-pdf/
+  - /features/digital-signature-pdf/
 ---
 ## What it can do
 
@@ -42,6 +43,8 @@ related:
 | `fields` | Lists a form's fields and their values |
 | `paragraphs` | Lists the paragraphs found on a page |
 | `edit` | Fills fields, replaces text, rewrites paragraphs, adds text, highlights, notes, rotates pages, copies and covers areas, adds pictures and signatures |
+| `sign` | Signs a file with a .p12 or .pfx certificate (PAdES), visibly or not |
+| `verify` | Lists the digital signatures in a file and checks each one; exits with an error if one no longer matches |
 | `sample` | Makes sample PDFs to try things on, including a form |
 
 ## Examples
@@ -62,6 +65,11 @@ pe-cli edit form.pdf filled.pdf --fill full_name="Grace Hopper" --fill agree=on
 
 # Replace a figure and highlight a word
 pe-cli edit invoice.pdf fixed.pdf --replace "1,250=>1,520" --highlight "total"
+
+# Sign with a certificate, with a signature box at the bottom right of page 1,
+# then check the signatures (the password is asked for, or read from PE_P12_PASSWORD)
+pe-cli sign contract.pdf contract-signed.pdf --p12 me.p12 --reason "Approved" --visible 1
+pe-cli verify contract-signed.pdf
 ```
 
 `edit` appends its changes to the input, so the original bytes stay as they were, unless you
@@ -74,3 +82,4 @@ list of options is in the [README on GitHub]({{ site.repository_url }}#command-l
 - extracting text from a folder of PDFs for search or analysis
 - making page previews or thumbnails for a website
 - checking whether files carry digital signatures before you change them
+- signing a batch of documents with a certificate, or checking signatures in a pipeline

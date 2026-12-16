@@ -16,7 +16,19 @@
 //!               [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME]
 //!               [--sign-ink PAGE:X,Y,W,H:U V,U V;U V,...]
 //!               [--smooth PT] [--full]
+//! pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT]
+//!               [--contact TEXT] [--visible PAGE[:CORNER] | --visible PAGE:X0,Y0,X1,Y1]
+//! pe-cli verify <file.pdf>
 //! ```
+//!
+//! `sign` adds a certificate signature (PAdES, `ETSI.CAdES.detached`) with
+//! the key and certificates in a PKCS#12 file, as an incremental update.
+//! The password comes from `$PE_P12_PASSWORD`, or is asked for. `--visible`
+//! shows a box with the signer's name, date and reason on PAGE (1-based),
+//! in a CORNER (`bottom-right`, the default, `bottom-left`, `top-right`,
+//! `top-left`) or at a rectangle in PDF points from the bottom-left.
+//! `verify` checks every signature and exits with 1 when one is broken or
+//! the signed bytes were changed.
 //!
 //! `edit` applies the changes in the order given and saves incrementally
 //! (the input's bytes, then the changes), or as a fresh file with `--full`.
@@ -54,7 +66,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -133,6 +145,13 @@ fn main() -> Result<()> {
         std::fs::write(out, testpdf::build(&testpdf::letter_pages(n), true))?;
         println!("wrote {out} ({n} pages)");
         return Ok(());
+    }
+
+    if cmd == "sign" {
+        return sign_cmd(&args);
+    }
+    if cmd == "verify" {
+        return verify_cmd(&args);
     }
 
     let file = PathBuf::from(args.positional.get(1).unwrap_or_else(|| usage()));
@@ -462,6 +481,107 @@ fn fill_op(svc: &RenderService, doc: DocId, pages: usize, spec: &str) -> Result<
         return Ok(EditOp::SetField { page, index, value });
     }
     bail!("there is no field named {name}")
+}
+
+/// `sign`: adds a certificate signature.
+fn sign_cmd(args: &Args) -> Result<()> {
+    let (Some(input), Some(output)) = (args.positional.get(1), args.positional.get(2)) else { usage() };
+    let p12 = args.flag("p12").context("--p12 FILE is needed")?;
+    let password = match std::env::var("PE_P12_PASSWORD") {
+        Ok(p) => p,
+        Err(_) => {
+            eprint!("password for {p12}: ");
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line)?;
+            line.trim_end_matches(['\r', '\n']).to_owned()
+        }
+    };
+    let id = pe_sign::Identity::from_pkcs12(&std::fs::read(p12).with_context(|| format!("reading {p12}"))?, &password)?;
+    let placement = match args.flag("visible") {
+        None => pe_sign::Placement::Invisible,
+        Some(v) => {
+            let (page, rest) = v.split_once(':').unwrap_or((v, ""));
+            let page = page.trim().parse::<usize>().ok().filter(|p| *p >= 1).context("--visible needs a page number from 1")? - 1;
+            let corner = |c: &str| match c {
+                "" | "bottom-right" => Some(pe_sign::Corner::BottomRight),
+                "bottom-left" => Some(pe_sign::Corner::BottomLeft),
+                "top-right" => Some(pe_sign::Corner::TopRight),
+                "top-left" => Some(pe_sign::Corner::TopLeft),
+                _ => None,
+            };
+            if let Some(corner) = corner(rest) {
+                pe_sign::Placement::Corner { page, corner }
+            } else {
+                let n: Vec<f32> = rest.split(',').map(|x| x.trim().parse::<f32>()).collect::<std::result::Result<_, _>>().context("--visible PAGE:X0,Y0,X1,Y1")?;
+                if n.len() != 4 {
+                    bail!("--visible PAGE:X0,Y0,X1,Y1 needs four numbers");
+                }
+                pe_sign::Placement::Rect { page, rect: [n[0], n[1], n[2], n[3]] }
+            }
+        }
+    };
+    let opts = pe_sign::SignOptions {
+        reason: args.flag("reason").map(str::to_owned),
+        location: args.flag("location").map(str::to_owned),
+        contact: args.flag("contact").map(str::to_owned),
+        placement,
+        time: None,
+    };
+    let pdf = std::fs::read(input).with_context(|| format!("reading {input}"))?;
+    let signed = pe_sign::sign(&pdf, &id, &opts)?;
+    std::fs::write(output, signed).with_context(|| format!("writing {output}"))?;
+    println!("signed {input} as {} (issued by {}), wrote {output}", id.name, id.issuer);
+    Ok(())
+}
+
+/// `verify`: checks every signature.
+fn verify_cmd(args: &Args) -> Result<()> {
+    let Some(input) = args.positional.get(1) else { usage() };
+    let pdf = std::fs::read(input).with_context(|| format!("reading {input}"))?;
+    let sigs = pe_sign::verify(&pdf)?;
+    if sigs.is_empty() {
+        println!("{input}: no signatures");
+        return Ok(());
+    }
+    let mut bad = false;
+    for (i, s) in sigs.iter().enumerate() {
+        let state = match &s.status {
+            pe_sign::Status::Intact => "intact".to_owned(),
+            pe_sign::Status::Altered => {
+                bad = true;
+                "CHANGED after signing: the signed bytes differ".to_owned()
+            }
+            pe_sign::Status::Broken(why) => {
+                bad = true;
+                format!("BROKEN: {why}")
+            }
+            pe_sign::Status::Unsupported(what) => format!("not checked: {what}"),
+        };
+        println!("signature {} ({}): {state}", i + 1, s.field);
+        println!("  signer:   {}{}", s.signer, if s.self_signed { " (self-signed certificate)" } else { "" });
+        if !s.issuer.is_empty() && !s.self_signed {
+            println!("  issuer:   {}", s.issuer);
+        }
+        if let Some(t) = s.time {
+            println!("  time:     {}", pe_sign::format_readable(t));
+        }
+        if let Some(r) = &s.reason {
+            println!("  reason:   {r}");
+        }
+        if let Some(l) = &s.location {
+            println!("  location: {l}");
+        }
+        println!("  kind:     {}", s.kind);
+        println!("  covers:   {}", if s.covers_whole_file { "the whole file" } else { "an earlier version; the file was changed or signed again after it" });
+        if s.cert_valid_then == Some(false) {
+            println!("  note:     the certificate was not valid at the signing time");
+        }
+    }
+    println!("The signers' certificates were not checked against a list of trusted authorities.");
+    if bad {
+        std::process::exit(1);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

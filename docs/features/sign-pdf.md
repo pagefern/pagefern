@@ -27,7 +27,7 @@ steps:
   - Press **Place signature** or Enter, then save.
 faq:
   - q: Is this a legally binding signature?
-    a: It is a visual signature, a picture of your hand placed on the page, like signing a printed copy. Whether that is enough depends on the document and where you are. Signing with a digital certificate is a separate, planned feature.
+    a: It is a visual signature, a picture of your hand placed on the page, like signing a printed copy. Whether that is enough depends on the document and where you are. For a signature that proves who signed, sign with a digital certificate as well, which the app also does.
   - q: Do I have to draw my signature every time?
     a: No. Tick Keep this signature for next time and it is remembered on this computer only. Use saved signature places it again.
   - q: Will my signature look blurry when printed?
@@ -37,6 +37,7 @@ faq:
   - q: Can I sign a PDF that someone already signed digitally?
     a: Yes. Saving appends your changes and leaves the signed bytes untouched, so the existing digital signature stays valid for the part that was signed.
 related:
+  - /features/digital-signature-pdf/
   - /features/fill-pdf-forms/
   - /features/add-image-to-pdf/
   - /features/save-signed-pdf/
@@ -70,10 +71,12 @@ and move or resize it.
 ## Visual signatures and digital signatures
 
 What you place here is a visual signature: a picture of your hand, the same as signing a
-printed page. It does not add a cryptographic certificate to the file.
+printed page. It does not add a cryptographic certificate to the file; for that, use
+**Sign with a certificate…** in the same pane.
 
 When a PDF already carries a digital signature, {{ site.product_name }} keeps it intact. Saving
 appends your changes to the end of the file and leaves the signed bytes exactly as they
 were. Read more about [saving signed PDFs safely]({{ '/features/save-signed-pdf/' | relative_url }}).
 
-{% include planned.html title="Sign with a certificate" text="Signing with a digital certificate, so readers can check who signed and that nothing changed since, is planned, along with checking the signatures already in a file." %}
+To prove who signed and show any later change, add a certificate signature as well: see
+[signing with a digital certificate]({{ '/features/digital-signature-pdf/' | relative_url }}).

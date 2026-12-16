@@ -179,6 +179,9 @@ impl PdfEditorApp {
             if !v.info.outline.is_empty() {
                 choices.push((SideTab::Outline, icon::LIST_BULLETS, "Bookmarks".to_string()));
             }
+            if self.sigs.shown() {
+                choices.push((SideTab::Signatures, icon::SEAL_CHECK, "Signed".to_string()));
+            }
             let width = ui.available_width() - theme::BUTTON_H - space::M;
             theme::tabs_in(ui, width, &mut tab, &choices);
             self.side_tab = tab;
@@ -280,6 +283,11 @@ impl PdfEditorApp {
                     }
                 });
                 if let Some(p) = target {
+                    v.go_to_page(p);
+                }
+            }
+            SideTab::Signatures => {
+                if let Some(p) = super::certsign::signature_list(ui, &self.sigs, &mut self.cert.open) {
                     v.go_to_page(p);
                 }
             }

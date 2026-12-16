@@ -30,7 +30,9 @@ that build the next features.
 - **Edit PDF text in place:** retype a line or a whole paragraph in the document's own
   font, size and colour; paragraphs rewrap to their width
 - **Add text, pictures and signatures:** type new text anywhere, place PNG or JPEG images,
-  and sign PDFs with a drawn, typed or photographed signature (certificate signing is next)
+  and sign PDFs with a drawn, typed or photographed signature
+- **Digital signatures:** sign with a .p12 or .pfx certificate (PAdES, RSA or elliptic-curve
+  keys) with an optional signature box, and check the signatures in any PDF you open
 - **Fill PDF forms:** text fields, check boxes, radio buttons, lists and drop-downs
 - **Annotate PDFs:** highlight, underline, strike out and add sticky notes
 - **Organise pages:** rotate, move, duplicate, crop, delete, insert pages from another PDF,
@@ -51,8 +53,7 @@ that build the next features.
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms
   and apply edits
 
-Coming next: signing with a digital certificate, smaller scanned PDFs (compression), searchable scans (OCR) and
-full redaction. See the [features page](https://pagefern.github.io/pagefern/features/).
+Coming next: smaller scanned PDFs (compression), searchable scans (OCR) and full redaction. See the [features page](https://pagefern.github.io/pagefern/features/).
 
 The desktop program is called `pdfeditor` and its command-line companion `pe-cli`. Pagefern
 is written in Rust, renders pages with Google's PDFium engine and draws its interface with
@@ -160,7 +161,25 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   Enter). Drawn and typed signatures are stored as vector ink, so they stay sharp at any
   zoom and print size. "Keep this signature for next time" remembers it on this computer
   only, and Use saved signature places it again. This is a visual signature, a picture of
-  your hand; signing with a digital certificate is planned next
+  your hand; for a certificate signature see the next item
+- Sign with a certificate: in the Sign pane (or the Signed tab of the sidebar) press Sign
+  with a certificate…, choose a PKCS#12 file (.p12 or .pfx, RSA, P-256 or P-384 key) and
+  type its password, which is used only to open it and not kept. Add a reason and place if
+  you like, and choose whether a signature box shows in a corner of the current page (it
+  names the signer, date, reason and place). Sign and save as… saves your changes into a new
+  copy, signs it and opens it. The signature is PAdES (ETSI.CAdES.detached, SHA-256, or
+  SHA-384 for P-384 keys), with the certificate chain and an ESS signing-certificate
+  attribute, added as an appended update; Adobe Acrobat, poppler's pdfsig and others check
+  it. A file can be signed again by someone else, and later edits are appended, so earlier
+  signatures stay valid for what they signed
+- Checking signatures: opening a signed file checks every signature in the background. The
+  status bar says it is signed, and the Signed tab of the sidebar lists each signature: who
+  signed and who issued the certificate (or that it is self-signed), when, the reason and
+  place, and whether the file is exactly as signed, was added to after signing, or was
+  changed in the signed part (the tab then opens by itself). Signatures are checked against
+  their certificates and the file (RSA PKCS#1 v1.5 with SHA-1/256/384/512, ECDSA P-256 and
+  P-384); certificates are not yet checked against trusted authorities, revocation lists or
+  timestamps, and RSA-PSS signatures are listed but not checked
 - Smart text: choose ✨ Smart text and drag a box around a line or two of the page's text.
   Pagefern reads the sample's font, size, ink and paper colours and how sharp it is: for
   typed text in the PDF it starts from the font named in the file, and for a scan or photo
@@ -235,9 +254,13 @@ crates/
               removal, pictures and vector signatures (stamp.rs), duplicating, inserting, cropping, edit history with re-editing,
               undo, incremental and full save, saving pages as a new file);
               runs in process or in a separate crash-safe process (bin: pe-render-host)
-  pe-cli      command-line tool: info, render, text, search, fields, edit, sample PDFs
+  pe-sign     certificate signing (PAdES, PKCS#12) and signature checking, in pure Rust
+              on lopdf and the RustCrypto crates (no engine or GUI dependency)
+  pe-cli      command-line tool: info, render, text, search, fields, edit, sign, verify,
+              sample PDFs
   pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
-              pane, app/sign.rs the signature maker, place.rs moves and sizes a picture
+              pane, app/sign.rs the signature maker, app/certsign.rs certificate signing
+              and the signature list, place.rs moves and sizes a picture
               or signature on the page, history.rs describes and finds earlier changes
 scripts/
   fetch-pdfium.sh   downloads PDFium for Linux and macOS into ./pdfium
@@ -363,6 +386,19 @@ points high. `--sign-ink PAGE:X,Y,W,H:U V,U V;U V,...` draws strokes inside the 
 point given as fractions of the box (strokes separated by `;`). `info` shows how many digital
 signatures a file has; `edit --full` warns that it would break them.
 
+```bash
+PE_P12_PASSWORD=secret cargo run --release -p pe-cli -- sign in.pdf out.pdf --p12 me.p12 \
+    --reason "Approved" --location "Kochi" --visible 1:bottom-right
+cargo run --release -p pe-cli -- verify out.pdf
+```
+
+`sign` signs with a PKCS#12 file; without `PE_P12_PASSWORD` it asks for the password.
+`--visible PAGE[:CORNER]` shows a signature box in a corner (`bottom-right`, `bottom-left`,
+`top-right`, `top-left`), and `--visible PAGE:X0,Y0,X1,Y1` places it in a box given in PDF
+points from the bottom-left; without `--visible` the signature is invisible. `--contact`
+adds contact details. `verify` lists each signature with its signer, time and state, and
+exits with status 1 if any signature no longer matches the file.
+
 ## Tests
 
 ```bash
@@ -392,7 +428,10 @@ a new file, many-page changes undone in one step, pictures landing in their box 
 transparency kept through a save (a JPEG stored as it is, a non-picture file refused),
 drawn and typed signatures drawn as vector ink at the right thickness, and changing or taking out an earlier
 change (with undo, refused changes leaving the document as it was, and crash recovery).
-The app's own tests cover moving and resizing a selection at different zooms and finding
+The signing tests open RSA, P-256 and P-384 certificate files (including a legacy 3DES
+one with a chain), sign invisibly and with a box, sign a file twice, catch a changed byte,
+and handle files with classic and stream cross-reference tables; the test certificates are
+in `crates/pe-sign/tests/data`. The app's own tests cover moving and resizing a selection at different zooms and finding
 the change under a click.
 
 To run real-world files through the renderer, put them in a folder and run:
@@ -423,4 +462,6 @@ The project code is MIT or Apache-2.0, at your choice (`LICENSE-MIT`, `LICENSE-A
 Apache-2.0 parts (see `pdfium/LICENSE` and `pdfium/licenses/` after fetching). egui/eframe
 are MIT/Apache-2.0; pdfium-render, serde, serde_bytes and open are MIT or MIT/Apache-2.0;
 bincode 1.3 is MIT. The icons are Phosphor Icons (MIT), bundled through egui-phosphor
-(MIT or Apache-2.0).
+(MIT or Apache-2.0). Certificate signing uses lopdf (MIT), the RustCrypto crates (cms,
+x509-cert, der, spki, pkcs8, rsa, p256, p384, sha1, sha2: MIT or Apache-2.0) and
+p12-keystore (MIT or Apache-2.0).

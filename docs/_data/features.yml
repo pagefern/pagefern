@@ -82,6 +82,12 @@
       text: Draw your signature or initials, type them in a handwriting font, or use a photo of your signature on paper, then place them anywhere. Drawn and typed signatures stay sharp at any size, and the app can keep your signature for next time.
       status: available
       highlight: true
+    - title: Sign with a certificate
+      text: Sign with a .p12 or .pfx certificate (PAdES, RSA or elliptic-curve keys), with an optional signature box on the page. Readers in any PDF app can check who signed and that nothing changed since.
+      status: available
+    - title: Check digital signatures
+      text: Opening a signed PDF checks every signature against its certificate and the file, and shows who signed, when, why, and whether anything changed after signing.
+      status: available
     - title: Edit history you can reopen
       text: Every change is listed. Pick an earlier change, or click it on the page, adjust its text, font, colour or position, and apply it again in place while later changes stay as they are.
       status: available
@@ -125,9 +131,6 @@
       status: coming-soon
     - title: Searchable scans (OCR)
       text: Add an invisible text layer to scanned pages so they can be searched and copied.
-      status: coming-soon
-    - title: Sign with a certificate
-      text: Sign with a digital certificate so readers can check who signed and that nothing changed since, and check the signatures already in a file.
       status: coming-soon
     - title: Redaction
       text: Remove sensitive content everywhere it hides, including notes, links, form fields and metadata.

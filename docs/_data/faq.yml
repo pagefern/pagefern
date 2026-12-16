@@ -11,7 +11,7 @@
 - q: Can I edit the existing text in a PDF?
   a: Yes. Click a line or paragraph and retype it; it keeps the original font, size and colour and rewraps to the paragraph's width. If the file's embedded font lacks a letter you typed, the app tells you before you keep the change.
 - q: Can it sign PDFs?
-  a: Yes, with a visual signature. Draw it, type it in a handwriting font or use a photo of your signature, then place it on the page; it can be kept for next time. Signing with a digital certificate is coming. Saving also keeps existing digital signatures valid, because it appends changes instead of rewriting the file.
+  a: Yes, with a visual signature. Draw it, type it in a handwriting font or use a photo of your signature, then place it on the page; it can be kept for next time. You can also sign with a digital certificate (.p12 or .pfx), and signed files show whether their signatures still hold. Saving also keeps existing digital signatures valid, because it appends changes instead of rewriting the file.
 - q: Which systems does it run on?
   a: Windows 10 and 11 (x64 and ARM64), macOS 11 or later (Apple silicon and Intel) and Linux on x86_64 and ARM64.
 - q: Why does my computer warn about an unknown developer?

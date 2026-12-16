@@ -31,6 +31,7 @@ faq:
   - q: Can a failed save damage my PDF?
     a: No. The new version is written to a temporary file in the same folder and swapped in only when it is complete, so if anything goes wrong the original stays as it was.
 related:
+  - /features/digital-signature-pdf/
   - /features/sign-pdf/
   - /features/fill-pdf-forms/
   - /features/undo-edit-history/
@@ -72,4 +73,4 @@ PDF engine crashes, the restarted engine replays your unsaved changes.
   On a signed file this breaks the signature, and the save tells you so.
 - Readers that check signatures may show that changes were added after signing.
 
-{% include planned.html title="Sign with a certificate" text="Signing with your own digital certificate, and checking the signatures already in a file, is planned." %}
+You can also [sign with your own certificate and check the signatures in a file]({{ '/features/digital-signature-pdf/' | relative_url }}).
