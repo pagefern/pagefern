@@ -7,6 +7,7 @@
 //! file with a certificate.
 
 use crate::place::{Stamp, StampKind};
+use crate::theme::icon;
 use egui::{Color32, Pos2, Rect, RichText, Sense, Shape, Stroke, TextureHandle, TextureOptions, Vec2};
 use pe_render::stamp::{ScriptFont, clear_background, fit_strokes, picture_size, rasterize_ink, script_fonts, text_outline};
 use serde::{Deserialize, Serialize};
@@ -236,18 +237,27 @@ impl SignPanel {
             });
         }
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.how, How::Draw, "✍ Draw");
-            if ui.selectable_value(&mut self.how, How::Type, "⌨ Type").clicked() && self.fonts.is_none() {
+            let before = self.how;
+            crate::theme::tabs(
+                ui,
+                &mut self.how,
+                &[
+                    (How::Draw, icon::PEN_NIB, "Draw".to_string()),
+                    (How::Type, icon::KEYBOARD, "Type".to_string()),
+                    (How::Picture, icon::IMAGE, "Picture".to_string()),
+                ],
+            );
+            if self.how == How::Type && before != How::Type && self.fonts.is_none() {
                 self.fonts = Some(script_fonts());
             }
-            ui.selectable_value(&mut self.how, How::Picture, "🖼 Picture");
         });
         ui.horizontal(|ui| {
             for (name, c) in INKS {
-                let swatch = egui::Button::new(RichText::new("⬤").color(Color32::from_rgb(c[0], c[1], c[2])))
-                    .selected(self.color == c)
-                    .min_size(Vec2::new(26.0, 20.0));
-                if ui.add(swatch).on_hover_text(name).clicked() {
+                let fill = Color32::from_rgb(c[0], c[1], c[2]);
+                let swatch = egui::Button::new("").selected(self.color == c).min_size(Vec2::new(28.0, 24.0));
+                let resp = ui.add(swatch);
+                ui.painter().circle_filled(resp.rect.center(), 7.0, fill);
+                if resp.on_hover_text(name).clicked() {
                     self.color = c;
                     self.preview = None;
                 }
@@ -294,7 +304,7 @@ impl SignPanel {
         painter.rect_stroke(r, 4.0, Stroke::new(1.0, Color32::from_gray(170)), egui::StrokeKind::Inside);
         let base = r.top() + r.height() * 0.72;
         painter.line_segment([Pos2::new(r.left() + 14.0, base), Pos2::new(r.right() - 14.0, base)], Stroke::new(1.0, Color32::from_gray(205)));
-        painter.text(Pos2::new(r.left() + 16.0, base - 4.0), egui::Align2::LEFT_BOTTOM, "✕", egui::FontId::proportional(14.0), Color32::from_gray(160));
+        painter.text(Pos2::new(r.left() + 16.0, base - 4.0), egui::Align2::LEFT_BOTTOM, icon::X, egui::FontId::proportional(14.0), Color32::from_gray(160));
         if self.strokes.is_empty() && !self.drawing {
             let hint = if self.initials { "Draw your initials here" } else { "Draw your signature here" };
             painter.text(r.center(), egui::Align2::CENTER_CENTER, hint, egui::FontId::proportional(13.0), Color32::from_gray(150));
@@ -339,7 +349,7 @@ impl SignPanel {
             for (p, name) in [(Pen::Fine, "Fine"), (Pen::Medium, "Medium"), (Pen::Bold, "Bold")] {
                 ui.selectable_value(&mut self.pen, p, name);
             }
-            if ui.add_enabled(!self.strokes.is_empty(), egui::Button::new("↶").small()).on_hover_text("Take back the last stroke").clicked() {
+            if ui.add_enabled(!self.strokes.is_empty(), egui::Button::new(icon::ARROW_COUNTER_CLOCKWISE).small()).on_hover_text("Take back the last stroke").clicked() {
                 self.strokes.pop();
             }
             if ui.add_enabled(!self.strokes.is_empty(), egui::Button::new("Clear").small()).clicked() {

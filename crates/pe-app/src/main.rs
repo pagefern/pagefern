@@ -7,6 +7,7 @@ mod app;
 mod area;
 mod history;
 mod place;
+mod theme;
 mod print;
 mod viewer;
 

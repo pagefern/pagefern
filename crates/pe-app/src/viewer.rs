@@ -16,6 +16,11 @@ pub const TILE_PX: u32 = 512;
 pub const THUMB_TILE_PX: u32 = 1 << 15;
 /// Thumbnail width in physical pixels.
 pub const THUMB_W: f32 = 180.0;
+/// The widest a thumbnail is drawn, in pixels.
+pub const THUMB_MAX: u32 = 480;
+/// Memory for thumbnails. Far-off pages give theirs back, so scrolling
+/// through a long document doesn't keep every page in memory.
+const THUMB_BUDGET: usize = 96 * 1024 * 1024;
 /// GPU memory budget for sharp tiles.
 const TILE_BUDGET: usize = 384 * 1024 * 1024;
 /// Pages either side of the view whose thumbnails are fetched ahead.
@@ -148,7 +153,10 @@ pub struct Viewer {
     pub mode: LayoutMode,
     layout: Layout,
     tiles: LruCache<TileKey, TextureHandle>,
-    thumbs: HashMap<usize, TextureHandle>,
+    /// Thumbnails by page, with the width they were drawn at.
+    thumbs: LruCache<usize, (u32, TextureHandle)>,
+    /// The width thumbnails are drawn at, in pixels (the sidebar's width).
+    thumb_px: u32,
     requested: HashSet<TileKey>,
     generation: u64,
     /// Scroll offset to apply on the next frame.
@@ -248,7 +256,8 @@ impl Viewer {
             mode: LayoutMode::Continuous,
             layout,
             tiles: LruCache::new(TILE_BUDGET),
-            thumbs: HashMap::new(),
+            thumbs: LruCache::new(THUMB_BUDGET),
+            thumb_px: THUMB_W as u32,
             requested: HashSet::new(),
             generation: 0,
             pending_scroll: None,
@@ -372,7 +381,26 @@ impl Viewer {
     }
 
     pub fn thumbnail(&self, page: usize) -> Option<&TextureHandle> {
-        self.thumbs.get(&page)
+        self.thumbs.peek(&page).map(|(_, t)| t)
+    }
+
+    /// Sets the width thumbnails are drawn at, in pixels. Thumbnails of
+    /// another width stay on show until new ones arrive.
+    pub fn set_thumb_px(&mut self, px: u32) {
+        // Steps of 40 px, so dragging the sidebar edge doesn't redraw every
+        // thumbnail at each pixel.
+        let px = (px.div_ceil(40) * 40).clamp(80, THUMB_MAX);
+        self.thumb_px = px;
+    }
+
+    /// A page needs a (new) thumbnail: it has none, or one of another width.
+    fn needs_thumb(&self, page: usize) -> bool {
+        !self.failed_pages.contains_key(&page) && self.thumbs.peek(&page).is_none_or(|(w, _)| w.abs_diff(self.thumb_px) > 2)
+    }
+
+    /// How many thumbnails are in memory, and their size in bytes.
+    pub fn thumb_memory(&self) -> (usize, usize) {
+        (self.thumbs.len(), self.thumbs.used_bytes())
     }
 
     pub fn page_aspect(&self, page: usize) -> f32 {
@@ -557,7 +585,8 @@ impl Viewer {
         let name = format!("p{}-{}-{}-{}-r{}", r.key.page, r.key.scale_milli, r.key.tx, r.key.ty, r.key.rotation);
         let tex = ctx.load_texture(name, color, TextureOptions::LINEAR);
         if r.key.tile_px == THUMB_TILE_PX {
-            self.thumbs.insert(r.key.page, tex);
+            let cost = (img.width * img.height * 4) as usize;
+            self.thumbs.insert(r.key.page, (img.width, tex), cost);
         } else {
             let cost = (img.width * img.height * 4) as usize;
             self.tiles.insert(r.key, tex, cost);
@@ -565,7 +594,7 @@ impl Viewer {
     }
 
     fn thumb_key(&self, page: usize) -> TileKey {
-        let scale = THUMB_W / self.disp[page].0.max(1.0);
+        let scale = self.thumb_px as f32 / self.disp[page].0.max(1.0);
         TileKey {
             doc: self.info.id,
             page,
@@ -581,7 +610,7 @@ impl Viewer {
     pub fn want_thumbs(&mut self, pages: impl IntoIterator<Item = usize>, svc: &RenderService) {
         let keys: Vec<TileKey> = pages
             .into_iter()
-            .filter(|p| *p < self.page_count() && !self.thumbs.contains_key(p) && !self.failed_pages.contains_key(p))
+            .filter(|p| *p < self.page_count() && self.needs_thumb(*p))
             .map(|p| self.thumb_key(p))
             .filter(|k| !self.requested.contains(k))
             .collect();
@@ -1018,8 +1047,8 @@ impl Viewer {
                     ui.add(egui::Label::new(egui::RichText::new(hint).weak()).selectable(false));
                     if a.mode == AreaMode::Cover {
                         ui.horizontal(|ui| {
-                            add |= ui.add_enabled(a.patches().len() < MAX_PATCHES, egui::Button::new("+ Patch")).clicked();
-                            remove |= ui.add_enabled(a.patches().len() > 1, egui::Button::new("− Patch")).clicked();
+                            add |= ui.add_enabled(a.patches().len() < MAX_PATCHES, egui::Button::new(format!("{} Patch", crate::theme::icon::PLUS))).clicked();
+                            remove |= ui.add_enabled(a.patches().len() > 1, egui::Button::new(format!("{} Patch", crate::theme::icon::MINUS))).clicked();
                             ui.add(egui::Slider::new(&mut soft, 0.0..=12.0).text("smoothing").suffix(" pt"));
                         });
                     }
@@ -1705,7 +1734,7 @@ impl Viewer {
                 painter.rect_stroke(screen, 0.0, Stroke::new(1.5, Color32::from_gray(150)), StrokeKind::Outside);
 
                 // Low-resolution placeholder, stretched, until sharp tiles land.
-                if let Some(t) = self.thumbs.get(&p) {
+                if let Some((_, t)) = self.thumbs.get(&p) {
                     painter.image(t.id(), screen, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
                 }
 
@@ -1844,7 +1873,7 @@ impl Viewer {
                 .iter()
                 .copied()
                 .chain(around)
-                .filter(|p| !self.thumbs.contains_key(p) && !self.failed_pages.contains_key(p))
+                .filter(|p| self.needs_thumb(*p))
                 .map(|p| self.thumb_key(p))
                 .collect();
             thumb_keys.dedup();

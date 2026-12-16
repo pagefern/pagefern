@@ -68,7 +68,12 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   pointer), Fit width, Fit page, 100 %
 - Sharp rendering at every zoom: pages are drawn in 512 px tiles on a background thread,
   with a blurry thumbnail shown until the tiles arrive, and an LRU texture cache (384 MB)
-- Page thumbnails and the bookmark outline in the side panel
+- Page thumbnails that fill the side panel, and the bookmark outline. The fold button on the
+  panel shrinks it to a strip of page numbers with a page box, so you can still jump around
+- Only visible pages are drawn; thumbnails live in an LRU cache capped at 96 MB, so a
+  3,000-page file opens in about 50 ms and stays light while you scroll through it
+- Light and dark themes (follow the system, or pick with the sun/moon button), one teal
+  accent, Phosphor icons, rounded controls and soft separators
 - Text search with highlighted hits, next/previous, match case
 - Page number field, Page Up/Down, Home/End
 - Text selection: drag across one or many pages, double-click for a word, triple-click for a
@@ -85,11 +90,12 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
 
 ## Editing PDFs
 
-- The edit pane on the right (Edit pane ▸ in the toolbar shows or hides it) groups the
-  editing controls. Edit content holds the tools (Select, Note, Edit text, Add text, Copy
-  area, Cover area, marking selected text) with the options of the tool in use, such as the
-  font for new text or the shape, patches and smoothing of a cover. Edit page holds
-  everything that works on whole pages. Edit history lists every change
+- The edit pane on the right has Undo, Redo, Save and Save as at its top and three tabs.
+  Content holds the tools (Select, Note, Edit text, Add text, Add picture, Sign, Smart text,
+  Copy area, Cover area, marking selected text) with the options of the tool in use, such as
+  the font for new text or the shape, patches and smoothing of a cover. Page holds
+  everything that works on whole pages. History lists every change. The fold button folds
+  the pane to a strip of tool icons
 - Page operations from Edit page, the Page menu or by right-clicking a thumbnail: rotate a
   page left or right (this changes the file, unlike view rotation) or rotate every page;
   move it up, down, to the start or to the end; add a blank page before or after it;
@@ -416,4 +422,5 @@ files (ISO 32000), so it works alongside any other PDF software.
 The project code is MIT or Apache-2.0, at your choice (`LICENSE-MIT`, `LICENSE-APACHE`). PDFium is BSD-3-Clause with
 Apache-2.0 parts (see `pdfium/LICENSE` and `pdfium/licenses/` after fetching). egui/eframe
 are MIT/Apache-2.0; pdfium-render, serde, serde_bytes and open are MIT or MIT/Apache-2.0;
-bincode 1.3 is MIT.
+bincode 1.3 is MIT. The icons are Phosphor Icons (MIT), bundled through egui-phosphor
+(MIT or Apache-2.0).

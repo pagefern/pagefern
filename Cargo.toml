@@ -26,3 +26,4 @@ serde = { version = "1", features = ["derive"] }
 bincode = "1.3"
 serde_bytes = "0.11"
 open = "5"
+egui-phosphor = { version = "0.15", default-features = false, features = ["regular"] }

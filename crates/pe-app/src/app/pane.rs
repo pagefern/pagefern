@@ -1,18 +1,31 @@
-//! The edit pane on the right: the editing tools in groups ("Edit content"
-//! and "Edit page"), with the chosen tool's own options under them.
+//! The edit pane on the right: save controls on top, then tabs for the
+//! page's content (the tools, with the chosen tool's own options), the page
+//! itself, and the edit history.
 
 use super::sign::SignPanel;
 use super::smart::SmartPanel;
 use super::{Action, PdfEditorApp};
 use crate::area::{AreaMode, ShapeKind};
 use crate::place::{Stamp, StampKind};
+use crate::theme::{self, icon, space};
 use std::sync::Arc;
 use crate::viewer::{AreaCommand, Tool};
 use egui::RichText;
 use pe_render::{EditOp, FieldValue, MarkupKind, RenderService, StdFont};
 
+/// The edit pane's tabs.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum PaneTab {
+    #[default]
+    Content,
+    Page,
+    History,
+}
+
 /// What the edit pane remembers between frames.
 pub struct PagePane {
+    /// The tab on show.
+    pub tab: PaneTab,
     /// Pages to take from another file (empty: all).
     pub insert_range: String,
     /// Margins for cropping: left, top, right, bottom, in points.
@@ -37,6 +50,7 @@ pub struct PagePane {
 impl Default for PagePane {
     fn default() -> Self {
         Self {
+            tab: PaneTab::Content,
             insert_range: String::new(),
             crop: [36.0; 4],
             delete_range: String::new(),
@@ -49,19 +63,6 @@ impl Default for PagePane {
         }
     }
 }
-
-/// Every tool, in the order the pane and the toolbar list them.
-pub(super) const TOOLS: [Tool; 9] = [
-    Tool::Select,
-    Tool::Note,
-    Tool::EditText,
-    Tool::AddText,
-    Tool::Image,
-    Tool::Sign,
-    Tool::SmartText,
-    Tool::Area(AreaMode::Copy),
-    Tool::Area(AreaMode::Cover),
-];
 
 /// What a tool is called.
 pub(super) fn tool_name(t: Tool) -> &'static str {
@@ -78,11 +79,19 @@ pub(super) fn tool_name(t: Tool) -> &'static str {
     }
 }
 
-/// A full-width button that shows whether its tool is on.
-fn tool_button(ui: &mut egui::Ui, on: bool, label: &str, tip: &str) -> bool {
-    // Leave room for the scroll bar, which floats over the content.
-    let w = ui.available_width() - 8.0;
-    ui.add_sized([w, 24.0], egui::Button::selectable(on, label)).on_hover_text(tip).clicked()
+/// Every tool with its icon, name and what it does.
+pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 9] {
+    [
+        (Tool::Select, icon::CURSOR, "Select", "Select text, follow links and fill in form fields"),
+        (Tool::Note, icon::NOTE, "Note", "Click a page to add a note there"),
+        (Tool::EditText, icon::PENCIL_SIMPLE_LINE, "Edit text", "Click a paragraph or line of the page's own text to change it, keeping its font"),
+        (Tool::AddText, icon::TEXT_T, "Add text", "Click a page and type new text there"),
+        (Tool::Image, icon::IMAGE, "Add picture", "Put a photo, logo or other PNG or JPEG picture on the page"),
+        (Tool::Sign, icon::SIGNATURE, "Sign", "Draw, type or pick a picture of your signature or initials and place it on the page"),
+        (Tool::SmartText, icon::SPARKLE, "Smart text", "Pick some of the page's text, then type new words that match its font and how clear or blurry it is"),
+        (Tool::Area(AreaMode::Copy), icon::COPY, "Copy area", "Draw around part of a page, then place and resize the copy"),
+        (Tool::Area(AreaMode::Cover), icon::BANDAIDS, "Cover area", "Draw around something to hide, then cover it with clean background"),
+    ]
 }
 
 /// Buttons of equal width across the pane.
@@ -92,8 +101,12 @@ fn row(ui: &mut egui::Ui, buttons: &[(&str, bool, &str)]) -> Option<usize> {
     let gap = ui.spacing().item_spacing.x;
     let w = ((ui.available_width() - 8.0 - gap * (n - 1.0)) / n).max(20.0);
     ui.horizontal(|ui| {
+        ui.spacing_mut().button_padding.x = 6.0;
         for (i, (label, enabled, tip)) in buttons.iter().enumerate() {
-            if ui.add_enabled(*enabled, egui::Button::new(*label).min_size(egui::vec2(w, 22.0))).on_hover_text(*tip).clicked() {
+            let button = egui::Button::new(*label).truncate();
+            let size = egui::vec2(w, theme::BUTTON_H - 2.0);
+            let resp = ui.add_enabled_ui(*enabled, |ui| ui.add_sized(size, button)).inner;
+            if resp.on_hover_text(*tip).on_disabled_hover_text(*tip).clicked() {
                 hit = Some(i);
             }
         }
@@ -150,21 +163,27 @@ fn hint(ui: &mut egui::Ui, text: &str) {
 impl PdfEditorApp {
     pub(super) fn edit_pane(&mut self, ui: &mut egui::Ui) {
         let mut action: Option<Action> = None;
+        self.pane_header(ui, &mut action);
+        ui.add_space(space::S);
+        let n = self.viewer.as_ref().map_or(0, |v| v.edits.len());
+        let history = if n == 0 { "History".to_string() } else { format!("History {n}") };
+        theme::tabs(
+            ui,
+            &mut self.page_pane.tab,
+            &[
+                (PaneTab::Content, icon::PENCIL_SIMPLE, "Content".to_string()),
+                (PaneTab::Page, icon::FILE, "Page".to_string()),
+                (PaneTab::History, icon::CLOCK_COUNTER_CLOCKWISE, history),
+            ],
+        );
+        ui.add_space(space::S);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            ui.add_space(4.0);
-            egui::CollapsingHeader::new(RichText::new("Edit content").strong()).default_open(true).show(ui, |ui| {
-                self.content_group(ui, &mut action);
-            });
-            ui.add_space(6.0);
-            egui::CollapsingHeader::new(RichText::new("Edit page").strong()).default_open(true).show(ui, |ui| {
-                self.page_group(ui, &mut action);
-            });
-            ui.add_space(6.0);
-            let n = self.viewer.as_ref().map_or(0, |v| v.edits.len());
-            egui::CollapsingHeader::new(RichText::new(format!("Edit history ({n})")).strong())
-                .id_salt("edit-history")
-                .default_open(true)
-                .show(ui, |ui| self.history_group(ui, &mut action));
+            match self.page_pane.tab {
+                PaneTab::Content => self.content_group(ui, &mut action),
+                PaneTab::Page => self.page_group(ui, &mut action),
+                PaneTab::History => self.history_group(ui, &mut action),
+            }
+            ui.add_space(space::L);
         });
         if let Some(f) = action {
             f(self);
@@ -176,27 +195,23 @@ impl PdfEditorApp {
         let has_sel = v.selection.is_some_and(|s| !s.is_empty());
         let mut tool = v.tool;
 
-        let tools: [(Tool, &str, &str); 9] = [
-            (Tool::Select, "🖱 Select", "Select text, follow links and fill in form fields"),
-            (Tool::Note, "🗒 Note", "Click a page to add a note there"),
-            (Tool::EditText, "✏ Edit text", "Click a paragraph or line of the page's own text to change it, keeping its font"),
-            (Tool::AddText, "🔤 Add text", "Click a page and type new text there"),
-            (Tool::Image, "🖼 Add picture", "Put a photo, logo or other PNG or JPEG picture on the page"),
-            (Tool::Sign, "✍ Sign", "Draw, type or pick a picture of your signature or initials and place it on the page"),
-            (Tool::SmartText, "✨ Smart text", "Pick some of the page's text, then type new words that match its font and how clear or blurry it is"),
-            (Tool::Area(AreaMode::Copy), "⧉ Copy area", "Draw around part of a page, then place and resize the copy"),
-            (Tool::Area(AreaMode::Cover), "🩹 Cover area", "Draw around something to hide, then cover it with clean background"),
-        ];
-        for (t, label, tip) in tools {
-            if tool_button(ui, tool == t, label, tip) {
+        theme::section(ui, "Tools");
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for (t, glyph, label, tip) in tool_list() {
+            if theme::tool_row(ui, tool == t, glyph, label, tip) {
                 tool = t;
             }
         }
+        ui.spacing_mut().item_spacing.y = space::S;
 
-        ui.add_space(4.0);
-        ui.label(RichText::new("Mark selected text").small());
+        theme::section(ui, "Mark selected text");
         let tip = if has_sel { "Marks the selected text" } else { "Select text first" };
-        match row(ui, &[("🖍 Highlight", has_sel, tip), ("U̲ Underline", has_sel, tip), ("S̶ Strike", has_sel, tip)]) {
+        let (hl, ul, st) = (
+            format!("{} Highlight", icon::HIGHLIGHTER),
+            format!("{} Underline", icon::TEXT_UNDERLINE),
+            format!("{} Strike", icon::TEXT_STRIKETHROUGH),
+        );
+        match row(ui, &[(&hl, has_sel, tip), (&ul, has_sel, tip), (&st, has_sel, tip)]) {
             Some(0) => *action = Some(Box::new(|a| a.markup(MarkupKind::Highlight))),
             Some(1) => *action = Some(Box::new(|a| a.markup(MarkupKind::Underline))),
             Some(2) => *action = Some(Box::new(|a| a.markup(MarkupKind::StrikeOut))),
@@ -207,9 +222,8 @@ impl PdfEditorApp {
         if tool == Tool::Select {
             return;
         }
-        ui.add_space(6.0);
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.set_width(ui.available_width());
+        ui.add_space(space::M);
+        theme::card(ui, |ui| {
             ui.label(RichText::new(format!("{} options", tool_name(tool))).strong());
             match tool {
                 Tool::Select => {}
@@ -316,10 +330,10 @@ impl PdfEditorApp {
                                 hint(ui, "Drag each orange patch onto clean background. Smaller patches repeat to fill the area; several patches are mixed.");
                                 ui.horizontal(|ui| {
                                     ui.label(format!("{} patch{}", s.patches, if s.patches == 1 { "" } else { "es" }));
-                                    if ui.add_enabled(s.patches < crate::area::MAX_PATCHES, egui::Button::new("+ Patch")).clicked() {
+                                    if ui.add_enabled(s.patches < crate::area::MAX_PATCHES, egui::Button::new(format!("{} Patch", crate::theme::icon::PLUS))).clicked() {
                                         v.area_command = Some(AreaCommand::AddPatch);
                                     }
-                                    if ui.add_enabled(s.patches > 1, egui::Button::new("− Patch")).clicked() {
+                                    if ui.add_enabled(s.patches > 1, egui::Button::new(format!("{} Patch", crate::theme::icon::MINUS))).clicked() {
                                         v.area_command = Some(AreaCommand::RemovePatch);
                                     }
                                 });
@@ -336,7 +350,8 @@ impl PdfEditorApp {
                     }
                 }
             }
-            if ui.small_button("Done with this tool").clicked() {
+            ui.add_space(space::XS);
+            if ui.add(egui::Button::new(format!("{} Done with this tool", icon::CHECK)).frame_when_inactive(false)).clicked() {
                 v.set_tool(Tool::Select);
             }
         });
@@ -360,32 +375,36 @@ impl PdfEditorApp {
         });
         hint(ui, "These act on the page shown here; change it to work on another page.");
 
-        ui.label(RichText::new("Turn").small());
-        match row(ui, &[("⟲ Left", true, "Turn this page a quarter turn left"), ("⟳ Right", true, "Turn this page a quarter turn right")]) {
+        theme::section(ui, "Turn");
+        let (l, r) = (format!("{} Left", icon::ARROW_COUNTER_CLOCKWISE), format!("{} Right", icon::ARROW_CLOCKWISE));
+        match row(ui, &[(&l, true, "Turn this page a quarter turn left"), (&r, true, "Turn this page a quarter turn right")]) {
             Some(0) => op = Some(EditOp::RotatePage { page, quarter_turns: -1 }),
             Some(1) => op = Some(EditOp::RotatePage { page, quarter_turns: 1 }),
             _ => {}
         }
         let all = |q: i32| EditOp::Batch { ops: (0..count).map(|p| EditOp::RotatePage { page: p, quarter_turns: q }).collect() };
-        match row(ui, &[("⟲ All pages", true, "Turn every page left, as one change"), ("⟳ All pages", true, "Turn every page right, as one change")]) {
+        let (l, r) = (format!("{} All pages", icon::ARROW_COUNTER_CLOCKWISE), format!("{} All pages", icon::ARROW_CLOCKWISE));
+        match row(ui, &[(&l, true, "Turn every page left, as one change"), (&r, true, "Turn every page right, as one change")]) {
             Some(0) => op = Some(all(-1)),
             Some(1) => op = Some(all(1)),
             _ => {}
         }
 
-        ui.label(RichText::new("Order").small());
-        match row(ui, &[("⏶ Up", page > 0, "Move this page one place earlier"), ("⏷ Down", page + 1 < count, "Move this page one place later")]) {
+        theme::section(ui, "Order");
+        let (u, d) = (format!("{} Up", icon::ARROW_UP), format!("{} Down", icon::ARROW_DOWN));
+        match row(ui, &[(&u, page > 0, "Move this page one place earlier"), (&d, page + 1 < count, "Move this page one place later")]) {
             Some(0) => op = Some(EditOp::MovePage { from: page, to: page - 1 }),
             Some(1) => op = Some(EditOp::MovePage { from: page, to: page + 1 }),
             _ => {}
         }
-        match row(ui, &[("⏮ To start", page > 0, "Make this the first page"), ("⏭ To end", page + 1 < count, "Make this the last page")]) {
+        let (u, d) = (format!("{} To start", icon::ARROW_LINE_UP), format!("{} To end", icon::ARROW_LINE_DOWN));
+        match row(ui, &[(&u, page > 0, "Make this the first page"), (&d, page + 1 < count, "Make this the last page")]) {
             Some(0) => op = Some(EditOp::MovePage { from: page, to: 0 }),
             Some(1) => op = Some(EditOp::MovePage { from: page, to: count - 1 }),
             _ => {}
         }
 
-        ui.label(RichText::new("Add").small());
+        theme::section(ui, "Add");
         match row(ui, &[("Blank before", true, "Add an empty page of this size before it"), ("Blank after", true, "Add an empty page of this size after it")]) {
             Some(0) => op = Some(EditOp::InsertBlankPage { at: page, width: size.0, height: size.1 }),
             Some(1) => op = Some(EditOp::InsertBlankPage { at: page + 1, width: size.0, height: size.1 }),
@@ -396,7 +415,7 @@ impl PdfEditorApp {
         }
         ui.horizontal(|ui| {
             ui.label("Pages");
-            ui.add(egui::TextEdit::singleline(&mut pp.insert_range).hint_text("all, or 1-3,5").desired_width(ui.available_width()));
+            ui.add(egui::TextEdit::singleline(&mut pp.insert_range).hint_text("all, or 1-3,5").desired_width(ui.available_width() - 16.0));
         });
         if row(ui, &[("Insert from a PDF…", true, "Pick a PDF file; its pages (or the ones listed above) go in after this page")]).is_some()
             && let Some(path) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).pick_file()
@@ -404,7 +423,7 @@ impl PdfEditorApp {
             op = Some(EditOp::InsertPages { at: page + 1, path, pages: pp.insert_range.trim().to_string(), password: None });
         }
 
-        ui.label(RichText::new("Crop margins (pt)").small());
+        theme::section(ui, "Crop margins (pt)");
         egui::Grid::new("pane-crop").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
             for (i, name) in ["left", "top", "right", "bottom"].iter().enumerate() {
                 ui.add(egui::DragValue::new(&mut pp.crop[i]).range(0.0..=2000.0).speed(0.5));
@@ -424,13 +443,14 @@ impl PdfEditorApp {
             op = Some(EditOp::CropPage { page, margins: [0.0; 4] });
         }
 
-        ui.label(RichText::new("Remove").small());
-        if row(ui, &[("🗑 Delete this page", count > 1, "Delete the page shown (Undo brings it back)")]).is_some() {
+        theme::section(ui, "Remove");
+        let del = format!("{} Delete this page", icon::TRASH);
+        if row(ui, &[(&del, count > 1, "Delete the page shown (Undo brings it back)")]).is_some() {
             op = Some(EditOp::DeletePage { page });
         }
         ui.horizontal(|ui| {
             ui.label("Pages");
-            ui.add(egui::TextEdit::singleline(&mut pp.delete_range).hint_text("e.g. 2,4-6").desired_width(ui.available_width()));
+            ui.add(egui::TextEdit::singleline(&mut pp.delete_range).hint_text("e.g. 2,4-6").desired_width(ui.available_width() - 16.0));
         });
         if row(ui, &[("Delete these pages", !pp.delete_range.trim().is_empty(), "Delete every page listed, as one change")]).is_some() {
             match RenderService::page_range(&pp.delete_range, count) {
@@ -448,7 +468,7 @@ impl PdfEditorApp {
             }
         }
 
-        ui.label(RichText::new("Save pages as a new PDF").small());
+        theme::section(ui, "Save pages as a new PDF");
         ui.horizontal(|ui| {
             ui.label("Pages");
             ui.add(egui::TextEdit::singleline(&mut pp.extract_range).hint_text("this page, or 1-3,5").desired_width(ui.available_width()));
@@ -495,11 +515,17 @@ impl PdfEditorApp {
         }
         hint(ui, "Pick a change, or click it on the page, to change it and apply it again. Later changes stay as they are.");
         let picked = self.page_pane.draft.as_ref().map(|(i, _)| *i);
-        egui::ScrollArea::vertical().id_salt("history-list").max_height(220.0).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt("history-list").max_height(320.0).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
             for (i, op) in v.edits.iter().enumerate().rev() {
                 let label = format!("{}. {}", i + 1, crate::history::describe(op));
-                let w = ui.available_width() - 8.0;
-                let r = ui.add_sized([w, 20.0], egui::Button::selectable(picked == Some(i), label).truncate());
+                let w = ui.available_width() - space::M;
+                let r = ui.add(
+                    egui::Button::selectable(picked == Some(i), (label, egui::Atom::grow()))
+                        .truncate()
+                        .frame_when_inactive(false)
+                        .min_size(egui::vec2(w, theme::BUTTON_H - 4.0)),
+                );
                 if r.clicked() {
                     *action = Some(Box::new(move |a| {
                         if picked == Some(i) {
@@ -515,9 +541,8 @@ impl PdfEditorApp {
         let Some((index, draft)) = self.page_pane.draft.as_mut() else { return };
         let index = *index;
         let reopened = v.area_is_reopened();
-        ui.add_space(6.0);
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.set_width(ui.available_width());
+        ui.add_space(space::M);
+        theme::card(ui, |ui| {
             ui.label(RichText::new(format!("Change {}", index + 1)).strong());
             let editable = draft_fields(ui, draft, v.page_count(), reopened);
             let mut buttons: Vec<(&str, bool, &str)> = Vec::new();

@@ -1,18 +1,20 @@
 //! Application shell: toolbar, sidebar, status bar, dialogs, shortcuts.
 
 use crate::print::{self, PrintJob};
-use crate::viewer::{CanvasRequest, Tool, Viewer, THUMB_W};
+use crate::viewer::{CanvasRequest, Tool, Viewer};
 use egui::{Key, KeyboardShortcut, Modifiers, RichText};
-use pe_core::{FitMode, LayoutMode, RecentFiles, Zoom};
+use pe_core::{FitMode, RecentFiles, Zoom};
 use pe_render::{DocId, DocInfo, EditOp, EditState, HostExe, MarkupKind, RenderError, RenderService, SaveMode};
 use std::path::PathBuf;
 
 mod pane;
+mod shell;
 mod sign;
 mod smart;
 
 const RECENT_KEY: &str = "recent-files";
 const PANE_KEY: &str = "edit-pane";
+const SIDEBAR_KEY: &str = "sidebar";
 const SIGN_KEY: &str = "saved-signatures";
 
 /// Starts the PDF engine in its own process, so a file that crashes PDFium
@@ -122,8 +124,13 @@ pub struct PdfEditorApp {
     viewer: Option<Viewer>,
     error: Option<String>,
     password: Option<PasswordPrompt>,
+    /// The full pages sidebar is open; otherwise the page-number strip.
     sidebar: bool,
     side_tab: SideTab,
+    /// The page the sidebar last scrolled to, so it follows page changes.
+    side_follow: Option<usize>,
+    /// The page box in the page-number strip.
+    strip_input: String,
     page_input: String,
     search: SearchUi,
     pending_open: Option<PathBuf>,
@@ -163,6 +170,7 @@ impl PdfEditorApp {
     pub fn new(cc: &eframe::CreationContext<'_>, initial: Option<PathBuf>) -> Self {
         // The app owns Ctrl +/-/0 for document zoom, not UI scaling.
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        crate::theme::install(&cc.egui_ctx);
         let svc = start_engine();
         let recent = cc.storage.and_then(|s| eframe::get_value::<RecentFiles>(s, RECENT_KEY)).unwrap_or_default();
         Self {
@@ -170,8 +178,10 @@ impl PdfEditorApp {
             viewer: None,
             error: None,
             password: None,
-            sidebar: true,
+            sidebar: cc.storage.and_then(|s| eframe::get_value::<bool>(s, SIDEBAR_KEY)).unwrap_or(true),
             side_tab: SideTab::Thumbnails,
+            side_follow: None,
+            strip_input: String::new(),
             page_input: String::new(),
             search: SearchUi::default(),
             pending_open: initial,
@@ -592,231 +602,6 @@ impl PdfEditorApp {
         }
     }
 
-    fn toolbar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if ui.button("📂 Open").on_hover_text("Open a PDF (Ctrl+O)").clicked() {
-                self.open_dialog();
-            }
-            let mut pick = None;
-            ui.add_enabled_ui(!self.recent.files.is_empty(), |ui| {
-                ui.menu_button("Recent", |ui| {
-                    for f in &self.recent.files {
-                        let name = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        if ui.button(name).on_hover_text(f.path.display().to_string()).clicked() {
-                            pick = Some(f.path.clone());
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    if ui.button("Clear list").clicked() {
-                        self.recent.files.clear();
-                        ui.close();
-                    }
-                });
-            });
-            if let Some(p) = pick {
-                self.open(p, None);
-            }
-            ui.toggle_value(&mut self.sidebar, "☰").on_hover_text("Show or hide the sidebar");
-            ui.separator();
-
-            let has_doc = self.viewer.is_some();
-            ui.add_enabled_ui(has_doc, |ui| {
-                let mut print_clicked = false;
-                if let Some(v) = self.viewer.as_mut() {
-                    if ui.add_enabled(v.can_go_back(), egui::Button::new("⮨")).on_hover_text("Back to where you were before following a link (Alt+Left)").clicked() {
-                        v.go_back();
-                    }
-                    if ui.button("⏶").on_hover_text("Previous page (PgUp)").clicked() {
-                        v.prev_page();
-                    }
-                    if ui.button("⏷").on_hover_text("Next page (PgDn)").clicked() {
-                        v.next_page();
-                    }
-                    let resp = ui.add(egui::TextEdit::singleline(&mut self.page_input).desired_width(44.0));
-                    if !resp.has_focus() {
-                        self.page_input = (v.current_page + 1).to_string();
-                    }
-                    if resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
-                        && let Ok(n) = self.page_input.trim().parse::<usize>() {
-                            v.go_to_page(n.max(1) - 1);
-                        }
-                    ui.label(format!("/ {}", v.page_count()));
-                    ui.separator();
-
-                    if ui.button("−").on_hover_text("Zoom out (Ctrl+-)").clicked() {
-                        v.zoom_out(None);
-                    }
-                    let mut pct = v.zoom.percent().to_string();
-                    let r = ui.add(egui::TextEdit::singleline(&mut pct).desired_width(44.0));
-                    if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
-                        && let Ok(p) = pct.trim().trim_end_matches('%').parse::<f32>() {
-                            let mut z = v.zoom;
-                            z.set(p / 100.0);
-                            v.set_zoom(z, None);
-                        }
-                    ui.label("%");
-                    if ui.button("+").on_hover_text("Zoom in (Ctrl++)").clicked() {
-                        v.zoom_in(None);
-                    }
-                    let fit = v.zoom.fit;
-                    if ui.selectable_label(fit == FitMode::Width, "Fit width").on_hover_text("Ctrl+2").clicked() {
-                        v.set_fit(FitMode::Width);
-                    }
-                    if ui.selectable_label(fit == FitMode::Page, "Fit page").on_hover_text("Ctrl+0").clicked() {
-                        v.set_fit(FitMode::Page);
-                    }
-                    if ui.selectable_label(fit == FitMode::None && v.zoom.percent() == 100, "100%").on_hover_text("Ctrl+1").clicked() {
-                        v.set_zoom(Zoom { factor: 1.0, fit: FitMode::None }, None);
-                    }
-                    ui.separator();
-                    let facing = v.mode == LayoutMode::Facing;
-                    if ui.selectable_label(facing, "Two pages").on_hover_text("Facing pages, like a book").clicked() {
-                        v.set_mode(if facing { LayoutMode::Continuous } else { LayoutMode::Facing });
-                    }
-                    ui.separator();
-                    if ui.button("⟲").on_hover_text("Rotate the view left (Ctrl+Shift+R). The file is not changed.").clicked() {
-                        v.rotate(false);
-                    }
-                    if ui.button("⟳").on_hover_text("Rotate the view right (Ctrl+R). The file is not changed.").clicked() {
-                        v.rotate(true);
-                    }
-                    ui.separator();
-                    print_clicked = ui.button("🖶 Print").on_hover_text("Print (Ctrl+P)").clicked();
-                }
-                if print_clicked {
-                    self.open_print_dialog();
-                }
-            });
-
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add_enabled_ui(has_doc, |ui| {
-                    ui.toggle_value(&mut self.search.match_case, "Aa").on_hover_text("Match case");
-                    let mut step: Option<bool> = None;
-                    if ui.button("▼").on_hover_text("Next match").clicked() {
-                        step = Some(true);
-                    }
-                    if ui.button("▲").on_hover_text("Previous match").clicked() {
-                        step = Some(false);
-                    }
-                    if let Some(v) = &self.viewer
-                        && !self.search.searched_for.is_empty() {
-                            let n = v.search_hits.len();
-                            let cur = v.search_current.map(|i| i + 1).unwrap_or(0);
-                            ui.label(if n == 0 { "no matches".to_string() } else { format!("{cur} of {n}") });
-                        }
-                    let resp = ui.add(
-                        egui::TextEdit::singleline(&mut self.search.query)
-                            .hint_text("Find (Ctrl+F)")
-                            .desired_width(180.0),
-                    );
-                    if self.search.focus {
-                        resp.request_focus();
-                        self.search.focus = false;
-                    }
-                    if resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                        self.run_search();
-                        resp.request_focus();
-                    }
-                    if let Some(f) = step {
-                        if self.search.query.trim() != self.search.searched_for {
-                            self.run_search();
-                        } else {
-                            self.step_search(f);
-                        }
-                    }
-                });
-            });
-        });
-    }
-
-    fn sidebar(&mut self, ui: &mut egui::Ui) {
-        let (Ok(svc), Some(v)) = (&self.svc, self.viewer.as_mut()) else {
-            ui.label("No document");
-            return;
-        };
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.side_tab, SideTab::Thumbnails, "Pages");
-            ui.add_enabled_ui(!v.info.outline.is_empty(), |ui| {
-                ui.selectable_value(&mut self.side_tab, SideTab::Outline, "Bookmarks");
-            });
-        });
-        ui.separator();
-        match self.side_tab {
-            SideTab::Thumbnails => {
-                let ppp = ui.ctx().pixels_per_point();
-                let width = (THUMB_W / ppp).min(ui.available_width() - 24.0).max(40.0);
-                let row_h = width * 1.35 + 28.0;
-                let n = v.page_count();
-                let current = v.current_page;
-                let mut clicked = None;
-                let mut page_op = None;
-                let mut shown = Vec::new();
-                egui::ScrollArea::vertical().id_salt("thumbs").auto_shrink(false).show_rows(ui, row_h, n, |ui, range| {
-                    for p in range {
-                        shown.push(p);
-                        ui.vertical_centered(|ui| {
-                            let h = (width * v.page_aspect(p)).min(width * 1.35);
-                            let w = h / v.page_aspect(p);
-                            let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::click());
-                            let painter = ui.painter();
-                            painter.rect_filled(rect, 0.0, egui::Color32::WHITE);
-                            if let Some(t) = v.thumbnail(p) {
-                                painter.image(t.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
-                            }
-                            let stroke = if p == current {
-                                egui::Stroke::new(3.0, ui.visuals().selection.bg_fill)
-                            } else {
-                                egui::Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color)
-                            };
-                            painter.rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Outside);
-                            if resp.clicked() {
-                                clicked = Some(p);
-                            }
-                            let size = v.page_size(p);
-                            resp.context_menu(|ui| {
-                                if let Some(op) = page_menu(ui, p, n, size) {
-                                    page_op = Some(op);
-                                }
-                            });
-                            ui.label(RichText::new(format!("{}", p + 1)).small());
-                            let used = h + 4.0 + ui.text_style_height(&egui::TextStyle::Small);
-                            ui.add_space((row_h - used - ui.spacing().item_spacing.y * 2.0).max(0.0));
-                        });
-                    }
-                });
-                v.want_thumbs(shown, svc);
-                if let Some(p) = clicked {
-                    v.go_to_page(p);
-                }
-                if let Some(op) = page_op {
-                    self.edit(op);
-                }
-            }
-            SideTab::Outline => {
-                let mut target = None;
-                egui::ScrollArea::vertical().id_salt("outline").auto_shrink(false).show(ui, |ui| {
-                    for item in &v.info.outline {
-                        ui.horizontal(|ui| {
-                            ui.add_space(item.depth as f32 * 14.0);
-                            let label = if item.title.is_empty() { "(untitled)" } else { item.title.as_str() };
-                            let r = ui.add(egui::Button::new(label).frame(false));
-                            if r.clicked() {
-                                target = item.page;
-                            }
-                            if let Some(p) = item.page {
-                                r.on_hover_text(format!("Page {}", p + 1));
-                            }
-                        });
-                    }
-                });
-                if let Some(p) = target {
-                    v.go_to_page(p);
-                }
-            }
-        }
-    }
-
     fn status_bar(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             if let Some(e) = &self.error {
@@ -840,7 +625,14 @@ impl PdfEditorApp {
                     ui.label(format!("{name}  ·  page {} of {}  ·  {}%{changes}", v.current_page + 1, v.page_count(), v.zoom.percent()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let s = v.stats;
-                        let mut text = format!("tiles {} ({:.0} MB) · rendering {}", s.tiles_cached, s.tile_mb, s.in_flight);
+                        let (thumbs, thumb_bytes) = v.thumb_memory();
+                        let mut text = format!(
+                            "tiles {} ({:.0} MB) · thumbnails {thumbs} ({:.0} MB) · rendering {}",
+                            s.tiles_cached,
+                            s.tile_mb,
+                            thumb_bytes as f64 / 1048576.0,
+                            s.in_flight
+                        );
                         if let Ok(svc) = &self.svc {
                             let restarts = svc.restart_count();
                             if restarts > 0 {
@@ -904,6 +696,7 @@ impl eframe::App for PdfEditorApp {
         self.remember_position();
         eframe::set_value(storage, RECENT_KEY, &self.recent);
         eframe::set_value(storage, PANE_KEY, &self.edit_pane);
+        eframe::set_value(storage, SIDEBAR_KEY, &self.sidebar);
         eframe::set_value(storage, SIGN_KEY, &self.page_pane.sign.saved);
     }
 
@@ -953,19 +746,9 @@ impl eframe::App for PdfEditorApp {
 
         self.shortcuts(&ctx);
 
-        egui::Panel::top("toolbar").show(ui, |ui| {
-            ui.add_space(3.0);
-            self.toolbar(ui);
-            ui.add_space(2.0);
-        });
-        if self.viewer.is_some() {
-            egui::Panel::top("edit-toolbar").show(ui, |ui| {
-                ui.add_space(2.0);
-                ui.horizontal(|ui| self.edit_toolbar(ui));
-                ui.add_space(2.0);
-            });
-        }
-        egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
+        let bar = egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(10, 6));
+        egui::Panel::top("toolbar").frame(bar).show(ui, |ui| self.toolbar(ui));
+        egui::Panel::bottom("status").frame(bar.inner_margin(egui::Margin::symmetric(12, 4))).show(ui, |ui| self.status_bar(ui));
 
         if self.svc.is_err() {
             egui::CentralPanel::default().show(ui, |ui| self.no_engine(ui));
@@ -975,11 +758,19 @@ impl eframe::App for PdfEditorApp {
         if let Some(v) = self.viewer.as_mut() {
             v.keys_for_open_edit(ui.ctx());
         }
-        if self.sidebar && self.viewer.is_some() {
-            egui::Panel::left("sidebar").default_size(220.0).show(ui, |ui| self.sidebar(ui));
-        }
-        if self.edit_pane && self.viewer.is_some() {
-            egui::Panel::right("edit-pane").default_size(250.0).size_range(200.0..=420.0).show(ui, |ui| self.edit_pane(ui));
+        if self.viewer.is_some() {
+            let side = crate::theme::panel_frame(ui);
+            let strip = side.inner_margin(egui::Margin::symmetric(4, 8));
+            if self.sidebar {
+                egui::Panel::left("sidebar").frame(side).default_size(230.0).size_range(150.0..=420.0).show(ui, |ui| self.sidebar(ui));
+            } else {
+                egui::Panel::left("page-strip").frame(strip).resizable(false).exact_size(shell::STRIP_W).show(ui, |ui| self.page_strip(ui));
+            }
+            if self.edit_pane {
+                egui::Panel::right("edit-pane").frame(side).default_size(290.0).size_range(250.0..=460.0).show(ui, |ui| self.edit_pane(ui));
+            } else {
+                egui::Panel::right("edit-strip").frame(strip).resizable(false).exact_size(shell::STRIP_W).show(ui, |ui| self.edit_strip(ui));
+            }
         }
 
         egui::CentralPanel::default()
@@ -1170,56 +961,6 @@ impl PdfEditorApp {
             }
         } else if close || modal.should_close() {
             self.print_ui = None;
-        }
-    }
-
-    fn edit_toolbar(&mut self, ui: &mut egui::Ui) {
-        let Some(v) = self.viewer.as_mut() else { return };
-        let (can_undo, can_redo, dirty) = (v.edit.can_undo, v.edit.can_redo, v.edit.dirty);
-        let has_sel = v.selection.is_some_and(|s| !s.is_empty());
-        let mut tool = v.tool;
-        let mut action: Option<Action> = None;
-
-        if ui.add_enabled(can_undo, egui::Button::new("↶")).on_hover_text("Undo (Ctrl+Z)").clicked() {
-            action = Some(Box::new(|a| a.undo()));
-        }
-        if ui.add_enabled(can_redo, egui::Button::new("↷")).on_hover_text("Redo (Ctrl+Y)").clicked() {
-            action = Some(Box::new(|a| a.redo()));
-        }
-        let save_tip = if dirty { "Save the changes into this file (Ctrl+S)" } else { "No unsaved changes" };
-        if ui.add_enabled(dirty, egui::Button::new("💾 Save")).on_hover_text(save_tip).clicked() {
-            action = Some(Box::new(|a| {
-                a.save_doc(false);
-            }));
-        }
-        if ui.button("Save as…").on_hover_text("Save a fresh, compact copy (Ctrl+Shift+S)").clicked() {
-            action = Some(Box::new(|a| {
-                a.save_doc(true);
-            }));
-        }
-        ui.separator();
-        let sel_tip = |t: &str| if has_sel { t.to_string() } else { format!("{t}: select text first") };
-        if ui.add_enabled(has_sel, egui::Button::new("🖍 Highlight")).on_hover_text(sel_tip("Highlight the selected text (Ctrl+Shift+H)")).clicked() {
-            action = Some(Box::new(|a| a.markup(MarkupKind::Highlight)));
-        }
-        ui.separator();
-        ui.label("Tool");
-        egui::ComboBox::from_id_salt("tool-pick").selected_text(pane::tool_name(tool)).show_ui(ui, |ui| {
-            for t in pane::TOOLS {
-                ui.selectable_value(&mut tool, t, pane::tool_name(t));
-            }
-        }).response.on_hover_text("What a click on the page does (Esc goes back to Select). The edit pane has each tool's options.");
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let label = if self.edit_pane { "Edit pane ▸" } else { "◂ Edit pane" };
-            if ui.selectable_label(self.edit_pane, label).on_hover_text("Show or hide the editing tools on the right").clicked() {
-                self.edit_pane = !self.edit_pane;
-            }
-        });
-        if let Some(v) = self.viewer.as_mut() {
-            v.set_tool(tool);
-        }
-        if let Some(f) = action {
-            f(self);
         }
     }
 

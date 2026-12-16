@@ -47,12 +47,17 @@ under it. Fit width, Fit page and 100% are one click or one shortcut away.
 
 Pages are drawn in tiles on a background thread, with a quick preview shown until the
 sharp tiles arrive, so even large scans and long documents scroll and zoom smoothly.
+Only the pages on screen are drawn, and thumbnails are kept within a fixed memory budget:
+a 3,000-page file opens in a fraction of a second.
 
 ## Read the way you like
 
 - **Continuous scrolling** through one column of pages, or **two pages side by side**,
   like a book.
-- **Page thumbnails** and the document's **bookmark outline** in the side panel.
+- **Page thumbnails** that fill the side panel, and the document's **bookmark outline**.
+  Fold the side panel to a slim strip of page numbers, with a box to jump to any page.
+- **Light and dark themes** that follow your system, or pick one with the sun and moon
+  button.
 - **Jump to a page** with the page number field, Page Up and Page Down, Home and End.
 - **Rotate the view** to read a sideways page without changing the file.
 - Each page has a thin border and a soft shadow, so its edges stand out.

@@ -24,6 +24,9 @@
     - title: Continuous or two pages
       text: Scroll one column of pages or read two side by side, with page thumbnails and the document's bookmark outline in the side panel.
       status: available
+    - title: A calm, modern layout
+      text: Light and dark themes, one accent colour and clear icons. Fold the side panel to a strip of page numbers with a jump box, and fold the edit pane to a strip of tool icons.
+      status: available
     - title: Search, select and copy
       text: Find text with highlighted hits, then select across pages by dragging, double-clicking a word or triple-clicking a line, and copy it.
       status: available
