@@ -21,6 +21,7 @@
 //! pe-cli verify <file.pdf>
 //! pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw]
 //!               [--dpi N] [--quality Q]
+//! pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]
 //! pe-cli terms
 //! ```
 //!
@@ -44,6 +45,11 @@
 //! black and white (best for typed text). `--dpi` and `--quality` (1-100)
 //! change the preset's numbers. When nothing gets smaller, OUT is not
 //! written. Signatures in the file don't hold after it.
+//!
+//! `ocr` reads the words in scanned pages, offline, and adds them as
+//! invisible text over the picture, so the file can be searched, selected
+//! and copied while it looks the same. Pages that already have text are
+//! skipped unless `--force` is given. It saves like `edit`.
 //!
 //! `edit` applies the changes in the order given and saves incrementally
 //! (the input's bytes, then the changes), or as a fresh file with `--full`.
@@ -81,7 +87,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -99,7 +105,7 @@ impl Args {
         while let Some(a) = it.next() {
             if let Some(name) = a.strip_prefix("--") {
                 let first = positional.first().map(String::as_str);
-                let takes_value = !(matches!(name, "case" | "full" | "form") || (name == "paragraph" && first == Some("sample")));
+                let takes_value = !(matches!(name, "case" | "full" | "form" | "force") || (name == "paragraph" && first == Some("sample")));
                 let v = if takes_value { it.next() } else { None };
                 flags.push((name.to_owned(), v));
             } else {
@@ -337,6 +343,44 @@ fn main() -> Result<()> {
                     );
                 }
             }
+        }
+        "ocr" => {
+            let out = PathBuf::from(args.positional.get(2).unwrap_or_else(|| usage()));
+            let pages = match args.flag("pages") {
+                Some(spec) => parse_pages(spec, info.page_count)?,
+                None => (0..info.page_count).collect(),
+            };
+            let reader = pe_ocr::Reader::new()?;
+            let mut ops = Vec::new();
+            for p in pages {
+                if !args.has("force") && pe_ocr::has_text(&svc.page_text(info.id, p)?) {
+                    println!("page {:>4}: has text already, skipped", p + 1);
+                    continue;
+                }
+                let t = Instant::now();
+                let size = &info.page_sizes[p];
+                let scale = pe_ocr::scale_for(size.width, size.height);
+                let lines = reader.read_rendered(&svc.render_blocking(info.id, p, scale)?)?;
+                let secs = t.elapsed().as_secs_f64();
+                match pe_ocr::text_layer(p, &lines, scale) {
+                    Some(op) => {
+                        let EditOp::AddHiddenText { lines: words, .. } = &op else { unreachable!() };
+                        println!("page {:>4}: {} line(s), {} word(s) read in {secs:.1} s", p + 1, lines.len(), words.len());
+                        ops.push(op);
+                    }
+                    None => println!("page {:>4}: no text found ({secs:.1} s)", p + 1),
+                }
+            }
+            if ops.is_empty() {
+                bail!("no text was found to add, so {} was not written", out.display());
+            }
+            let pages_done = ops.len();
+            for op in ops {
+                svc.edit(info.id, op)?;
+            }
+            let mode = if args.has("full") { SaveMode::Full } else { SaveMode::Incremental };
+            svc.save(info.id, &out, mode)?;
+            println!("wrote {} ({pages_done} page(s) made searchable)", out.display());
         }
         "edit" => {
             let out = PathBuf::from(args.positional.get(2).unwrap_or_else(|| usage()));

@@ -75,6 +75,10 @@
     - title: Edit scanned pages
       text: Erase with background from the scan, copy parts of it pixel for pixel, and add new words with smart text in a font and texture that match the scan.
       status: available
+    - title: Searchable scans (OCR)
+      text: Read the words in scanned pages on your own computer and put them under the page as invisible text, so you can search, select and copy them while the page looks the same. Reads English and other Latin-alphabet languages, and Chinese.
+      status: available
+      highlight: true
     - title: Add pictures
       text: Put a photo, logo or stamp on the page by choosing a PNG or JPEG or dropping it onto the document, then move and size it. The white paper around a scanned logo can be made see-through, and a PNG keeps its transparency.
       status: available
@@ -121,7 +125,7 @@
       text: Licensed MIT or Apache-2.0. Read, build and change every line.
       status: available
     - title: Command-line companion
-      text: Inspect, render, extract text, search, list form fields, apply edits, sign, check signatures and shrink scans from scripts with the bundled command-line tool.
+      text: Inspect, render, extract text, search, list form fields, apply edits, sign, check signatures, make scans searchable and shrink them from scripts with the bundled command-line tool.
       status: available
     - title: Windows, macOS and Linux
       text: Native builds for Intel, AMD and ARM machines, including Apple silicon.
@@ -130,9 +134,6 @@
 - group: Coming soon
   id: next
   items:
-    - title: Searchable scans (OCR)
-      text: Add an invisible text layer to scanned pages so they can be searched and copied.
-      status: coming-soon
     - title: Redaction
       text: Remove sensitive content everywhere it hides, including notes, links, form fields and metadata.
       status: coming-soon

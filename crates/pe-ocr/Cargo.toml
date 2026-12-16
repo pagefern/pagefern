@@ -1,0 +1,18 @@
+[package]
+name = "pe-ocr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Reads the words in scanned pages offline (PaddleOCR models run by tract) and turns them into an invisible text layer."
+
+[dependencies]
+pe-render = { path = "../pe-render" }
+pure-onnx-ocr = "0.3.2"
+image.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+image.workspace = true

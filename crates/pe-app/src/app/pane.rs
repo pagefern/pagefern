@@ -176,6 +176,7 @@ fn tool_groups() -> [(&'static str, &'static [Tool]); 4] {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum PageEntry {
     Detail(PageAction),
+    Ocr,
     Shrink,
     Certificate,
 }
@@ -191,6 +192,7 @@ fn page_entry_info(e: PageEntry) -> (&'static str, &'static str, &'static str) {
         PageEntry::Detail(PageAction::Duplicate) => (icon::COPY_SIMPLE, "Copy of this page", "Add a copy of this page right after it"),
         PageEntry::Detail(PageAction::Insert) => (icon::FILES, "Pages from another PDF", "Bring in pages from another PDF file"),
         PageEntry::Detail(PageAction::Extract) => (icon::EXPORT, "Save pages as a new PDF", "Save some pages, with your changes, as a separate file"),
+        PageEntry::Ocr => (icon::SCAN, "Make searchable", "Read the words in scanned pages, offline, so you can search, select and copy them"),
         PageEntry::Shrink => (icon::ARROWS_IN_SIMPLE, "Compress", "Store scanned pages again at the size they're shown, for a much smaller copy"),
         PageEntry::Certificate => (icon::CERTIFICATE, "Sign with a certificate", "Sign the file with a .p12 or .pfx certificate, which shows if it changes later"),
     }
@@ -203,7 +205,7 @@ fn page_groups() -> [(&'static str, &'static [PageEntry]); 4] {
         ("Turn and crop", &[PageEntry::Detail(Turn), PageEntry::Detail(Crop)]),
         ("Arrange", &[PageEntry::Detail(Move), PageEntry::Detail(Delete)]),
         ("Add pages", &[PageEntry::Detail(AddBlank), PageEntry::Detail(Duplicate), PageEntry::Detail(Insert)]),
-        ("Document", &[PageEntry::Detail(Extract), PageEntry::Shrink, PageEntry::Certificate]),
+        ("Document", &[PageEntry::Detail(Extract), PageEntry::Ocr, PageEntry::Shrink, PageEntry::Certificate]),
     ]
 }
 
@@ -371,6 +373,9 @@ impl PdfEditorApp {
         }
         if let Some(pa) = self.page_pane.page_action {
             self.usage.action(page_entry_info(PageEntry::Detail(pa)).1);
+        }
+        if self.ocr.open {
+            self.usage.action(page_entry_info(PageEntry::Ocr).1);
         }
         if self.shrink.open {
             self.usage.action(page_entry_info(PageEntry::Shrink).1);
@@ -699,6 +704,7 @@ impl PdfEditorApp {
                 pp.move_to = page + 1;
                 pp.blank_size = [size.0, size.1];
             }
+            Some(PageEntry::Ocr) => *action = Some(Box::new(|a| a.ocr.open = true)),
             Some(PageEntry::Shrink) => *action = Some(Box::new(|a| a.shrink.open = true)),
             Some(PageEntry::Certificate) => *action = Some(Box::new(|a| a.cert.open = true)),
             None => {}
@@ -1167,6 +1173,10 @@ fn draft_fields(ui: &mut egui::Ui, op: &mut EditOp, pages: usize, reopened: bool
             if reopened {
                 hint(ui, "It is open on the page: move or resize it there, then press Place copy.");
             }
+            false
+        }
+        EditOp::AddHiddenText { .. } => {
+            hint(ui, "The words read from the scan, as invisible text. Nothing to adjust here; you can take it out.");
             false
         }
         EditOp::DeletePage { .. } | EditOp::DuplicatePage { .. } | EditOp::Batch { .. } => {

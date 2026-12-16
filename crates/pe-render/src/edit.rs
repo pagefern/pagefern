@@ -7,7 +7,7 @@
 //! After every change the viewer's copy of the document is replaced by a
 //! fresh snapshot of the edited one.
 
-use crate::{AreaShape, EditOp, EditState, FieldValue, MarkupKind, PageRect, RenderError, Result, SaveMode, StdFont};
+use crate::{AreaShape, EditOp, EditState, FieldValue, HiddenLine, MarkupKind, PageRect, RenderError, Result, SaveMode, StdFont};
 use pdfium_render::prelude::*;
 use pe_core::Rotation;
 use std::ffi::c_void;
@@ -532,6 +532,10 @@ impl<'a> Session<'a> {
                 let doc = self.raw;
                 self.with_page(*page, |p| crate::stamp::add_image(b, doc, p, *rect, &png))
             }
+            EditOp::AddHiddenText { page, lines } => {
+                let doc = self.raw;
+                self.with_page(*page, |p| add_hidden_text(b, doc, p, lines))
+            }
             EditOp::Batch { ops } => {
                 if ops.is_empty() {
                     return Err(RenderError::Pdfium("nothing to do".into()));
@@ -616,6 +620,87 @@ fn add_text(
     }
     unsafe { b.FPDFFont_Close(f) };
     result?;
+    if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
+        return Err(RenderError::Pdfium("could not write the page".into()));
+    }
+    Ok(())
+}
+
+/// Size of the hidden text and where its baseline sits, as fractions of the
+/// line box's height. A reader's boxes reach a little past the letters, so
+/// the text is set somewhat smaller than the box and about centred in it.
+const HIDDEN_SIZE: f32 = 0.8;
+const HIDDEN_BASELINE: f32 = 0.78;
+/// The gap left between words of the text layer, as a share of its size.
+const HIDDEN_WORD_GAP: f32 = 0.5;
+
+/// Adds the lines of [`EditOp::AddHiddenText`] to page `p`: invisible
+/// (render mode 3) Helvetica, each line stretched along its box.
+fn add_hidden_text(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FPDF_PAGE, lines: &[HiddenLine]) -> Result<()> {
+    let geom = Geom::of(b, p);
+    let f = unsafe { b.FPDFText_LoadStandardFont(doc, StdFont::Sans.pdf_name()) };
+    if f.is_null() {
+        return Err(RenderError::Pdfium("could not load the font Helvetica".into()));
+    }
+    let mut added = 0;
+    for line in lines {
+        // Only letters the standard font can write; anything else would come
+        // back as the wrong letter when the text is copied.
+        let text: String = line.text.chars().map(|c| if c.is_whitespace() || crate::glyphs::win_ansi(c).is_some() { c } else { ' ' }).collect();
+        let text = text.trim();
+        if text.is_empty() || !(line.width > 0.5 && line.height > 0.5) || !line.angle.is_finite() {
+            continue;
+        }
+        let size = (line.height * HIDDEN_SIZE).clamp(1.0, 500.0);
+        let (sin, cos) = line.angle.sin_cos();
+        // Along the line and across it (down), as shown.
+        let along = (cos, sin);
+        let down = (-sin, cos);
+        let base = (line.x + down.0 * line.height * HIDDEN_BASELINE, line.y + down.1 * line.height * HIDDEN_BASELINE);
+        let o = geom.to_pdf(base.0, base.1);
+        let r = geom.to_pdf(base.0 + along.0, base.1 + along.1);
+        let u = geom.to_pdf(base.0 - down.0, base.1 - down.1);
+        let (rx, ry) = (r.0 - o.0, r.1 - o.1);
+        let (ux, uy) = (u.0 - o.0, u.1 - o.1);
+        // One object per word, spread along the line in proportion to the
+        // words' widths, with a clear gap between them, so that readers
+        // which find words by their spacing (search, copy, other viewers)
+        // see the same words the reader did.
+        let plain = FS_MATRIX { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 };
+        let words: Vec<(&str, f32)> = text.split_whitespace().map(|w| (w, measure(b, doc, f, size, &plain, (1.0, 0.0), w))).collect();
+        let gap = size * HIDDEN_WORD_GAP;
+        let natural: f32 = words.iter().map(|w| w.1).sum::<f32>() + gap * (words.len() as f32 - 1.0);
+        if natural <= 0.0 {
+            continue;
+        }
+        let stretch = line.width / natural;
+        let mut at = 0.0;
+        for (i, (word, w)) in words.iter().enumerate() {
+            let start = (base.0 + along.0 * at * stretch, base.1 + along.1 * at * stretch);
+            at += w + gap;
+            let o = geom.to_pdf(start.0, start.1);
+            let m = FS_MATRIX { a: rx * stretch, b: ry * stretch, c: ux, d: uy, e: o.0, f: o.1 };
+            let obj = unsafe { b.FPDFPageObj_CreateTextObj(doc, f, size) };
+            if obj.is_null() {
+                continue;
+            }
+            // A space after each word but the last, for readers that copy
+            // the letters as they are.
+            let wide = if i + 1 < words.len() { utf16z(&format!("{word} ")) } else { utf16z(word) };
+            unsafe {
+                b.FPDFText_SetText(obj, wide.as_ptr());
+                b.FPDFTextObj_SetTextRenderMode(obj, TEXT_INVISIBLE as FPDF_TEXT_RENDERMODE);
+                b.FPDFPageObj_SetFillColor(obj, 0, 0, 0, 255);
+                b.FPDFPageObj_SetMatrix(obj, &m);
+                b.FPDFPage_InsertObject(p, obj);
+            }
+        }
+        added += 1;
+    }
+    unsafe { b.FPDFFont_Close(f) };
+    if added == 0 {
+        return Err(RenderError::Pdfium("there is no text to add".into()));
+    }
     if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
         return Err(RenderError::Pdfium("could not write the page".into()));
     }

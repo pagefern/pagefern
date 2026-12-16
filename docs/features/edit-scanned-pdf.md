@@ -37,7 +37,7 @@ faq:
   - q: Does it work on PDFs that aren't scans?
     a: Yes. On a page made of real text and lines, the copy is the drawing itself, so it stays sharp at any zoom and its text can be searched and selected.
   - q: Can I make a scanned PDF searchable?
-    a: Not yet. Searchable scans (OCR) are planned.
+    a: Yes. Press **Make searchable** in the Pages tab and Pagefern reads the words on your computer and puts them under the scan as invisible text.
 related:
   - /features/cover-remove-pdf-content/
   - /features/add-image-to-pdf/
@@ -93,7 +93,11 @@ highlighting don't apply to them. To write something new on a scan, use smart te
 
 {% include planned.html title="Edit scanned pages" text="Erasing, patching and adding text on scanned pages in a font and texture that match the scan is planned." %}
 
-{% include planned.html title="Searchable scans (OCR)" text="Adding a hidden text layer so scanned pages can be searched and copied is planned." %}
+## Make it searchable
+
+[Make the scan searchable]({{ '/features/ocr-searchable-pdf/' | relative_url }}) so its words
+can be found, selected and copied. The words are read on your computer and the page looks
+the same.
 
 ## Compress the scan
 

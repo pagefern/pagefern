@@ -43,6 +43,7 @@ pub fn describe(op: &EditOp) -> String {
         EditOp::AddImage { page, .. } => format!("Picture {}", p(page)),
         EditOp::AddInk { page, filled, .. } => format!("{} signature {}", if *filled { "Typed" } else { "Drawn" }, p(page)),
         EditOp::AddSmartText { page, text, .. } => format!("Smart text {} {}", clip(text), p(page)),
+        EditOp::AddHiddenText { page, lines } => format!("Made searchable, {} word{} {}", lines.len(), if lines.len() == 1 { "" } else { "s" }, p(page)),
         EditOp::InsertPages { at, path, pages, .. } => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let which = if pages.trim().is_empty() { "all pages".to_string() } else { format!("pages {}", pages.trim()) };
@@ -57,6 +58,7 @@ pub fn describe(op: &EditOp) -> String {
             }
             Some(EditOp::CropPage { .. }) => format!("Cropped {} pages", ops.len()),
             Some(EditOp::DeletePage { .. }) => format!("Deleted {} pages", ops.len()),
+            Some(EditOp::AddHiddenText { .. }) => format!("Made {} pages searchable", ops.len()),
             _ => format!("{} changes together", ops.len()),
         },
     }

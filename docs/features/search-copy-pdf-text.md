@@ -28,7 +28,7 @@ faq:
   - q: Can I select text across several pages?
     a: Yes. Drag from one page onto the next and the selection continues across them.
   - q: Why can't I find or select text in some PDFs?
-    a: Scanned documents are pictures of pages and contain no text. Searchable scans (OCR) are planned.
+    a: Scanned documents are pictures of pages and contain no text. Press **Make searchable** in the Pages tab to read their words and add them as invisible text; see searchable scans.
   - q: Can I search many PDFs from a script?
     a: Yes. The bundled command-line tool can search a file and print its text, so you can run it over a folder of PDFs.
 related:
@@ -55,4 +55,7 @@ Once text is selected, you can also [highlight, underline or strike it out]({{ '
 The [command-line tool]({{ '/features/pdf-command-line-tool/' | relative_url }}) can print the text of
 any page and search a file for a phrase, which is handy for checking many documents at once.
 
-{% include planned.html title="Searchable scans (OCR)" text="Making scanned pages searchable with a hidden text layer is planned." %}
+## Scanned pages
+
+A scanned page has no text until it is read. [Make it searchable]({{ '/features/ocr-searchable-pdf/' | relative_url }})
+and its words can be searched, selected and copied like any other text.

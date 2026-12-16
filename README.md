@@ -46,6 +46,9 @@ that build the next features.
   original grain and sharpness
 - **Fast PDF viewer:** smooth zoom from 10 % to 3200 %, search, text selection, bookmarks,
   thumbnails, links and printing, on the PDFium engine used by the Chromium browser
+- **Searchable scans (OCR):** read the words in scanned pages on your own computer and add
+  them under the page as invisible text, so they can be searched, selected and copied while
+  the page looks the same (English and other Latin-alphabet languages, and Chinese)
 - **Compress scanned PDFs:** store page pictures again at the resolution they're shown at, as
   JPEG or lossless black-and-white fax coding, often making scans 10 to 100 times smaller
 - **Safe saving:** changes are appended to the file, so existing digital signatures stay
@@ -55,9 +58,9 @@ that build the next features.
   app sends anonymous usage counts to Google Analytics (see [Usage counts](#usage-counts) and the
   [Terms of Use](TERMS.md))
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms,
-  apply edits, sign, check signatures and compress scans
+  apply edits, sign, check signatures, make scans searchable and compress them
 
-Coming next: searchable scans (OCR) and full redaction. See the [features page](https://pagefern.github.io/pagefern/features/).
+Coming next: full redaction, drawing, shapes and stamps, and more fonts and scripts. See the [features page](https://pagefern.github.io/pagefern/features/).
 
 The desktop program is called `pdfeditor` and its command-line companion `pe-cli`. Pagefern
 is written in Rust, renders pages with Google's PDFium engine and draws its interface with
@@ -207,6 +210,17 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   opened, and the status bar gives the sizes before and after. Pictures with masks, CMYK or
   other colour spaces, JPEG 2000 or JBIG2, and pictures on pages whose content can't be read
   in full are left alone. Signatures don't hold in the smaller copy, and the dialog says so
+- Make searchable (OCR): the Pages tab of the edit pane has Make searchable under Document.
+  Choose all pages or the current one; pages that already have text are skipped unless you
+  untick the box. Each page is drawn at 200 dpi (less for pages whose longest side would pass
+  3000 pixels) and read on a background thread, with progress and a Stop button. Lines are
+  found and read by the PP-OCRv4 mobile models from PaddleOCR (built into the program, run
+  by the pure Rust tract engine through pure-onnx-ocr; nothing is downloaded or sent), and
+  the gaps between words are found in the picture, so words don't run together. Each word
+  becomes invisible Helvetica text (render mode 3) stretched over the box it is drawn in, so
+  search highlights the word on the scan. Lines read with less than 50 % confidence are left
+  out. It reads Latin-alphabet languages, digits, punctuation and Chinese; for now the text
+  layer keeps WinAnsi (Western European) letters only. It is one undo step, and Save appends it to the file
 - Smart text: choose ✨ Smart text and drag a box around a line or two of the page's text.
   Pagefern reads the sample's font, size, ink and paper colours and how sharp it is: for
   typed text in the PDF it starts from the font named in the file, and for a scan or photo
@@ -287,13 +301,16 @@ crates/
               runs in process or in a separate crash-safe process (bin: pe-render-host)
   pe-sign     certificate signing (PAdES, PKCS#12) and signature checking, in pure Rust
               on lopdf and the RustCrypto crates (no engine or GUI dependency)
+  pe-ocr      reads the words in scanned pages offline (PP-OCRv4 models built in, run by
+              tract through pure-onnx-ocr) and makes the invisible text layer for them
   pe-shrink   makes scanned PDFs smaller: finds each picture's shown size, resamples and
               stores it as JPEG or CCITT G4 (lopdf, image, fax; no engine or GUI dependency)
   pe-cli      command-line tool: info, render, text, search, fields, edit, sign, verify,
-              shrink, sample PDFs
+              ocr, shrink, sample PDFs
   pe-app      the desktop application (binary name: pdfeditor); app/pane.rs is the edit
               pane, app/sign.rs the signature maker, app/certsign.rs certificate signing
-              and the signature list, app/shrink.rs the Compress dialog,
+              and the signature list, app/shrink.rs the Compress dialog, app/ocr.rs
+              the Make searchable dialog,
               open_requests.rs takes files from the command line and Finder, place.rs
               moves and sizes a picture or signature on the page, history.rs describes
               and finds earlier changes
@@ -446,6 +463,14 @@ adds contact details. `verify` lists each signature with its signer, time and st
 exits with status 1 if any signature no longer matches the file.
 
 ```bash
+cargo run --release -p pe-cli -- ocr scan.pdf searchable.pdf --pages 1,3-5
+```
+
+`ocr` reads the words on each page that has no text of its own (or on every chosen page with
+`--force`) and adds them as an invisible text layer. It prints how many lines and words it
+read on each page, and appends to the input unless `--full` is given.
+
+```bash
 cargo run --release -p pe-cli -- compress scan.pdf small.pdf --preset balanced --colour auto
 ```
 
@@ -554,5 +579,8 @@ bincode 1.3 is MIT. The icons are Phosphor Icons (MIT), bundled through egui-pho
 (MIT or Apache-2.0). Certificate signing uses lopdf (MIT), the RustCrypto crates (cms,
 x509-cert, der, spki, pkcs8, rsa, p256, p384, sha1, sha2: MIT or Apache-2.0) and
 p12-keystore (MIT or Apache-2.0). Shrinking uses image (MIT or Apache-2.0) and fax (MIT).
+Searchable scans use pure-onnx-ocr (Apache-2.0), tract (MIT or Apache-2.0) and PaddleOCR's
+PP-OCRv4 detection and recognition models with their character list (Apache-2.0), taken
+from the RapidOCR package (Apache-2.0); see `crates/pe-ocr/models/README.md`.
 Usage counts are sent with ureq (MIT or Apache-2.0), rustls (Apache-2.0, ISC or MIT), ring
 (Apache-2.0 and ISC) and webpki-roots (CDLA-Permissive-2.0).

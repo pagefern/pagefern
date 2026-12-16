@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/pe-core", "crates/pe-render", "crates/pe-sign", "crates/pe-shrink", "crates/pe-cli", "crates/pe-app"]
+members = ["crates/pe-core", "crates/pe-render", "crates/pe-sign", "crates/pe-shrink", "crates/pe-ocr", "crates/pe-cli", "crates/pe-app"]
 
 [workspace.package]
 version = "0.3.0"
@@ -56,4 +56,21 @@ opt-level = 3
 [profile.dev.package.miniz_oxide]
 opt-level = 3
 [profile.dev.package.zune-jpeg]
+opt-level = 3
+# The text reader runs neural networks: unoptimised, a page takes minutes.
+[profile.dev.package.tract-linalg]
+opt-level = 3
+[profile.dev.package.tract-core]
+opt-level = 3
+[profile.dev.package.tract-onnx]
+opt-level = 3
+[profile.dev.package.tract-hir]
+opt-level = 3
+[profile.dev.package.tract-data]
+opt-level = 3
+[profile.dev.package.ndarray]
+opt-level = 3
+[profile.dev.package.pure-onnx-ocr]
+opt-level = 3
+[profile.dev.package.imageproc]
 opt-level = 3

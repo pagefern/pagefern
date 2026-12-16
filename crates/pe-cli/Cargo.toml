@@ -16,4 +16,5 @@ path = "src/main.rs"
 pe-render = { path = "../pe-render" }
 pe-sign = { path = "../pe-sign" }
 pe-shrink = { path = "../pe-shrink" }
+pe-ocr = { path = "../pe-ocr" }
 anyhow.workspace = true

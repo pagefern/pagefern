@@ -8,6 +8,7 @@ use pe_render::{DocId, DocInfo, EditOp, EditState, HostExe, MarkupKind, RenderEr
 use std::path::PathBuf;
 
 mod certsign;
+mod ocr;
 mod shrink;
 mod pane;
 mod shell;
@@ -148,6 +149,7 @@ pub struct PdfEditorApp {
     /// The signatures in the open file.
     sigs: certsign::Signatures,
     shrink: shrink::ShrinkDialog,
+    ocr: ocr::OcrDialog,
     print_ui: Option<PrintUi>,
     note_prompt: Option<NotePrompt>,
     confirm: Option<AfterConfirm>,
@@ -225,6 +227,7 @@ impl PdfEditorApp {
             cert: Default::default(),
             sigs: Default::default(),
             shrink: Default::default(),
+            ocr: Default::default(),
             print_ui: None,
             note_prompt: None,
             confirm: None,
@@ -825,6 +828,7 @@ impl eframe::App for PdfEditorApp {
 
         self.poll_signatures(&ctx);
         self.poll_shrink();
+        self.poll_ocr();
 
         // Closing the window with unsaved changes asks first.
         if ctx.input(|i| i.viewport().close_requested()) && self.is_dirty() && !self.allow_close {
@@ -928,6 +932,7 @@ impl eframe::App for PdfEditorApp {
         self.note_dialog(&ctx);
         self.cert_dialog(&ctx);
         self.shrink_dialog(&ctx);
+        self.ocr_dialog(&ctx);
         self.confirm_dialog(&ctx);
         self.about_window(&ctx);
         self.count_usage();

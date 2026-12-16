@@ -32,7 +32,7 @@ faq:
   - q: Can I choose the highlight colour?
     a: Not yet. Choosing annotation colours is on the list of things to add.
   - q: Can I highlight a scanned PDF?
-    a: Highlighting works on text the PDF contains. A scanned page is a picture without text, so there is nothing to select until searchable scans (OCR) arrive.
+    a: Yes, once it is searchable. A scanned page is a picture without text, so first press **Make searchable** in the Pages tab; its words can then be selected and highlighted.
 related:
   - /features/search-copy-pdf-text/
   - /features/add-text-to-pdf/
@@ -57,10 +57,8 @@ undone, and notes can be reopened and reworded from the
 
 ## Good to know
 
-- Marks are added to selected text, so they need a PDF with real text. Scanned pages are
-  pictures until searchable scans arrive.
+- Marks are added to selected text, so they need a PDF with real text. Make a scanned page
+  [searchable]({{ '/features/ocr-searchable-pdf/' | relative_url }}) first.
 - Choosing annotation colours is not available yet.
 
 {% include planned.html title="Drawing, shapes and stamps" text="Freehand ink, rectangles, ellipses, arrows and stamps in your choice of colours are planned." %}
-
-{% include planned.html title="Searchable scans (OCR)" text="Adding a hidden text layer to scanned pages, so you can search, select and highlight them, is planned." %}

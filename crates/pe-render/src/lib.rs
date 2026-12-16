@@ -336,8 +336,28 @@ pub enum EditOp {
     /// Adds `text` drawn in `look` (see [`smart`]) as a picture over
     /// `rect`, which should have the aspect [`smart::render_look`] gives.
     AddSmartText { page: usize, rect: PageRect, text: String, look: smart::TextLook },
+    /// Adds text that is not drawn, line by line, over the words a reader
+    /// found in a picture of the page (see `pe-ocr`), so a scanned page can
+    /// be searched, selected and copied while it looks exactly the same.
+    /// Each line is stretched to fill its box. Letters outside the Western
+    /// European set are left out.
+    AddHiddenText { page: usize, lines: Vec<HiddenLine> },
     /// Several operations that undo and redo together, as one step.
     Batch { ops: Vec<EditOp> },
+}
+
+/// One run of text for [`EditOp::AddHiddenText`] (a line, or a single word): its box, in points on
+/// the page as shown, from its top-left corner `(x, y)`, `width` along the
+/// line and `height` across it, turned clockwise by `angle` radians about
+/// that corner.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HiddenLine {
+    pub text: String,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub angle: f32,
 }
 
 /// The fonts every PDF reader has, for new text.
@@ -668,15 +688,14 @@ impl RenderService {
     }
 
     fn call_raw(&self, call: Call) -> Result<Reply> {
-        match &self.backend {
-            Backend::InProcess(tx) => {
-                let (reply, rx) = bounded(1);
-                tx.send(worker::Msg::Call { id: 0, call, reply })
-                    .map_err(|_| RenderError::WorkerGone)?;
-                rx.recv().map(|(_, r)| r).map_err(|_| RenderError::WorkerGone)
-            }
-            Backend::Isolated(p) => p.call(call),
-        }
+        self.backend.call_raw(call)
+    }
+
+    /// A handle that renders whole pages from another thread, such as a
+    /// background job that reads every page. Its calls wait their turn with
+    /// the service's own.
+    pub fn page_renderer(&self) -> PageRenderer {
+        PageRenderer { backend: self.backend.clone() }
     }
 
     pub fn open_file(&self, path: impl Into<PathBuf>, password: Option<String>) -> Result<DocInfo> {
@@ -956,6 +975,38 @@ impl RenderService {
     /// Finished tiles. Poll with `try_iter()` from the UI loop.
     pub fn results(&self) -> &Receiver<TileResult> {
         &self.results
+    }
+}
+
+impl Backend {
+    fn call_raw(&self, call: Call) -> Result<Reply> {
+        match self {
+            Backend::InProcess(tx) => {
+                let (reply, rx) = bounded(1);
+                tx.send(worker::Msg::Call { id: 0, call, reply })
+                    .map_err(|_| RenderError::WorkerGone)?;
+                rx.recv().map(|(_, r)| r).map_err(|_| RenderError::WorkerGone)
+            }
+            Backend::Isolated(p) => p.call(call),
+        }
+    }
+}
+
+/// Renders whole pages from any thread; see [`RenderService::page_renderer`].
+#[derive(Clone)]
+pub struct PageRenderer {
+    backend: Backend,
+}
+
+impl PageRenderer {
+    /// Renders a whole page, as shown, and waits for it. `scale` is pixels
+    /// per point.
+    pub fn render(&self, doc: DocId, page: usize, scale: f32) -> Result<RgbaImage> {
+        match self.backend.call_raw(Call::RenderPage { doc, page, scale, rotation: 0 })? {
+            Reply::Image(i) => Ok(i),
+            Reply::Err(e) => Err(e),
+            other => Err(unexpected(other)),
+        }
     }
 }
 
