@@ -3349,7 +3349,7 @@ dependencies = [
 
 [[package]]
 name = "pe-app"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "eframe",
@@ -3372,7 +3372,7 @@ dependencies = [
 
 [[package]]
 name = "pe-cli"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pe-render",
@@ -3382,14 +3382,14 @@ dependencies = [
 
 [[package]]
 name = "pe-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "pe-render"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "bincode",
@@ -3407,7 +3407,7 @@ dependencies = [
 
 [[package]]
 name = "pe-shrink"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "fax",
  "image",
@@ -3417,7 +3417,7 @@ dependencies = [
 
 [[package]]
 name = "pe-sign"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "cms",
  "const-oid",

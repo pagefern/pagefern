@@ -314,7 +314,7 @@ docs/        the Pagefern website (Jekyll); docs/_data/features.yml lists every 
 
 ## Releases and the website
 
-Push a tag such as `v0.1.0` and `.github/workflows/release.yml` builds Pagefern for Windows,
+Push a tag such as `v0.3.0` and `.github/workflows/release.yml` builds Pagefern for Windows,
 macOS and Linux (x86-64 and ARM) and attaches the installers to a GitHub release; the
 download page on the website points at the latest one. `packaging/README.md` explains each
 package and how to build one locally. The website in `docs/` is published by
