@@ -147,10 +147,15 @@ fn markup_and_notes_render_and_survive_a_full_save() {
     assert!(svc.page_comments(re.id, 0).unwrap().is_empty(), "markup without text is not a comment");
 }
 
+/// Whether a temporary file from saving `path` is still there. Only this
+/// file's own temporary files count: the tests run at the same time and save
+/// other files into the same folder, so another test's save may be under way.
 fn dir_has_temp_files(path: &std::path::Path) -> bool {
-    std::fs::read_dir(path.parent().unwrap())
-        .unwrap()
-        .any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".pe-saving"))
+    let prefix = format!(".{}.", path.file_name().unwrap().to_string_lossy());
+    std::fs::read_dir(path.parent().unwrap()).unwrap().any(|e| {
+        let name = e.unwrap().file_name().to_string_lossy().into_owned();
+        name.starts_with(&prefix) && name.ends_with(".pe-saving")
+    })
 }
 
 #[test]

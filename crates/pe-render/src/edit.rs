@@ -1673,16 +1673,46 @@ impl Geom {
 
 /// Writes `bytes` to `path` through a temporary file in the same folder, so
 /// a failed write never leaves a half-written file behind.
+///
+/// The temporary name is unique to this save, so two saves running at once
+/// (two windows, or the tests) never write into each other's file. The data is
+/// flushed to disk before the swap. On Windows a file that was just written is
+/// often held open for a moment by a virus scanner or the search indexer, which
+/// makes the swap fail with "access denied"; it is tried again for a short
+/// while before giving up.
 fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "document.pdf".into());
-    let tmp = path.with_file_name(format!(".{name}.pe-saving"));
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_file_name(format!(".{name}.{}-{n}.pe-saving", std::process::id()));
     let io = |e: std::io::Error| RenderError::Pdfium(format!("could not write {}: {e}", path.display()));
-    std::fs::write(&tmp, bytes).map_err(io)?;
-    if let Err(e) = std::fs::rename(&tmp, path) {
+
+    let written = std::fs::File::create(&tmp).and_then(|mut f| {
+        f.write_all(bytes)?;
+        f.sync_all()
+    });
+    if let Err(e) = written {
         let _ = std::fs::remove_file(&tmp);
         return Err(io(e));
     }
-    Ok(())
+
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(&tmp, path) {
+            Ok(()) => return Ok(()),
+            Err(_) if cfg!(windows) && tries < 20 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(io(e));
+            }
+        }
+    }
 }
 
 /// Page indices (from 0) for a range such as `1-3,5` counted from 1, among
