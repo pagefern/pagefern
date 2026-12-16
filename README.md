@@ -39,6 +39,9 @@ that build the next features.
   add blank pages, and extract pages into a new PDF
 - **Cover and remove content:** hide a stamp, smudge or word with matching background; the
   text and image pixels underneath are removed, not just hidden
+- **Redact PDFs:** black out names, numbers and pictures for good. The text, invisible text,
+  picture pixels, comments, links and form fields under each mark leave the file; Find and
+  mark marks every match at once, and document details, attachments and scripts can go too
 - **Smart text that matches the page:** drag a box around existing text and type new words
   in the same look; it finds the closest font, size and colours and copies the blur, grain
   and ink spread of a scan or photocopy, with sliders to fine-tune (all offline)
@@ -58,9 +61,9 @@ that build the next features.
   app sends anonymous usage counts to Google Analytics (see [Usage counts](#usage-counts) and the
   [Terms of Use](TERMS.md))
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms,
-  apply edits, sign, check signatures, make scans searchable and compress them
+  apply edits, redact, sign, check signatures, make scans searchable and compress them
 
-Coming next: full redaction, drawing, shapes and stamps, and more fonts and scripts. See the [features page](https://pagefern.github.io/pagefern/features/).
+Coming next: drawing, shapes and stamps, and more fonts and scripts. See the [features page](https://pagefern.github.io/pagefern/features/).
 
 The desktop program is called `pdfeditor` and its command-line companion `pe-cli`. Pagefern
 is written in Rust, renders pages with Google's PDFium engine and draws its interface with
@@ -166,6 +169,19 @@ egui. Licensed MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
   sharpness as the paper around it. Cover (or Enter) writes it into the page. Covering removes what is underneath: letters under the area leave the page's
   text (the letters around them keep their places) and the pixels of pictures under it are
   painted over, so covered text can't be found, selected or copied any more
+- Redact: press Redact (Copy, cover and redact group) and drag over anything to remove; each
+  mark shows as a dark box with a red edge, and clicking a mark drops it. Find and mark
+  marks every match of a word or phrase on every page (grown by 1 pt). Choose black or white
+  boxes and tick what else to remove: document details (Info and XML metadata), attached
+  files, scripts and actions. Apply redacts and saves; "Redact marked areas" redacts and
+  leaves the save to you. Under each mark, page objects wholly inside are removed, letters
+  whose boxes touch it leave the text (invisible OCR text too), picture pixels are painted
+  the box colour, and comments, links and form fields touching it are removed with their
+  pop-ups and field values; then a filled box is drawn. A redaction is one undo step and
+  always saves the whole file: unused objects, page thumbnails, PieceInfo and form fields
+  left with no widget are dropped, so nothing redacted stays in the bytes. Lines crossing
+  an edge stay under the box, bookmark titles and tags are not changed, and
+  password-protected files are refused
 - Add picture: press Add picture and choose a PNG or JPEG, or drop the picture file onto an
   open document. It appears in an orange box in the middle of the view: drag it into place
   and drag a corner to resize it (it keeps its shape; Shift stretches it freely), then
@@ -469,6 +485,17 @@ cargo run --release -p pe-cli -- ocr scan.pdf searchable.pdf --pages 1,3-5
 `ocr` reads the words on each page that has no text of its own (or on every chosen page with
 `--force`) and adds them as an invisible text layer. It prints how many lines and words it
 read on each page, and appends to the input unless `--full` is given.
+
+```bash
+cargo run --release -p pe-cli -- redact record.pdf redacted.pdf --find "Priya Raman" \
+  --area 2:72,140,200,18 --remove details,attachments,scripts
+```
+
+`redact` takes `--find TEXT` (repeatable; every match is redacted), `--area PAGE:X,Y,W,H` (in
+points from the top-left of the page as shown), `--white` for white boxes and `--remove
+details|attachments|scripts|all` (comma-separated) for hidden information; `--remove` alone
+with no areas only removes that information. It always writes a complete new file and
+prints how many areas it redacted on each page.
 
 ```bash
 cargo run --release -p pe-cli -- compress scan.pdf small.pdf --preset balanced --colour auto

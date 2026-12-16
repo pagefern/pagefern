@@ -4,7 +4,7 @@ use crate::print::{self, PrintJob};
 use crate::viewer::{CanvasRequest, Tool, Viewer};
 use egui::{Key, KeyboardShortcut, Modifiers, RichText};
 use pe_core::{FitMode, RecentFiles, Zoom};
-use pe_render::{DocId, DocInfo, EditOp, EditState, HostExe, MarkupKind, RenderError, RenderService, SaveMode};
+use pe_render::{DocId, DocInfo, EditOp, EditState, HostExe, MarkupKind, PageRect, RenderError, RenderService, SaveMode};
 use std::path::PathBuf;
 
 mod certsign;
@@ -336,6 +336,78 @@ impl PdfEditorApp {
     fn redo(&mut self) {
         if self.viewer.as_ref().is_some_and(|v| v.edit.can_redo) {
             self.run_edit(|svc, doc| svc.redo(doc));
+        }
+    }
+
+    /// Redact: marks every place the words in the Find box appear.
+    fn mark_found(&mut self) {
+        let (Ok(svc), Some(v)) = (&self.svc, self.viewer.as_mut()) else { return };
+        let q = self.page_pane.redact_find.trim().to_string();
+        match svc.search(v.info.id, &q, false) {
+            Ok(hits) => {
+                let before = v.redact_marks.len();
+                for h in &hits {
+                    for r in &h.rects {
+                        let m = PageRect { x: r.x - 1.0, y: r.y - 1.0, w: r.w + 2.0, h: r.h + 2.0 };
+                        if !v.redact_marks.iter().any(|(p, o)| *p == h.page && (o.x - m.x).abs() < 0.5 && (o.y - m.y).abs() < 0.5 && (o.w - m.w).abs() < 0.5) {
+                            v.redact_marks.push((h.page, m));
+                        }
+                    }
+                }
+                let added = v.redact_marks.len() - before;
+                if let Some(h) = hits.first() {
+                    v.show_page(h.page);
+                }
+                self.notice = Some(match hits.len() {
+                    0 => format!("“{q}” isn't in the document's text. Scanned pages need Make searchable first."),
+                    n => format!("Found “{q}” {n} time{}, {added} new mark{}. Check them, then press Redact marked areas.", if n == 1 { "" } else { "s" }, if added == 1 { "" } else { "s" }),
+                });
+            }
+            Err(e) => self.error = Some(format!("Could not search: {e}")),
+        }
+    }
+
+    /// Redact: applies the marks, one change per page, with the hidden
+    /// information ticked, as one step.
+    fn redact_marked(&mut self) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        let pp = &self.page_pane;
+        let color = if pp.redact_white { [255, 255, 255] } else { [0, 0, 0] };
+        let marks = std::mem::take(&mut v.redact_marks);
+        let mut pages: Vec<usize> = marks.iter().map(|m| m.0).collect();
+        pages.sort_unstable();
+        pages.dedup();
+        let mut ops: Vec<EditOp> = pages
+            .iter()
+            .map(|&page| EditOp::Redact { page, areas: marks.iter().filter(|m| m.0 == page).map(|m| m.1).collect(), color })
+            .collect();
+        if pp.redact_details || pp.redact_attachments || pp.redact_scripts {
+            ops.push(EditOp::RemoveHiddenInfo { details: pp.redact_details, attachments: pp.redact_attachments, scripts: pp.redact_scripts });
+        }
+        let n = ops.len();
+        let Some(op) = (match n {
+            0 => None,
+            1 => ops.pop(),
+            _ => Some(EditOp::Batch { ops }),
+        }) else {
+            return;
+        };
+        self.edit(op);
+        if self.error.is_some() {
+            if let Some(v) = self.viewer.as_mut() {
+                v.redact_marks = marks;
+            }
+        } else {
+            self.notice = Some(if marks.is_empty() {
+                "Hidden information will be removed when you save.".to_string()
+            } else {
+                format!(
+                    "Redacted {} area{}. Save to take {} out of the file for good.",
+                    marks.len(),
+                    if marks.len() == 1 { "" } else { "s" },
+                    if marks.len() == 1 { "it" } else { "them" }
+                )
+            });
         }
     }
 

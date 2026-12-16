@@ -2,8 +2,8 @@
 layout: feature
 title: Coming soon to the open source PDF editor
 description: >-
-  What is planned next for the free, open source PDF editor: full redaction, drawing,
-  shapes and stamps, and more fonts and scripts.
+  What is planned next for the free, open source PDF editor: drawing, shapes and stamps,
+  and more fonts and scripts.
 permalink: /features/coming-soon/
 eyebrow: Roadmap
 h1: Coming soon
@@ -12,7 +12,7 @@ lede: >-
   These features are planned but not in the app yet. Each one moves to the features page as
   soon as it works in a release.
 summary: The features that are planned next.
-keywords: PDF editor roadmap, PDF redaction open source, PDF drawing tools, Indian scripts PDF
+keywords: PDF editor roadmap, PDF drawing tools, PDF stamps, Indian scripts PDF
 ---
 {%- assign planned_count = 0 -%}
 {%- for group in site.data.features -%}{%- for f in group.items -%}{%- if f.status == "coming-soon" -%}

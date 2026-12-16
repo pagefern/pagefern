@@ -25,6 +25,7 @@
 //! instead of rendering pixels nobody will see.
 
 mod edit;
+mod scrub;
 mod glyphs;
 mod host;
 mod library;
@@ -342,6 +343,24 @@ pub enum EditOp {
     /// Each line is stretched to fill its box. Letters outside the Western
     /// European set are left out.
     AddHiddenText { page: usize, lines: Vec<HiddenLine> },
+    /// Redacts `areas` of `page` for good, the way a black marker on paper
+    /// would if it also took the ink away. Under each area (a box on the
+    /// page as shown): letters come out of the text, even letters that
+    /// aren't drawn (such as a scan's searchable text); pixels of pictures
+    /// are painted `color`; drawings and grouped parts that lie wholly
+    /// inside come out; and annotations that touch it (comments, links,
+    /// highlights, form fields with their values) are removed. Then a box
+    /// filled with `color` is drawn over it. The document is then always
+    /// saved in full, and objects nothing uses any more are left out of the
+    /// file. Drawn lines that only cross an area's edge stay, under the box.
+    Redact { page: usize, areas: Vec<PageRect>, color: [u8; 3] },
+    /// Removes information a reader doesn't see on the pages, when the
+    /// document is next saved (it is then saved in full): `details` is
+    /// the document's title, author, subject, keywords, the program that
+    /// made it and its XML metadata; `attachments` is files attached to the
+    /// document or to its pages; `scripts` is JavaScript and actions that
+    /// run by themselves or start other programs.
+    RemoveHiddenInfo { details: bool, attachments: bool, scripts: bool },
     /// Several operations that undo and redo together, as one step.
     Batch { ops: Vec<EditOp> },
 }

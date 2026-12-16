@@ -65,6 +65,10 @@
       text: Drag around a stamp, smudge or word and cover it with background taken from a clean part of the page, blended at the seams. The text and image pixels underneath are removed, not just hidden.
       status: available
       highlight: true
+    - title: Redaction
+      text: Black out names, numbers, signatures and pictures for good. The text, invisible text, picture pixels, comments, links and form fields under each mark are removed from the file, and Find and mark marks every match at once. Document details, attached files and scripts can be removed too.
+      status: available
+      highlight: true
     - title: Copy part of a page
       text: Copy a rectangle, rounded rectangle, oval or freehand area and place it anywhere, at any size, lined up as precisely as you need. Scanned pixels are copied one to one and text stays real text, so the copy matches the original exactly.
       status: available
@@ -125,7 +129,7 @@
       text: Licensed MIT or Apache-2.0. Read, build and change every line.
       status: available
     - title: Command-line companion
-      text: Inspect, render, extract text, search, list form fields, apply edits, sign, check signatures, make scans searchable and shrink them from scripts with the bundled command-line tool.
+      text: Inspect, render, extract text, search, list form fields, apply edits, redact, sign, check signatures, make scans searchable and shrink them from scripts with the bundled command-line tool.
       status: available
     - title: Windows, macOS and Linux
       text: Native builds for Intel, AMD and ARM machines, including Apple silicon.
@@ -134,9 +138,6 @@
 - group: Coming soon
   id: next
   items:
-    - title: Redaction
-      text: Remove sensitive content everywhere it hides, including notes, links, form fields and metadata.
-      status: coming-soon
     - title: Drawing, shapes and stamps
       text: Freehand ink, rectangles, ellipses, arrows and stamps, with your choice of colours.
       status: coming-soon

@@ -31,10 +31,11 @@ faq:
   - q: Why not just draw a white box?
     a: A white box shows on coloured or grainy paper and leaves the text underneath in the file. Covering with background from the page matches the paper and removes what was underneath.
   - q: Is this the same as redaction?
-    a: Not fully. It removes the page's own text and image pixels under the area, but not notes, links or form fields there, and it does not clean the file's metadata. Full redaction is planned.
+    a: Not fully. It removes the page's own text and image pixels under the area, but not notes, links or form fields there, and it does not clean the file's metadata. For that, use Redact, which removes all of these and draws a plain box.
   - q: What happens to a digital signature when I cover something?
     a: A file with a covered area is always saved in full, so the old bytes can't keep the removed content. On a signed file that breaks the signature, and the save tells you so.
 related:
+  - /features/redact-pdf/
   - /features/edit-scanned-pdf/
   - /features/save-signed-pdf/
   - /features/undo-edit-history/
@@ -74,11 +75,10 @@ content.
 
 ## Good to know
 
-- Notes, links and form fields that lie under the area are not removed yet, and the file's
-  metadata is not cleaned. Check those before sharing anything sensitive.
+- Notes, links and form fields that lie under the area are not removed, and the file's
+  metadata is not cleaned. To remove those too, use
+  [Redact]({{ '/features/redact-pdf/' | relative_url }}).
 - Text inside a grouped object, and pictures in formats the PDF engine can't rewrite, are
   refused rather than left half-removed.
 - Because a covered document is saved in full, covering something in a digitally signed
   file breaks its signature. The save tells you when this happens.
-
-{% include planned.html title="Redaction" text="Full redaction, which removes sensitive content everywhere it hides, including notes, links, form fields and metadata, is planned." %}

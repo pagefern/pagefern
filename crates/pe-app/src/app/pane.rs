@@ -108,6 +108,13 @@ pub struct PagePane {
     pub picture_clear: bool,
     /// The picture being placed, as read from its file.
     pub picture_original: Option<Arc<Vec<u8>>>,
+    /// Redact: the words to find and mark, white boxes instead of black,
+    /// and which hidden information to remove too.
+    pub redact_find: String,
+    pub redact_white: bool,
+    pub redact_details: bool,
+    pub redact_attachments: bool,
+    pub redact_scripts: bool,
 }
 
 impl Default for PagePane {
@@ -138,6 +145,11 @@ impl Default for PagePane {
             smart: SmartPanel::default(),
             picture_clear: false,
             picture_original: None,
+            redact_find: String::new(),
+            redact_white: false,
+            redact_details: true,
+            redact_attachments: false,
+            redact_scripts: false,
         }
     }
 }
@@ -148,7 +160,7 @@ fn tool_info(t: Tool) -> (&'static str, &'static str, &'static str) {
 }
 
 /// Every tool with its icon, name and what it does.
-pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 9] {
+pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 10] {
     [
         (Tool::Select, icon::CURSOR, "Select", "Select text to highlight, underline or strike it; follow links and fill in form fields"),
         (Tool::Note, icon::NOTE, "Note", "Click a page to add a note there"),
@@ -159,6 +171,7 @@ pub(super) fn tool_list() -> [(Tool, &'static str, &'static str, &'static str); 
         (Tool::SmartText, icon::SPARKLE, "Smart text", "Pick some of the page's text, then type new words that match its font and how clear or blurry it is"),
         (Tool::Area(AreaMode::Copy), icon::COPY, "Copy area", "Draw around part of a page, then place and resize the copy"),
         (Tool::Area(AreaMode::Cover), icon::BANDAIDS, "Cover area", "Draw around something to hide, then cover it with clean background"),
+        (Tool::Redact, icon::EYE_SLASH, "Redact", "Black out text, pictures and anything else in an area for good, so it can't be found, copied or recovered"),
     ]
 }
 
@@ -168,7 +181,7 @@ fn tool_groups() -> [(&'static str, &'static [Tool]); 4] {
         ("Select and mark", &[Tool::Select]),
         ("Text", &[Tool::EditText, Tool::AddText, Tool::SmartText, Tool::Note]),
         ("Pictures and signatures", &[Tool::Image, Tool::Sign]),
-        ("Copy and cover", &[Tool::Area(AreaMode::Copy), Tool::Area(AreaMode::Cover)]),
+        ("Copy, cover and redact", &[Tool::Area(AreaMode::Copy), Tool::Area(AreaMode::Cover), Tool::Redact]),
     ]
 }
 
@@ -269,6 +282,16 @@ fn place_buttons(ui: &mut egui::Ui, v: &mut crate::viewer::Viewer, label: &str) 
         Some(1) => v.place_command = Some(AreaCommand::Cancel),
         _ => {}
     }
+}
+
+/// A check box whose box shows when it is empty too, on a group's
+/// raised background.
+fn tick(ui: &mut egui::Ui, value: &mut bool, label: &str) {
+    ui.scope(|ui| {
+        let line = ui.visuals().widgets.noninteractive.bg_stroke;
+        ui.visuals_mut().widgets.inactive.bg_stroke = line;
+        ui.checkbox(value, label);
+    });
 }
 
 fn hint(ui: &mut egui::Ui, text: &str) {
@@ -410,6 +433,15 @@ impl PdfEditorApp {
 
     /// Apply in a tool: puts on the page what is being placed, then saves.
     fn apply_tool(&mut self) {
+        if self.viewer.as_ref().is_some_and(|v| v.tool == Tool::Redact) {
+            if self.viewer.as_ref().is_some_and(|v| !v.redact_marks.is_empty()) {
+                self.redact_marked();
+            }
+            if self.error.is_none() && self.viewer.as_ref().is_some_and(|v| v.edit.dirty) {
+                self.save_doc(false);
+            }
+            return;
+        }
         let Some(v) = self.viewer.as_mut() else { return };
         if v.placing().is_some() {
             v.place_command = Some(AreaCommand::Place);
@@ -620,6 +652,56 @@ impl PdfEditorApp {
                         place_buttons(ui, v, "Place text");
                     });
                 }
+            }
+            Tool::Redact => {
+                let marks = v.redact_marks.len();
+                let pages = {
+                    let mut p: Vec<usize> = v.redact_marks.iter().map(|m| m.0).collect();
+                    p.sort_unstable();
+                    p.dedup();
+                    p.len()
+                };
+                theme::group(ui, "redact-mark", "Mark what to remove", true, |ui| {
+                    hint(ui, "Drag over anything on the page to mark it: words, pictures, signatures, numbers. Click a mark to drop it.");
+                    if marks > 0 {
+                        ui.label(format!(
+                            "{marks} area{} marked on {pages} page{}",
+                            if marks == 1 { "" } else { "s" },
+                            if pages == 1 { "" } else { "s" }
+                        ));
+                        if row(ui, &[("Clear marks", true, "Drop every mark")]) == Some(0) {
+                            v.redact_marks.clear();
+                        }
+                    }
+                });
+                let pp = &mut self.page_pane;
+                theme::group(ui, "redact-find", "Find and mark", true, |ui| {
+                    hint(ui, "Marks every place a word, name or number appears, on every page.");
+                    let resp = ui.add(egui::TextEdit::singleline(&mut pp.redact_find).hint_text("e.g. a name or account number").desired_width(ui.available_width() - space::M));
+                    let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    let can = !pp.redact_find.trim().is_empty();
+                    if (row(ui, &[("Mark all", can, "Mark every match in the document")]) == Some(0) || (enter && can)) && action.is_none() {
+                        *action = Some(Box::new(|a| a.mark_found()));
+                    }
+                });
+                theme::group(ui, "redact-look", "Box colour", true, |ui| {
+                    pick_one(ui, &mut pp.redact_white, &[(false, "Black".to_string()), (true, "White".to_string())]);
+                });
+                theme::group(ui, "redact-hidden", "Also remove", true, |ui| {
+                    tick(ui, &mut pp.redact_details, "Title, author and other document details");
+                    tick(ui, &mut pp.redact_attachments, "Attached files");
+                    tick(ui, &mut pp.redact_scripts, "Scripts and actions that run by themselves");
+                });
+                theme::group(ui, "redact-apply", "Redact", true, |ui| {
+                    hint(ui, "What you mark is taken out of the file when you save, and can't be brought back from it. Use Save as to keep the original.");
+                    let hidden = pp.redact_details || pp.redact_attachments || pp.redact_scripts;
+                    let label = if marks > 0 { "Redact marked areas" } else { "Remove hidden information" };
+                    let can = marks > 0 || hidden;
+                    let tip = if can { "Apply now; Undo brings it back until you save" } else { "Mark an area or tick something to remove" };
+                    if row(ui, &[(label, can, tip)]) == Some(0) {
+                        *action = Some(Box::new(|a| a.redact_marked()));
+                    }
+                });
             }
             Tool::Area(mode) => {
                 theme::group(ui, "area-outline", "Outline", true, |ui| {
@@ -1177,6 +1259,10 @@ fn draft_fields(ui: &mut egui::Ui, op: &mut EditOp, pages: usize, reopened: bool
         }
         EditOp::AddHiddenText { .. } => {
             hint(ui, "The words read from the scan, as invisible text. Nothing to adjust here; you can take it out.");
+            false
+        }
+        EditOp::Redact { .. } | EditOp::RemoveHiddenInfo { .. } => {
+            hint(ui, "Nothing to adjust here; until you save, you can take it out.");
             false
         }
         EditOp::DeletePage { .. } | EditOp::DuplicatePage { .. } | EditOp::Batch { .. } => {

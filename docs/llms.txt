@@ -12,7 +12,7 @@ permalink: /llms.txt
 
 > {{ site.product_name }} is a free, open source desktop PDF viewer and editor for Windows, macOS and Linux, written in Rust. It works offline, with no account, and never uploads your documents; the desktop app sends anonymous usage counts (version, system type and which tools are used) to Google Analytics, as its Terms of Use explain.
 
-{{ site.product_name }} opens any PDF and edits the text already on the page, fills in forms, highlights and adds notes, adds text, pictures and signatures, signs with a digital certificate, turns, reorders, deletes and crops pages, covers or removes content, edits scanned pages, makes them searchable with offline text recognition (OCR) and compresses them, and has unlimited undo with an editable history. Saves add the changes to the end of the file, so earlier signatures stay valid. It is licensed MIT or Apache-2.0, was built entirely by AI, and comes with a command-line tool, pe-cli, for scripts.
+{{ site.product_name }} opens any PDF and edits the text already on the page, fills in forms, highlights and adds notes, adds text, pictures and signatures, signs with a digital certificate, turns, reorders, deletes and crops pages, covers or removes content, redacts for good, edits scanned pages, makes them searchable with offline text recognition (OCR) and compresses them, and has unlimited undo with an editable history. Saves add the changes to the end of the file, so earlier signatures stay valid. It is licensed MIT or Apache-2.0, was built entirely by AI, and comes with a command-line tool, pe-cli, for scripts.
 
 ## Download
 

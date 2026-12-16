@@ -46,6 +46,7 @@ related:
 | `edit` | Fills fields, replaces text, rewrites paragraphs, adds text, highlights, notes, rotates pages, copies and covers areas, adds pictures and signatures |
 | `sign` | Signs a file with a .p12 or .pfx certificate (PAdES), visibly or not |
 | `verify` | Lists the digital signatures in a file and checks each one; exits with an error if one no longer matches |
+| `redact` | Redacts every match of a phrase and given areas for good, and removes document details, attachments and scripts |
 | `ocr` | Makes scanned pages searchable: reads their words offline and adds them as invisible text |
 | `compress` | Compresses a scanned PDF (`shrink` works too): pictures are stored again at the resolution they're shown at |
 | `sample` | Makes sample PDFs to try things on, including a form |
@@ -73,6 +74,9 @@ pe-cli edit invoice.pdf fixed.pdf --replace "1,250=>1,520" --highlight "total"
 # then check the signatures (the password is asked for, or read from PE_P12_PASSWORD)
 pe-cli sign contract.pdf contract-signed.pdf --p12 me.p12 --reason "Approved" --visible 1
 pe-cli verify contract-signed.pdf
+
+# Redact a name everywhere it appears, and remove the document details
+pe-cli redact record.pdf record-redacted.pdf --find "Priya Raman" --remove details
 
 # Make a scanned file searchable (the words are read on your computer)
 pe-cli ocr scan.pdf scan-searchable.pdf

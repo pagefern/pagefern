@@ -22,6 +22,8 @@
 //! pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw]
 //!               [--dpi N] [--quality Q]
 //! pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]
+//! pe-cli redact <in.pdf> <out.pdf> [--find TEXT]... [--area PAGE:X,Y,W,H]... [--white]
+//!               [--remove details,attachments,scripts]
 //! pe-cli terms
 //! ```
 //!
@@ -50,6 +52,15 @@
 //! invisible text over the picture, so the file can be searched, selected
 //! and copied while it looks the same. Pages that already have text are
 //! skipped unless `--force` is given. It saves like `edit`.
+//!
+//! `redact` blacks out, for good, every place TEXT appears (`--find`, as
+//! often as needed, not case-sensitive) and the areas given (`--area`, in
+//! points from the top-left of the page as shown). Under each area the
+//! letters, even invisible ones, picture pixels, drawings wholly inside and
+//! annotations touching it are removed, then a black box (white with
+//! `--white`) is drawn. `--remove` also takes out the document's details
+//! (title, author, XML metadata), attached files and scripts. OUT is always
+//! written in full, without objects nothing uses.
 //!
 //! `edit` applies the changes in the order given and saves incrementally
 //! (the input's bytes, then the changes), or as a fresh file with `--full`.
@@ -87,7 +98,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
+        "usage:\n  pe-cli info   <file.pdf> [--password PW]\n  pe-cli render <file.pdf> [--pages 1,3-5] [--dpi 150] [--out DIR] [--password PW]\n  pe-cli text   <file.pdf> --page N\n  pe-cli search <file.pdf> <query> [--case]\n  pe-cli sample <out.pdf> [--pages N] [--form | --paragraph | --scan]\n  pe-cli fields <file.pdf>\n  pe-cli paragraphs <file.pdf> [--page N]\n  pe-cli edit   <in.pdf> <out.pdf> [--highlight TEXT] [--note PAGE:TEXT] [--rotate PAGE] [--delete PAGE] [--fill NAME=VALUE] [--replace OLD=>NEW] [--paragraph OLD=>NEW] [--add-text PAGE:X,Y:TEXT] [--copy-area PAGE:SHAPE:X,Y,W,H:DX,DY[,DW,DH]] [--cover PAGE:SHAPE:X,Y,W,H:FX,FY[,FW,FH][+FX,FY,FW,FH...]] [--add-image PAGE:X,Y,W[,H]:FILE] [--sign-text PAGE:X,Y,H:FONTFILE:NAME] [--sign-ink PAGE:X,Y,W,H:U V,U V;...] [--smooth PT] [--full]\n  pe-cli sign   <in.pdf> <out.pdf> --p12 FILE [--reason TEXT] [--location TEXT] [--contact TEXT] [--visible PAGE[:CORNER] | PAGE:X0,Y0,X1,Y1]\n  pe-cli verify <file.pdf>\n  pe-cli compress <in.pdf> <out.pdf> [--preset high|balanced|small] [--colour auto|keep|grey|bw] [--dpi N] [--quality Q]\n  pe-cli ocr    <in.pdf> <out.pdf> [--pages 1,3-5] [--force] [--full]\n  pe-cli redact <in.pdf> <out.pdf> [--find TEXT]... [--area PAGE:X,Y,W,H]... [--white] [--remove details,attachments,scripts]\n  pe-cli terms\n\nUsing pe-cli means agreeing to the Pagefern Terms of Use: run pe-cli terms, or see {TERMS_URL}\n\nPDFium is found via $PDFIUM_LIB_PATH, next to the executable, or ./pdfium/lib."
     );
     std::process::exit(2)
 }
@@ -105,7 +116,7 @@ impl Args {
         while let Some(a) = it.next() {
             if let Some(name) = a.strip_prefix("--") {
                 let first = positional.first().map(String::as_str);
-                let takes_value = !(matches!(name, "case" | "full" | "form" | "force") || (name == "paragraph" && first == Some("sample")));
+                let takes_value = !(matches!(name, "case" | "full" | "form" | "force" | "white") || (name == "paragraph" && first == Some("sample")));
                 let v = if takes_value { it.next() } else { None };
                 flags.push((name.to_owned(), v));
             } else {
@@ -381,6 +392,67 @@ fn main() -> Result<()> {
             let mode = if args.has("full") { SaveMode::Full } else { SaveMode::Incremental };
             svc.save(info.id, &out, mode)?;
             println!("wrote {} ({pages_done} page(s) made searchable)", out.display());
+        }
+        "redact" => {
+            let out = PathBuf::from(args.positional.get(2).unwrap_or_else(|| usage()));
+            let mut areas: Vec<Vec<PageRect>> = vec![Vec::new(); info.page_count];
+            for (name, value) in &args.flags {
+                let v = value.as_deref().unwrap_or_default();
+                match name.as_str() {
+                    "find" => {
+                        let hits = svc.search(info.id, v, false)?;
+                        if hits.is_empty() {
+                            eprintln!("warning: \"{v}\" is not in the document's text (scanned pages need `pe-cli ocr` first)");
+                        }
+                        for h in hits {
+                            areas[h.page].extend(h.rects.iter().map(|r| PageRect { x: r.x - 1.0, y: r.y - 1.0, w: r.w + 2.0, h: r.h + 2.0 }));
+                        }
+                    }
+                    "area" => {
+                        let (p, at) = v.split_once(':').context("--area takes PAGE:X,Y,W,H")?;
+                        let n: usize = p.trim().parse().with_context(|| format!("{p} is not a page number"))?;
+                        if n == 0 || n > info.page_count {
+                            bail!("page {n} is not in the document");
+                        }
+                        let [x, y, w, h] = numbers::<4>(at, "--area X,Y,W,H")?;
+                        areas[n - 1].push(PageRect { x, y, w, h });
+                    }
+                    _ => {}
+                }
+            }
+            let (mut details, mut attachments, mut scripts) = (false, false, false);
+            if let Some(list) = args.flag("remove") {
+                for what in list.split(',').map(str::trim).filter(|w| !w.is_empty()) {
+                    match what {
+                        "details" | "metadata" => details = true,
+                        "attachments" => attachments = true,
+                        "scripts" => scripts = true,
+                        "all" => (details, attachments, scripts) = (true, true, true),
+                        _ => bail!("--remove takes details, attachments, scripts or all"),
+                    }
+                }
+            }
+            let color = if args.has("white") { [255, 255, 255] } else { [0, 0, 0] };
+            let (mut total, mut pages) = (0, 0);
+            for (page, list) in areas.into_iter().enumerate().filter(|(_, l)| !l.is_empty()) {
+                let n = list.len();
+                svc.edit(info.id, EditOp::Redact { page, areas: list, color })?;
+                println!("page {:>4}: {n} area(s) redacted", page + 1);
+                total += n;
+                pages += 1;
+            }
+            let hidden = details || attachments || scripts;
+            if hidden {
+                svc.edit(info.id, EditOp::RemoveHiddenInfo { details, attachments, scripts })?;
+            }
+            if total == 0 && !hidden {
+                bail!("nothing to redact, so {} was not written", out.display());
+            }
+            if info.signature_count > 0 {
+                eprintln!("warning: redacting breaks this file's {} digital signature(s)", info.signature_count);
+            }
+            svc.save(info.id, &out, SaveMode::Full)?;
+            println!("wrote {} ({total} area(s) on {pages} page(s) redacted{})", out.display(), if hidden { ", hidden information removed" } else { "" });
         }
         "edit" => {
             let out = PathBuf::from(args.positional.get(2).unwrap_or_else(|| usage()));

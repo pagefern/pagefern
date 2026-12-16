@@ -104,6 +104,8 @@ pub enum Tool {
     Sign,
     /// Pick a sample of the page's text, then type new text in its look.
     SmartText,
+    /// Mark areas to black out for good.
+    Redact,
 }
 
 /// A paragraph of the page's own text being changed on the canvas.
@@ -226,6 +228,10 @@ pub struct Viewer {
     last_view: Option<(Vec<(usize, Rect)>, Rect)>,
     /// The smart text sample being dragged out: its page and corners.
     smart_drag: Option<(usize, Point, Point)>,
+    /// Areas marked for redaction, on the page as shown, not yet applied.
+    pub redact_marks: Vec<(usize, PageRect)>,
+    /// A redaction mark being drawn: page, start and current corner.
+    redact_drag: Option<(usize, Point, Point)>,
     /// The sample smart text copies its look from.
     pub smart_sample: Option<(usize, PageRect)>,
 }
@@ -306,6 +312,8 @@ impl Viewer {
             place_command: None,
             last_view: None,
             smart_drag: None,
+            redact_marks: Vec::new(),
+            redact_drag: None,
             smart_sample: None,
         }
     }
@@ -700,6 +708,8 @@ impl Viewer {
             self.place_replace = None;
             self.smart_drag = None;
             self.smart_sample = None;
+            self.redact_drag = None;
+            self.redact_marks.clear();
             self.tool = tool;
         }
     }
@@ -834,13 +844,15 @@ impl Viewer {
     /// Whether an edit is in progress on the page: an open text box, an
     /// area being drawn or something being placed.
     pub fn has_open_edit(&self) -> bool {
-        self.para_edit.is_some() || self.new_text.is_some() || self.area.is_some() || self.place.is_some()
+        self.para_edit.is_some() || self.new_text.is_some() || self.area.is_some() || self.place.is_some() || !self.redact_marks.is_empty()
     }
 
     /// Drops an edit in progress (an open text box or an area selection).
     /// Returns false when there was none.
     pub fn cancel_open_edit(&mut self) -> bool {
-        let open = self.para_edit.is_some() || self.new_text.is_some() || self.area.is_some() || self.place.is_some();
+        let open = self.has_open_edit();
+        self.redact_marks.clear();
+        self.redact_drag = None;
         self.para_edit = None;
         self.new_text = None;
         self.area = None;
@@ -1496,7 +1508,7 @@ impl Viewer {
                         None => CursorIcon::Default,
                     };
                     ctx.set_cursor_icon(icon);
-                } else if self.tool == Tool::Note {
+                } else if matches!(self.tool, Tool::Note | Tool::Redact) {
                     ctx.set_cursor_icon(CursorIcon::Crosshair);
                 } else if !self.dragging {
                     if let Some((_, f)) = &hover_field {
@@ -1597,6 +1609,40 @@ impl Viewer {
                     }
                     if !canvas_resp.dragged() && !a.release() {
                         self.area = None;
+                    }
+                }
+            } else if self.tool == Tool::Redact {
+                // A drag marks an area; a click on a mark drops it.
+                if canvas_resp.drag_started_by(egui::PointerButton::Primary)
+                    && let (Some(pos), Some((p, rect))) = (press, press_page)
+                {
+                    self.selection = None;
+                    let at = self.page_map(p, rect).to_page(pos);
+                    self.redact_drag = Some((p, at, at));
+                }
+                if let Some((p, _, end)) = self.redact_drag.as_mut()
+                    && let Some(pos) = pointer
+                    && let Some(slot) = self.layout.slot(*p)
+                {
+                    let screen = Rect::from_min_size(to_screen(slot.rect.x, slot.rect.y), Vec2::new(slot.rect.w, slot.rect.h));
+                    let (w, h) = self.sizes[*p];
+                    let map = PageMap { min: screen.min, zoom: self.layout.zoom(), w, h, rot: self.rotation };
+                    *end = map.clamp(map.to_page(pos));
+                }
+                if !canvas_resp.dragged()
+                    && let Some((p, a, b)) = self.redact_drag.take()
+                {
+                    let rect = PageRect { x: a.0.min(b.0), y: a.1.min(b.1), w: (a.0 - b.0).abs(), h: (a.1 - b.1).abs() };
+                    if rect.w >= 2.0 && rect.h >= 2.0 {
+                        self.redact_marks.push((p, rect));
+                    }
+                }
+                if canvas_resp.clicked()
+                    && let (Some(pos), Some((p, rect))) = (pointer, under)
+                {
+                    let (x, y) = self.page_map(p, rect).to_page(pos);
+                    if let Some(i) = self.redact_marks.iter().rposition(|(mp, r)| *mp == p && r.contains(x, y)) {
+                        self.redact_marks.remove(i);
                     }
                 }
             } else if self.tool == Tool::SmartText && !placing_tool {
@@ -1724,7 +1770,7 @@ impl Viewer {
                     self.selection = None;
                     self.click_field(p, f);
                 }
-            } else if canvas_resp.clicked() {
+            } else if canvas_resp.clicked() && self.tool != Tool::Redact {
                 // A click on an earlier change opens it for changing; it wins
                 // over a link underneath, since the change is drawn on top.
                 let edit_hit = match (pointer, under) {
@@ -1803,6 +1849,19 @@ impl Viewer {
                         let rr = self.screen_rect(p, screen, (r.x, r.y, r.w, r.h)).expand(3.0);
                         painter.rect_stroke(rr, 2.0, Stroke::new(1.5, Color32::from_rgb(40, 120, 255)), StrokeKind::Outside);
                     }
+                }
+
+                // Areas marked for redaction, and the one being drawn.
+                let drawing = self.redact_drag.filter(|d| d.0 == p).map(|(_, a, b)| PageRect {
+                    x: a.0.min(b.0),
+                    y: a.1.min(b.1),
+                    w: (a.0 - b.0).abs(),
+                    h: (a.1 - b.1).abs(),
+                });
+                for r in self.redact_marks.iter().filter(|m| m.0 == p).map(|m| m.1).chain(drawing) {
+                    let rr = self.screen_rect(p, screen, (r.x, r.y, r.w, r.h));
+                    painter.rect_filled(rr, 0.0, Color32::from_rgba_unmultiplied(0, 0, 0, 120));
+                    painter.rect_stroke(rr, 0.0, Stroke::new(1.5, Color32::from_rgb(220, 40, 40)), StrokeKind::Inside);
                 }
 
                 // Search highlights.

@@ -4073,6 +4073,7 @@ dependencies = [
  "flate2",
  "image",
  "log",
+ "lopdf",
  "pdfium-render",
  "pe-core",
  "serde",

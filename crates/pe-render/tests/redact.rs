@@ -4,7 +4,7 @@
 
 use std::io::Read;
 
-use pe_render::testpdf::{build_paragraph, build_scan, SCAN_DPI_SCALE};
+use pe_render::testpdf::{build_form, build_paragraph, build_scan, SCAN_DPI_SCALE};
 use pe_render::{AreaShape, EditOp, PageRect, RenderService, RgbaImage, SaveMode};
 
 fn service() -> RenderService {
@@ -251,4 +251,121 @@ fn small_patches_repeat_to_fill_a_large_cover() {
         }
     }
     assert!(worst <= 8, "{worst}");
+}
+
+/// The colour of the render at a point on the shown page.
+fn pixel(img: &RgbaImage, x: f32, y: f32) -> [u8; 3] {
+    let i = ((y * SCALE) as usize * img.width as usize + (x * SCALE) as usize) * 4;
+    [img.pixels[i], img.pixels[i + 1], img.pixels[i + 2]]
+}
+
+#[test]
+fn redacting_takes_the_words_out_and_draws_a_box() {
+    let svc = service();
+    let original = build_paragraph();
+    let doc = svc.open_bytes(original.clone(), None).unwrap().id;
+    let target = find(&svc, doc, "brown fox");
+    let quick = find(&svc, doc, "quick");
+    let jumps = find(&svc, doc, "jumps");
+    let (_, state) = svc.edit(doc, EditOp::Redact { page: 0, areas: vec![grow(target, 1.0)], color: [0, 0, 0] }).unwrap();
+    assert!(state.removes_content);
+    assert_eq!(found(&svc, doc, "brown"), 0);
+    assert_eq!(found(&svc, doc, "fox"), 0);
+    assert!(near(find(&svc, doc, "quick"), quick));
+    assert!(near(find(&svc, doc, "jumps"), jumps));
+    let img = svc.render_blocking(doc, 0, SCALE).unwrap();
+    assert_eq!(pixel(&img, target.x + target.w / 2.0, target.y + target.h / 2.0), [0, 0, 0], "the box is drawn");
+
+    let out = scratch("redacted.pdf");
+    svc.save(doc, out.clone(), SaveMode::Incremental).unwrap();
+    let bytes = std::fs::read(&out).unwrap();
+    assert!(!bytes.starts_with(&original));
+    assert!(!mentions(&bytes, "brown") && !mentions(&bytes, "fox"));
+    let re = svc.open_file(out, None).unwrap().id;
+    assert_eq!(found(&svc, re, "brown"), 0);
+    assert_eq!(found(&svc, re, "lazy dog"), 1);
+}
+
+#[test]
+fn a_letter_the_box_only_touches_comes_out_too() {
+    let svc = service();
+    let doc = svc.open_bytes(build_paragraph(), None).unwrap().id;
+    let fox = find(&svc, doc, "fox");
+    // Only the left edge of the "f": a cover would keep it, a redaction must not.
+    let edge = PageRect { x: fox.x - 3.0, y: fox.y, w: 3.6, h: fox.h };
+    svc.edit(doc, EditOp::Redact { page: 0, areas: vec![edge], color: [0, 0, 0] }).unwrap();
+    assert_eq!(found(&svc, doc, "fox"), 0);
+    assert_eq!(found(&svc, doc, "ox"), 1);
+}
+
+#[test]
+fn a_scan_loses_its_searchable_words_and_its_pixels_under_the_box() {
+    let svc = service();
+    let doc = svc.open_bytes(build_scan(), None).unwrap().id;
+    let target = find(&svc, doc, "1234 5678");
+    svc.edit(doc, EditOp::Redact { page: 0, areas: vec![grow(target, 1.0)], color: [0, 0, 0] }).unwrap();
+    assert_eq!(found(&svc, doc, "1234"), 0);
+    assert_eq!(found(&svc, doc, "Lovelace"), 1);
+    let out = scratch("scan-redacted.pdf");
+    svc.save(doc, out.clone(), SaveMode::Full).unwrap();
+    let bytes = std::fs::read(&out).unwrap();
+    assert!(!mentions(&bytes, "5678"));
+    let (_, pixels) = streams(&bytes).into_iter().find(|(d, _)| d.contains("/Width 306")).expect("the scan is still there");
+    let width = (612.0 * SCAN_DPI_SCALE) as usize;
+    let at = |x: f32, y: f32| pixels[(y * SCAN_DPI_SCALE) as usize * width + (x * SCAN_DPI_SCALE) as usize];
+    assert_eq!(at(target.x + target.w / 2.0, target.y + target.h / 2.0), 0, "covered pixels are painted black");
+}
+
+#[test]
+fn a_field_under_the_box_goes_with_its_value() {
+    let svc = service();
+    let doc = svc.open_bytes(build_form(), None).unwrap().id;
+    // The full_name field: [150 676 450 700] in PDF space, value "Ada Lovelace".
+    let area = PageRect { x: 145.0, y: 88.0, w: 310.0, h: 32.0 };
+    svc.edit(doc, EditOp::Redact { page: 0, areas: vec![area], color: [0, 0, 0] }).unwrap();
+    let out = scratch("form-redacted.pdf");
+    svc.save(doc, out.clone(), SaveMode::Full).unwrap();
+    let bytes = std::fs::read(&out).unwrap();
+    assert!(!mentions(&bytes, "Ada Lovelace"), "the field's value is gone");
+    assert!(!mentions(&bytes, "full_name"), "and the field");
+    assert!(mentions(&bytes, "R-17"), "other fields keep theirs");
+    let re = svc.open_file(out, None).unwrap().id;
+    assert_eq!(found(&svc, re, "Name"), 1, "the label beside it stays");
+}
+
+#[test]
+fn hidden_information_comes_out_when_saved() {
+    let svc = service();
+    let doc = svc.open_bytes(build_form(), None).unwrap().id;
+    let (_, state) = svc.edit(doc, EditOp::RemoveHiddenInfo { details: true, attachments: true, scripts: true }).unwrap();
+    assert!(state.removes_content);
+    let out = scratch("cleaned.pdf");
+    svc.save(doc, out.clone(), SaveMode::Incremental).unwrap();
+    let bytes = std::fs::read(&out).unwrap();
+    assert!(!mentions(&bytes, "Form sample"), "the title is gone");
+    assert!(!mentions(&bytes, "pe-render testpdf"), "and the producer");
+    assert!(mentions(&bytes, "Ada Lovelace"), "what's on the page stays");
+    let re = svc.open_file(out, None).unwrap().id;
+    assert_eq!(found(&svc, re, "Reference"), 1);
+    let (_, state) = svc.undo(doc).unwrap();
+    assert!(!state.removes_content);
+}
+
+#[test]
+fn comments_and_highlights_under_the_box_are_removed() {
+    let svc = service();
+    let doc = svc.open_bytes(build_paragraph(), None).unwrap().id;
+    let target = find(&svc, doc, "brown fox");
+    let farmer = find(&svc, doc, "farmer");
+    let note = |x: f32, y: f32, text: &str| EditOp::Note { page: 0, x, y, text: text.into(), color: [255, 220, 0] };
+    svc.edit(doc, note(target.x + 4.0, target.y + 2.0, "account is 99417")).unwrap();
+    svc.edit(doc, note(farmer.x, farmer.y + 2.0, "keep this comment")).unwrap();
+    svc.edit(doc, EditOp::Markup { page: 0, kind: pe_render::MarkupKind::Highlight, rects: vec![target], color: [255, 255, 0, 128] }).unwrap();
+    svc.edit(doc, EditOp::Redact { page: 0, areas: vec![grow(target, 1.0)], color: [0, 0, 0] }).unwrap();
+    let out = scratch("comments-redacted.pdf");
+    svc.save(doc, out.clone(), SaveMode::Full).unwrap();
+    let bytes = std::fs::read(&out).unwrap();
+    assert!(!mentions(&bytes, "99417"), "the comment over the area is gone");
+    assert!(!mentions(&bytes, "/Highlight"), "and the highlight");
+    assert!(mentions(&bytes, "keep this comment"), "a comment elsewhere stays");
 }

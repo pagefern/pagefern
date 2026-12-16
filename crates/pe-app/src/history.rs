@@ -43,6 +43,8 @@ pub fn describe(op: &EditOp) -> String {
         EditOp::AddImage { page, .. } => format!("Picture {}", p(page)),
         EditOp::AddInk { page, filled, .. } => format!("{} signature {}", if *filled { "Typed" } else { "Drawn" }, p(page)),
         EditOp::AddSmartText { page, text, .. } => format!("Smart text {} {}", clip(text), p(page)),
+        EditOp::Redact { page, areas, .. } => format!("Redacted {} area{} {}", areas.len(), if areas.len() == 1 { "" } else { "s" }, p(page)),
+        EditOp::RemoveHiddenInfo { .. } => "Removed hidden information".to_string(),
         EditOp::AddHiddenText { page, lines } => format!("Made searchable, {} word{} {}", lines.len(), if lines.len() == 1 { "" } else { "s" }, p(page)),
         EditOp::InsertPages { at, path, pages, .. } => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -59,6 +61,11 @@ pub fn describe(op: &EditOp) -> String {
             Some(EditOp::CropPage { .. }) => format!("Cropped {} pages", ops.len()),
             Some(EditOp::DeletePage { .. }) => format!("Deleted {} pages", ops.len()),
             Some(EditOp::AddHiddenText { .. }) => format!("Made {} pages searchable", ops.len()),
+            Some(EditOp::Redact { .. }) => {
+                let areas: usize = ops.iter().map(|o| if let EditOp::Redact { areas, .. } = o { areas.len() } else { 0 }).sum();
+                let pages = ops.iter().filter(|o| matches!(o, EditOp::Redact { .. })).count();
+                format!("Redacted {areas} area{} on {pages} page{}", if areas == 1 { "" } else { "s" }, if pages == 1 { "" } else { "s" })
+            }
             _ => format!("{} changes together", ops.len()),
         },
     }
@@ -94,6 +101,7 @@ pub fn region(op: &EditOp) -> Option<(usize, Vec<PageRect>)> {
         }
         EditOp::CopyArea { page, dest, .. } => Some((*page, vec![*dest])),
         EditOp::CoverArea { page, dest, .. } => Some((*page, vec![*dest])),
+        EditOp::Redact { page, areas, .. } => Some((*page, areas.clone())),
         EditOp::AddImage { page, rect, .. } | EditOp::AddInk { page, rect, .. } | EditOp::AddSmartText { page, rect, .. } => {
             Some((*page, vec![*rect]))
         }

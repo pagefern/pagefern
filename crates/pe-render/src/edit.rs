@@ -7,6 +7,7 @@
 //! After every change the viewer's copy of the document is replaced by a
 //! fresh snapshot of the edited one.
 
+use crate::scrub::{self, Scrub};
 use crate::{AreaShape, EditOp, EditState, FieldValue, HiddenLine, MarkupKind, PageRect, RenderError, Result, SaveMode, StdFont};
 use pdfium_render::prelude::*;
 use pe_core::Rotation;
@@ -154,12 +155,32 @@ impl<'a> Session<'a> {
         fn removes(op: &EditOp) -> bool {
             match op {
                 EditOp::CopyArea { redact, .. } => *redact,
-                EditOp::CoverArea { .. } => true,
+                EditOp::CoverArea { .. } | EditOp::Redact { .. } | EditOp::RemoveHiddenInfo { .. } => true,
                 EditOp::Batch { ops } => ops.iter().any(removes),
                 _ => false,
             }
         }
         self.ops.iter().any(removes)
+    }
+
+    /// What the last pass over a saved file takes out (see [`scrub`]).
+    fn scrub(&self) -> Scrub {
+        fn of(op: &EditOp) -> Scrub {
+            match op {
+                EditOp::Redact { .. } => Scrub { leftovers: true, ..Scrub::default() },
+                EditOp::RemoveHiddenInfo { details, attachments, scripts } => {
+                    Scrub { details: *details, attachments: *attachments, scripts: *scripts, leftovers: true }
+                }
+                EditOp::Batch { ops } => ops.iter().map(of).fold(Scrub::default(), Scrub::or),
+                _ => Scrub::default(),
+            }
+        }
+        self.ops.iter().map(of).fold(Scrub::default(), Scrub::or)
+    }
+
+    /// Whether the document is protected with a password.
+    fn encrypted(&self) -> bool {
+        (unsafe { self.bindings.FPDF_GetSecurityHandlerRevision(self.raw) }) >= 0
     }
 
     pub(crate) fn password(&self) -> Option<&str> {
@@ -279,7 +300,12 @@ impl<'a> Session<'a> {
 
     /// The document as it is now, as a complete file.
     pub(crate) fn snapshot(&self) -> Result<Vec<u8>> {
-        self.write(FPDF_NO_INCREMENTAL)
+        let bytes = self.write(FPDF_NO_INCREMENTAL)?;
+        // Hidden information comes out of the viewer's copy too, so the
+        // document's details show what will be saved. A redaction's
+        // leftovers wait for the save.
+        let s = Scrub { leftovers: false, ..self.scrub() };
+        if s.any() { scrub::clean(&bytes, s) } else { Ok(bytes) }
     }
 
     /// Writes the document to `path` through a temporary file in the same
@@ -287,7 +313,11 @@ impl<'a> Session<'a> {
     pub(crate) fn save(&mut self, path: &Path, mode: SaveMode) -> Result<()> {
         let bytes = match mode {
             SaveMode::Incremental if !self.removes_content() => self.write(FPDF_INCREMENTAL)?,
-            _ => self.write(FPDF_NO_INCREMENTAL)?,
+            _ => {
+                let bytes = self.write(FPDF_NO_INCREMENTAL)?;
+                let s = self.scrub();
+                if s.any() { scrub::clean(&bytes, s)? } else { bytes }
+            }
         };
         write_atomically(path, &bytes)?;
         self.saved = Some(self.ops.clone());
@@ -460,6 +490,26 @@ impl<'a> Session<'a> {
             EditOp::CoverArea { page, shape, dest, patches, soft } => {
                 let doc = self.raw;
                 self.with_page(*page, |p| cover_area(b, doc, p, shape, *dest, patches, *soft))
+            }
+            EditOp::Redact { page, areas, color } => {
+                if self.encrypted() {
+                    return Err(RenderError::Pdfium(NO_REDACT_ENCRYPTED.into()));
+                }
+                let doc = self.raw;
+                self.with_page(*page, |p| redact(b, doc, p, areas, *color))
+            }
+            EditOp::RemoveHiddenInfo { attachments, .. } => {
+                if self.encrypted() {
+                    return Err(RenderError::Pdfium(NO_REDACT_ENCRYPTED.into()));
+                }
+                if *attachments {
+                    // Attached files come out now, so the viewer stops
+                    // listing them; the rest goes when the file is saved.
+                    for i in (0..unsafe { b.FPDFDoc_GetAttachmentCount(self.raw) }).rev() {
+                        unsafe { b.FPDFDoc_DeleteAttachment(self.raw, i) };
+                    }
+                }
+                Ok(())
             }
             EditOp::DuplicatePage { page } => {
                 self.check_page(*page)?;
@@ -1342,7 +1392,7 @@ fn place_patch(
         let n = sum[3].max(1e-9);
         // BGRA order in the bitmap.
         let fill = [(sum[2] / n).round() as u8, (sum[1] / n).round() as u8, (sum[0] / n).round() as u8];
-        if let Err(e) = remove_covered(b, doc, p, geom, &Cover { shape, dest }, fill) {
+        if let Err(e) = remove_covered(b, doc, p, geom, &Cover { shape, dest, touch: false }, fill) {
             unsafe { b.FPDFBitmap_Destroy(bitmap) };
             return Err(e);
         }
@@ -1359,6 +1409,9 @@ fn place_patch(
 struct Cover<'a> {
     shape: &'a AreaShape,
     dest: PageRect,
+    /// Counts a letter as hidden when its box touches the area at all, as
+    /// a redaction needs, rather than when the area covers most of it.
+    touch: bool,
 }
 
 impl Cover<'_> {
@@ -1371,6 +1424,10 @@ impl Cover<'_> {
     /// Whether a shown box is hidden enough to count: its centre or any of
     /// four points a quarter of the way in from its corners.
     fn hides_box(&self, r: PageRect) -> bool {
+        if self.touch {
+            let d = self.dest;
+            return r.x < d.x + d.w && r.x + r.w > d.x && r.y < d.y + d.h && r.y + r.h > d.y;
+        }
         let (qx, qy) = (r.w * 0.25, r.h * 0.25);
         [(r.x + r.w * 0.5, r.y + r.h * 0.5), (r.x + qx, r.y + qy), (r.x + r.w - qx, r.y + qy), (r.x + qx, r.y + r.h - qy), (r.x + r.w - qx, r.y + r.h - qy)]
             .iter()
@@ -1569,6 +1626,108 @@ fn remove_covered(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FPDF_PAG
         if !ok {
             return Err(RenderError::Pdfium("could not change a picture under the area".into()));
         }
+    }
+    Ok(())
+}
+
+const NO_REDACT_ENCRYPTED: &str = "redacting a password-protected PDF isn't supported yet";
+const PAGEOBJ_PATH: c_int = 2;
+const PAGEOBJ_SHADING: c_int = 4;
+const FILL_ALTERNATE: c_int = 1;
+
+/// Redacts `areas` of the page (see [`EditOp::Redact`]).
+fn redact(b: &dyn PdfiumLibraryBindings, doc: FPDF_DOCUMENT, p: FPDF_PAGE, areas: &[PageRect], color: [u8; 3]) -> Result<()> {
+    let areas: Vec<PageRect> = areas.iter().copied().filter(|a| a.w > 0.0 && a.h > 0.0).collect();
+    if areas.is_empty() {
+        return Err(RenderError::Pdfium("no area to redact".into()));
+    }
+    let geom = Geom::of(b, p);
+    let inside = |r: PageRect| {
+        const SLACK: f32 = 0.5;
+        areas.iter().any(|a| r.x >= a.x - SLACK && r.y >= a.y - SLACK && r.x + r.w <= a.x + a.w + SLACK && r.y + r.h <= a.y + a.h + SLACK)
+    };
+    let touches = |r: PageRect| areas.iter().any(|a| r.x <= a.x + a.w && r.x + r.w >= a.x && r.y <= a.y + a.h && r.y + r.h >= a.y);
+
+    // Whatever lies wholly inside an area comes out whole: drawings,
+    // shadings, groups (whose insides can't be edited one by one), pictures
+    // and text.
+    let count = unsafe { b.FPDFPage_CountObjects(p) };
+    for i in (0..count).rev() {
+        let o = unsafe { b.FPDFPage_GetObject(p, i) };
+        if o.is_null() {
+            continue;
+        }
+        let kind = unsafe { b.FPDFPageObj_GetType(o) };
+        if ![PAGEOBJ_TEXT, PAGEOBJ_PATH, PAGEOBJ_IMAGE, PAGEOBJ_SHADING, PAGEOBJ_FORM].contains(&kind) {
+            continue;
+        }
+        let (mut l, mut bo, mut r, mut t) = (0.0, 0.0, 0.0, 0.0);
+        if unsafe { b.FPDFPageObj_GetBounds(o, &mut l, &mut bo, &mut r, &mut t) } == 0 {
+            continue;
+        }
+        if inside(geom.rect_from_pdf(l, bo, r, t)) && unsafe { b.FPDFPage_RemoveObject(p, o) } != 0 {
+            unsafe { b.FPDFPageObj_Destroy(o) };
+        }
+    }
+    if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
+        return Err(RenderError::Pdfium("could not write the page".into()));
+    }
+
+    // Letters that touch an area, and pixels of pictures under it.
+    for &dest in &areas {
+        remove_covered(b, doc, p, &geom, &Cover { shape: &AreaShape::Rect, dest, touch: true }, color)?;
+        if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
+            return Err(RenderError::Pdfium("could not write the page".into()));
+        }
+    }
+
+    // Annotations that touch an area, with the pop-up windows of those.
+    let mut gone: Vec<c_int> = Vec::new();
+    for i in 0..unsafe { b.FPDFPage_GetAnnotCount(p) } {
+        let a = unsafe { b.FPDFPage_GetAnnot(p, i) };
+        if a.is_null() {
+            continue;
+        }
+        let mut r = FS_RECTF { left: 0.0, bottom: 0.0, right: 0.0, top: 0.0 };
+        if unsafe { b.FPDFAnnot_GetRect(a, &mut r) } != 0 {
+            let shown = geom.rect_from_pdf(r.left.min(r.right), r.bottom.min(r.top), r.left.max(r.right), r.bottom.max(r.top));
+            if touches(shown) {
+                gone.push(i);
+                let pop = unsafe { b.FPDFAnnot_GetLinkedAnnot(a, "Popup") };
+                if !pop.is_null() {
+                    let k = unsafe { b.FPDFPage_GetAnnotIndex(p, pop) };
+                    unsafe { b.FPDFPage_CloseAnnot(pop) };
+                    if k >= 0 {
+                        gone.push(k);
+                    }
+                }
+            }
+        }
+        unsafe { b.FPDFPage_CloseAnnot(a) };
+    }
+    gone.sort_unstable();
+    gone.dedup();
+    for &i in gone.iter().rev() {
+        if unsafe { b.FPDFPage_RemoveAnnot(p, i) } == 0 {
+            return Err(RenderError::Pdfium("could not remove an annotation under the area".into()));
+        }
+    }
+
+    // The boxes.
+    for a in &areas {
+        let (l, bo, r, t) = pdf_box(&geom, *a);
+        let o = unsafe { b.FPDFPageObj_CreateNewRect(l, bo, r - l, t - bo) };
+        if o.is_null() {
+            return Err(RenderError::Pdfium("could not draw the redaction box".into()));
+        }
+        unsafe {
+            b.FPDFPageObj_SetFillColor(o, color[0] as _, color[1] as _, color[2] as _, 255);
+            b.FPDFPath_SetDrawMode(o, FILL_ALTERNATE, 0);
+            b.FPDFPage_InsertObject(p, o);
+        }
+    }
+    if unsafe { b.FPDFPage_GenerateContent(p) } == 0 {
+        return Err(RenderError::Pdfium("could not write the page".into()));
     }
     Ok(())
 }
