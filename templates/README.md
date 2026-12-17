@@ -1,8 +1,9 @@
 # Pagefern templates: format 1 samples
 
-Templates for the planned Pagefern template designer and `pagefern-render`, the
-server-side renderer. Nothing here runs yet: these files fix the format so the
-engine, the designer and the tests are built against the same thing.
+Templates for Pagefern's template engine and `pagefern-render`, the
+server-side renderer (see crates/pagefern-render/README.md). Every sample is
+also a test: `pagefern-render test templates/samples/*` renders each input
+twice, checks the bytes match and checks the totals in expected.json.
 
     schema/template.schema.json   JSON Schema of the template format
     samples/NN-kind/template.json one template per kind of content
@@ -10,7 +11,8 @@ engine, the designer and the tests are built against the same thing.
     samples/NN-kind/expected.json totals the engine must produce (08, 10)
     tools/check.py                validates every sample and its data paths
 
-Check them with `python3 -I tools/check.py` (needs the `jsonschema` package).
+Check the format with `python3 -I tools/check.py` (needs the `jsonschema`
+package), and the output with `cargo run -p pagefern-render -- test templates/samples/*`.
 
 | Sample | Shows |
 | --- | --- |

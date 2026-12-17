@@ -213,6 +213,31 @@ pub struct Doc {
     pub warnings: Vec<Diag>,
 }
 
+impl Doc {
+    /// Adds `other`'s pages after this document's, for one file made of
+    /// several renders. Both must have been laid out with the same fonts.
+    /// The title and other details stay this document's.
+    pub fn append(&mut self, other: Doc) {
+        fn shift(items: &mut [Item], by: usize) {
+            for i in items {
+                match i {
+                    Item::Image { asset, .. } | Item::Pdf { asset, .. } => *asset += by,
+                    Item::Group { items, .. } => shift(items, by),
+                    _ => {}
+                }
+            }
+        }
+        let (assets, pages) = (self.assets.len(), self.pages.len());
+        for mut p in other.pages {
+            shift(&mut p.items, assets);
+            self.pages.push(p);
+        }
+        self.assets.extend(other.assets);
+        self.bookmarks.extend(other.bookmarks.into_iter().map(|b| Bookmark { page: b.page + pages, ..b }));
+        self.warnings.extend(other.warnings);
+    }
+}
+
 /// Lays out `t` with `data`. Fonts the template packs must already be in
 /// `book`. Fails with the first problem that stops the render.
 pub fn layout(t: &Template, data: &Data, book: &FontBook, assets: &dyn Assets) -> Result<Doc, Vec<Diag>> {
