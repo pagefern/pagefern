@@ -51,6 +51,7 @@ Render options:
   --system-fonts         use installed fonts for families the template doesn't pack
   --max-pages N          page limit (default 1000)
   --max-steps N          expression steps per render (default 50000000)
+  --pdf-a 2b|3b|off      write PDF/A-2b or PDF/A-3b, or plain PDF, whatever the template says
 
 Bench options:
   --runs N               timed renders per template (default 20)
@@ -137,7 +138,7 @@ impl Args {
     }
 }
 
-const RENDER_OPTS: &[&str] = &["date", "strict", "assets-dir", "allow-net", "system-fonts", "max-pages", "max-steps"];
+const RENDER_OPTS: &[&str] = &["date", "strict", "assets-dir", "allow-net", "system-fonts", "max-pages", "max-steps", "pdf-a"];
 
 fn env_of(a: &Args) -> Result<Env, String> {
     let mut env = Env::default();
@@ -147,6 +148,15 @@ fn env_of(a: &Args) -> Result<Env, String> {
     env.strict = a.flag("strict");
     env.max_pages = a.num("max-pages", 1000)?;
     env.max_steps = a.num("max-steps", 50_000_000)? as u64;
+    if let Some(v) = a.get("pdf-a") {
+        use pe_template::model::PdfStandard;
+        env.standard = Some(match v {
+            "2b" | "pdf-a-2b" => PdfStandard::PdfA2b,
+            "3b" | "pdf-a-3b" => PdfStandard::PdfA3b,
+            "off" | "none" => PdfStandard::None,
+            _ => return Err("--pdf-a should be 2b, 3b or off".into()),
+        });
+    }
     Ok(env)
 }
 

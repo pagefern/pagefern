@@ -17,8 +17,9 @@ mod table;
 mod text;
 
 pub use assets::{Assets, ImageData, NoAssets, Pixels, decode_image};
+pub use pe_template::model::PdfStandard;
 
-use pe_template::model::{Diag, PdfStandard, Template};
+use pe_template::model::{Diag, Template};
 use pe_template::{Data, Scope};
 use pe_text::{FontBook, FontId};
 use std::collections::HashMap;
@@ -385,6 +386,9 @@ impl<'t> Cx<'t> {
         if m.title.is_none() && !self.t.name.is_empty() {
             m.title = Some(self.t.name.clone());
         }
+        if p.standard == PdfStandard::PdfA2b && !p.attachments.is_empty() {
+            return Err(Diag::new("E-TPL", "options.pdf.standard", "PDF/A-2b files can't carry attached files; use pdf-a-3b to attach them"));
+        }
         for (i, a) in p.attachments.iter().enumerate() {
             let path = format!("options.pdf.attachments[{i}]");
             let name = self.text(&a.name, &s, &path)?;
@@ -397,6 +401,20 @@ impl<'t> Cx<'t> {
     fn run(&mut self) -> R<Doc> {
         let meta = self.meta()?;
         let (pages, bookmarks) = paginate::run(self)?;
+        fn notdef(items: &[Item]) -> Option<String> {
+            items.iter().find_map(|i| match i {
+                Item::Text { glyphs, .. } => glyphs.iter().find(|g| g.id == 0).map(|g| g.text.as_deref().unwrap_or("?").to_owned()),
+                Item::Group { items, .. } => notdef(items),
+                _ => None,
+            })
+        }
+        if let Some(t) = pages.iter().find_map(|p| notdef(&p.items)) {
+            let why = if meta.standard != PdfStandard::None { "; PDF/A doesn't allow that either" } else { "" };
+            self.warn("", format!("no font in the template has a letter in {t:?}, so it shows as an empty box{why}. Pack a font that has it"));
+        }
+        if meta.standard != PdfStandard::None && self.doc_assets.iter().any(|a| matches!(a, Asset::Pdf { .. })) {
+            self.warn("page.background.pdf", "the letterhead PDF is copied in as it is, so the file is only PDF/A if the letterhead's page also meets PDF/A");
+        }
         Ok(Doc { pages, assets: std::mem::take(&mut self.doc_assets), bookmarks, meta, warnings: std::mem::take(&mut self.warnings) })
     }
 }

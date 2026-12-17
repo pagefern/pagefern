@@ -2,11 +2,18 @@
   "$schema": "../../schema/template.schema.json",
   "format": "pagefern-template/1",
   "name": "Totals",
-  "description": "Totals worked out in the template with exact decimals: line amounts, discount, tax summed per rate, round-off to the rupee, amount in words, and the totals box held at the bottom of the last page.",
+  "description": "Totals worked out in the template with exact decimals: line amounts, discount, tax summed per rate, round-off to the rupee, amount in words, and the totals box held at the bottom of the last page. Written as PDF/A-3b with the order attached as JSON, as e-invoices are.",
   "locale": "en-IN",
   "currency": "INR",
   "options": {
-    "rounding": "half_up"
+    "rounding": "half_up",
+    "pdf": {
+      "title": "Order {{ order.number }}",
+      "standard": "pdf-a-3b",
+      "attachments": [
+        { "name": "{{ order.number }}.json", "content": "{\"order\": {{ order | json }}, \"lines\": {{ lines | json }}}", "mime": "application/json", "relationship": "data" }
+      ]
+    }
   },
   "styles": {
     "base": {

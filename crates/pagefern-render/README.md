@@ -20,6 +20,7 @@ The format is described in `templates/schema/template.schema.json`, and
     pagefern-render render invoice.pft --data input.json -o invoice.pdf
     pagefern-render render invoice.pft --data - -o - < input.json > invoice.pdf
     pagefern-render render invoice.pft --sample input.json -o preview.pdf
+    pagefern-render render invoice.pft --data input.json --pdf-a 3b -o archive.pdf
     pagefern-render batch invoice.pft --data invoices.jsonl --out-dir out/ --name '{{ invoice.number }}.pdf' --merge all.pdf
     pagefern-render validate invoice.pft --data input.json --format json
     pagefern-render schema invoice.pft
@@ -32,6 +33,16 @@ The format is described in `templates/schema/template.schema.json`, and
 Exit codes: 0 done, 1 warnings with `--strict`, 2 errors. `validate` and the
 server name each problem with a code (E-DATA, E-EXPR, W-OVERFLOW...) and the
 place in the template or data it came from.
+
+## PDF/A
+
+Set `options.pdf.standard` to `pdf-a-2b` or `pdf-a-3b` in the template, or
+pass `--pdf-a 2b|3b|off` to override it for one render. A PDF/A file gets XMP
+metadata that repeats the title, author and dates, an sRGB output intent, and
+every font embedded. PDF/A-3b can carry attached files, such as the invoice's
+JSON next to the printed invoice (see sample 08-totals); PDF/A-2b refuses
+them. A letter that no packed font has shows as an empty box and is reported
+as a warning, because PDF/A doesn't allow it.
 
 ## Server
 
@@ -106,7 +117,9 @@ loaded:
 
 - ITF-14 codes have no bearer bars, and EAN and UPC print their digits in one
   line under the bars rather than split between the guard bars.
-- PDF/A output is not applied.
+- PDF/A files are checked by our own tests and by pikepdf, not yet by veraPDF.
+  A letterhead PDF is copied as it is, so the result is only PDF/A if the
+  letterhead is.
 - Hyphenation does nothing; long words break at the box edge.
 - Number and date formats are built in for en-IN, en-US, en-GB, de-DE, fr-FR,
   ar-AE and hi-IN rather than taken from a full locale library.

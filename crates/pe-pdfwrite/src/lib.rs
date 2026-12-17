@@ -6,10 +6,12 @@
 //! once each; a letterhead page is copied in as a form.
 
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream, dictionary};
-use pe_layout::{Asset, Dash, Doc, Glyph, Item, Pixels, Rgba, Stroke};
+use pe_layout::{Asset, Dash, Doc, Glyph, Item, PdfStandard, Pixels, Rgba, Stroke};
 use pe_text::{FontBook, FontId};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
+
+mod pdfa;
 
 /// What the file says about itself.
 #[derive(Debug, Clone, Default)]
@@ -527,6 +529,7 @@ impl Writer {
                         "Subtype" => "Link",
                         "Rect" => vec![Object::Real(x0), Object::Real(y0), Object::Real(x1), Object::Real(y1)],
                         "Border" => vec![0.into(), 0.into(), 0.into()],
+                        "F" => 4,
                         "A" => dictionary! { "S" => "URI", "URI" => Object::string_literal(uri.into_bytes()) },
                     })));
                 }
@@ -570,6 +573,11 @@ impl Writer {
             catalog.set("Outlines", outlines);
             catalog.set("PageMode", "UseOutlines");
         }
+        // The render date as a PDF date, D:YYYYMMDDHHmmSSZ.
+        let pdf_date = opts.date.as_ref().and_then(|d| {
+            let digits: String = d.chars().filter(char::is_ascii_digit).take(14).collect();
+            (digits.len() >= 8).then(|| format!("D:{digits:0<14}Z"))
+        });
         // Attached files.
         if !doc.meta.attachments.is_empty() {
             let mut sorted: Vec<&(String, Vec<u8>, String, String)> = doc.meta.attachments.iter().collect();
@@ -577,8 +585,13 @@ impl Writer {
             let mut names = Vec::new();
             let mut af = Vec::new();
             for (name, content, mime, rel) in sorted {
-                let mut d = dictionary! { "Type" => "EmbeddedFile", "Params" => dictionary! { "Size" => content.len() as i64 } };
-                d.set("Subtype", Object::Name(mime.replace('/', "#2F").into_bytes()));
+                let mut params = dictionary! { "Size" => content.len() as i64 };
+                if let Some(t) = &pdf_date {
+                    params.set("ModDate", Object::string_literal(t.clone()));
+                }
+                let mut d = dictionary! { "Type" => "EmbeddedFile", "Params" => params };
+                // The writer escapes the / itself.
+                d.set("Subtype", Object::Name(mime.clone().into_bytes()));
                 let ef = self.add_stream(d, content.clone(), true);
                 let rel = match rel.as_str() {
                     "source" => "Source",
@@ -591,6 +604,7 @@ impl Writer {
                     "Type" => "Filespec",
                     "F" => text_string(name),
                     "UF" => text_string(name),
+                    "Desc" => text_string(name),
                     "EF" => dictionary! { "F" => ef },
                     "AFRelationship" => rel,
                 });
@@ -600,6 +614,43 @@ impl Writer {
             }
             catalog.set("Names", dictionary! { "EmbeddedFiles" => dictionary! { "Names" => names } });
             catalog.set("AF", af);
+        }
+        // PDF/A: an sRGB output intent and XMP metadata naming the part.
+        let part = match doc.meta.standard {
+            PdfStandard::None => None,
+            PdfStandard::PdfA2b => Some(2),
+            PdfStandard::PdfA3b => Some(3),
+        };
+        if let Some(part) = part {
+            if part == 2 && !doc.meta.attachments.is_empty() {
+                return Err("PDF/A-2b files can't carry attached files; use pdf-a-3b".into());
+            }
+            let icc = self.add_stream(dictionary! { "N" => 3, "Alternate" => "DeviceRGB" }, pdfa::srgb_icc(), true);
+            catalog.set(
+                "OutputIntents",
+                vec![Object::Dictionary(dictionary! {
+                    "Type" => "OutputIntent",
+                    "S" => "GTS_PDFA1",
+                    "OutputConditionIdentifier" => Object::string_literal("sRGB IEC61966-2.1"),
+                    "Info" => Object::string_literal("sRGB IEC61966-2.1"),
+                    "RegistryName" => Object::string_literal("http://www.color.org"),
+                    "DestOutputProfile" => icc,
+                })],
+            );
+            let m = &doc.meta;
+            let producer = (!opts.producer.is_empty()).then_some(opts.producer.as_str());
+            let x = pdfa::xmp(&pdfa::Xmp {
+                part,
+                title: m.title.as_deref(),
+                author: m.author.as_deref(),
+                subject: m.subject.as_deref(),
+                keywords: m.keywords.as_deref(),
+                producer,
+                date: pdf_date.as_deref(),
+            });
+            // PDF/A wants the metadata readable without decoding.
+            let meta = self.add_stream(dictionary! { "Type" => "Metadata", "Subtype" => "XML" }, x.into_bytes(), false);
+            catalog.set("Metadata", meta);
         }
         let catalog = self.pdf.add_object(catalog);
         self.pdf.trailer.set("Root", catalog);
@@ -615,14 +666,9 @@ impl Writer {
             info.set("Producer", text_string(&opts.producer));
             info.set("Creator", text_string(&opts.producer));
         }
-        if let Some(d) = &opts.date {
-            let digits: String = d.chars().filter(char::is_ascii_digit).take(14).collect();
-            if digits.len() >= 8 {
-                let full = format!("{digits:0<14}");
-                let s = format!("D:{full}Z");
-                info.set("CreationDate", Object::string_literal(s.clone()));
-                info.set("ModDate", Object::string_literal(s));
-            }
+        if let Some(s) = &pdf_date {
+            info.set("CreationDate", Object::string_literal(s.clone()));
+            info.set("ModDate", Object::string_literal(s.clone()));
         }
         let info = self.pdf.add_object(info);
         self.pdf.trailer.set("Info", info);

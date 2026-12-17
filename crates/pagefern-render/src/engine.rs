@@ -22,11 +22,13 @@ pub struct Env {
     pub strict: bool,
     /// Mark where each block lands (for the designer); the PDF is the same.
     pub trace: bool,
+    /// Write PDF/A (or not) whatever the template asks.
+    pub standard: Option<pe_template::model::PdfStandard>,
 }
 
 impl Default for Env {
     fn default() -> Env {
-        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false, trace: false }
+        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false, trace: false, standard: None }
     }
 }
 
@@ -58,6 +60,9 @@ impl Engine {
             return Err(diags);
         }
         template.options.max_pages = template.options.max_pages.min(env.max_pages);
+        if let Some(s) = env.standard {
+            template.options.pdf.standard = s;
+        }
         let (book, mut notes) = fonts::book(&template, &bundle, system)?;
         notes.splice(0..0, diags);
         Ok(Engine { bundle, template, book, notes })
