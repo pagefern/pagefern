@@ -1,0 +1,26 @@
+# Files whose bytes must stay exactly as committed. Git guesses "text" for
+# a PDF that happens to be plain ASCII, and a checkout with
+# core.autocrlf=true (the default on Windows, including GitHub's Windows
+# runners) then turns its line ends into CRLF, which breaks the PDF's byte
+# offsets. Marking these binary stops any conversion.
+*.pdf binary
+*.pft binary
+*.p12 binary
+*.pfx binary
+*.der binary
+*.onnx binary
+*.ttf binary
+*.otf binary
+*.ttc binary
+*.woff binary
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.bmp binary
+*.ico binary
+*.icns binary
+*.zip binary
+*.gz binary
