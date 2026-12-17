@@ -490,7 +490,7 @@ impl Designer {
         let data = match self.data() {
             Ok(d) => {
                 self.data_error = None;
-                if self.stress { doc::stress(&d, 20) } else { d }
+                if self.stress { pagefern_render::engine::repeat_lists(&d, 20) } else { d }
             }
             Err(e) => {
                 self.data_error = Some(e);

@@ -269,12 +269,17 @@ impl Writer {
         }
     }
 
-    fn add_stream(&mut self, dict: Dictionary, data: Vec<u8>, compress: bool) -> ObjectId {
-        let mut st = Stream::new(dict, data);
-        if compress {
-            let _ = st.compress();
-        }
-        self.pdf.add_object(st)
+    fn add_stream(&mut self, mut dict: Dictionary, data: Vec<u8>, compress: bool) -> ObjectId {
+        // zlib's default level: lopdf's own compress() uses the best level,
+        // which took most of the time of a render for a few percent of size.
+        let data = match compress.then(|| deflate(&data)).flatten() {
+            Some(z) if z.len() + 19 < data.len() => {
+                dict.set("Filter", "FlateDecode");
+                z
+            }
+            _ => data,
+        };
+        self.pdf.add_object(Stream::new(dict, data))
     }
 
     fn font_objects(&mut self, book: &FontBook, id: FontId, u: &FontUse, label: &str) -> Result<ObjectId, String> {
@@ -679,4 +684,12 @@ fn copy_dict(src: &Document, d: &Dictionary, dst: &mut Document, map: &mut HashM
         out.set(k.clone(), copy(src, v, dst, map));
     }
     out
+}
+
+/// `data` compressed with zlib at the default level.
+fn deflate(data: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Write;
+    let mut z = flate2::write::ZlibEncoder::new(Vec::with_capacity(data.len() / 2), flate2::Compression::default());
+    z.write_all(data).ok()?;
+    z.finish().ok()
 }

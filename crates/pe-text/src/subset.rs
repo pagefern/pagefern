@@ -117,10 +117,18 @@ pub fn embeddable(data: &[u8], index: u32, used: &BTreeSet<u16>, label: &str) ->
         new_head[50..52].copy_from_slice(&1u16.to_be_bytes());
     }
     let mut picked: Vec<([u8; 4], Vec<u8>)> = vec![(*b"glyf", new_glyf), (*b"head", new_head), (*b"loca", new_loca)];
-    for t in [b"OS/2", b"cmap", b"cvt ", b"fpgm", b"hhea", b"hmtx", b"maxp", b"name", b"post", b"prep"] {
+    for t in [b"OS/2", b"cmap", b"cvt ", b"fpgm", b"hhea", b"hmtx", b"maxp", b"name", b"prep"] {
         if let Some(d) = get(t) {
             picked.push((*t, d.to_vec()));
         }
+    }
+    // The glyph names in `post` can be most of a subset's size and a PDF
+    // never uses them (text is copied through the ToUnicode map), so keep
+    // the table's header only, as a version 3 table with no names.
+    if let Some(post) = get(b"post").filter(|p| p.len() >= 32) {
+        let mut p = post[..32].to_vec();
+        p[0..4].copy_from_slice(&0x0003_0000u32.to_be_bytes());
+        picked.push((*b"post", p));
     }
     Ok((sfnt(picked, &[0, 1, 0, 0]), false))
 }

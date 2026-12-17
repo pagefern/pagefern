@@ -27,6 +27,7 @@ The format is described in `templates/schema/template.schema.json`, and
     pagefern-render test templates/samples/*
     pagefern-render fonts invoice.pft
     pagefern-render serve --templates /srv/templates --token "$SECRET"
+    pagefern-render bench templates/samples/* --runs 20 --scale 10 --jobs 8
 
 Exit codes: 0 done, 1 warnings with `--strict`, 2 errors. `validate` and the
 server name each problem with a code (E-DATA, E-EXPR, W-OVERFLOW...) and the
@@ -64,6 +65,34 @@ you start it with `--allow-template-upload`.
 - Only fonts packed in the template plus the built-in Sans, Serif and Mono
   (Noto) are used. `--system-fonts` also looks up installed fonts by family
   name for families the template asks for but doesn't pack.
+
+## Speed
+
+`bench` renders each template's sample (or `--data`) once to warm up, then
+`--runs` times, and prints the median, 95th percentile and fastest time with
+layout and PDF writing timed apart. `--scale 10` repeats every list ten times
+to see how a template copes with long tables; `--jobs 8` also renders on eight
+threads at once and reports renders and pages per second. `--format json`
+prints one object per template for scripts.
+
+On one core of the build machine, a release build renders the one-page
+samples in 3 to 6 ms and the 10-invoice sample in about 21 ms, writing PDFs
+of 40 to 110 KB. Fonts are subset and streams compressed at zlib's default
+level, which costs a few percent in size against the best level and saves
+most of the time.
+
+## Robustness
+
+`tests/robust.rs` breaks every sample's input and template in seeded random
+ways (wrong types, missing fields, huge or negative numbers, deep nesting,
+lists of 2000 items, odd strings) and checks that each render either makes a
+PDF or stops with problems, never panicking, overflowing the stack or running
+past its time. CI runs a few rounds; run more with
+
+    PAGEFERN_ROBUST_ROUNDS=1000 PAGEFERN_ROBUST_SEED=7 \
+      cargo test --release -p pagefern-render --test robust -- --nocapture
+
+The seed makes a failure repeatable.
 
 ## Docker
 

@@ -172,6 +172,20 @@ fn same(v: &Value, want: &serde_json::Value) -> bool {
 }
 
 /// Today (UTC), or the date of SOURCE_DATE_EPOCH when it is set.
+/// `v` with every list's items repeated `times` times (nested lists too):
+/// long inputs for checking page breaks and for benchmarks.
+pub fn repeat_lists(v: &serde_json::Value, times: usize) -> serde_json::Value {
+    use serde_json::Value as J;
+    match v {
+        J::Array(a) => {
+            let items: Vec<J> = a.iter().map(|x| repeat_lists(x, times)).collect();
+            J::Array(items.iter().cycle().take(items.len() * times).cloned().collect())
+        }
+        J::Object(m) => J::Object(m.iter().map(|(k, x)| (k.clone(), repeat_lists(x, times))).collect()),
+        other => other.clone(),
+    }
+}
+
 pub fn today() -> String {
     let secs = std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|s| s.trim().parse::<i64>().ok()).unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0));
     date_of(secs)

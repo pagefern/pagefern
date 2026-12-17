@@ -603,19 +603,6 @@ pub fn singular(name: &str) -> String {
     if s.starts_with(|c: char| c.is_ascii_digit()) { format!("_{s}") } else { s }
 }
 
-/// Every list in the data repeated `times` times, to see how a template
-/// breaks over pages with much more data.
-pub fn stress(v: &J, times: usize) -> J {
-    match v {
-        J::Array(a) => {
-            let items: Vec<J> = a.iter().map(|x| stress(x, times)).collect();
-            J::Array(items.iter().cycle().take(items.len() * times).cloned().collect())
-        }
-        J::Object(m) => J::Object(m.iter().map(|(k, x)| (k.clone(), stress(x, times))).collect()),
-        other => other.clone(),
-    }
-}
-
 /// The loop names in scope at a block: the `as` of each table, list or
 /// repeat it sits inside, innermost last. Used to bind dropped fields.
 pub fn loops_around(root: &J, path: &str) -> Vec<(String, String)> {
@@ -785,7 +772,7 @@ mod tests {
         assert_eq!(singular("entries"), "entry");
         assert_eq!(singular("boxes"), "box");
         assert_eq!(singular("data"), "data_item");
-        assert_eq!(stress(&sample, 3)["lines"].as_array().unwrap().len(), 6);
+        assert_eq!(pagefern_render::engine::repeat_lists(&sample, 3)["lines"].as_array().unwrap().len(), 6);
     }
 
     #[test]

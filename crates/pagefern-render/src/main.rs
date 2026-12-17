@@ -4,6 +4,7 @@
 //! system fonts unless asked. The same template, data, version and --date
 //! always give the same bytes.
 
+mod bench;
 mod serve;
 
 use pagefern_render::bundle::Bundle;
@@ -32,6 +33,7 @@ Usage:
   pagefern-render schema TEMPLATE
   pagefern-render sample TEMPLATE [-o input.json]
   pagefern-render test TEMPLATE... [--out-dir pdfs/]
+  pagefern-render bench TEMPLATE... [--data input.json] [--runs 20] [--scale 10] [--jobs 8] [--format json]
   pagefern-render pack FOLDER -o invoice.pft
   pagefern-render fonts [TEMPLATE] [--system-fonts]
   pagefern-render serve --templates FOLDER [--listen 127.0.0.1:8080] [--token SECRET] [--jobs 4]
@@ -49,6 +51,12 @@ Render options:
   --system-fonts         use installed fonts for families the template doesn't pack
   --max-pages N          page limit (default 1000)
   --max-steps N          expression steps per render (default 50000000)
+
+Bench options:
+  --runs N               timed renders per template (default 20)
+  --scale N              repeat every list in the input N times (default 1)
+  --jobs N               also time renders on N threads at once
+  --format json          print the results as JSON
 
 Server options:
   --listen ADDR          default 127.0.0.1:8080
@@ -188,6 +196,7 @@ fn main() -> ExitCode {
         "schema" => cmd_schema(&args),
         "sample" => cmd_sample(&args),
         "test" => cmd_test(&args),
+        "bench" => cmd_bench(&args),
         "pack" => cmd_pack(&args),
         "fonts" => cmd_fonts(&args),
         "serve" => cmd_serve(&args),
@@ -599,6 +608,44 @@ fn cmd_test(a: &Args) -> Result<(), Fail> {
     }
     println!("{passed} passed, {failed} failed");
     if failed > 0 { Err(Fail(2, String::new())) } else { Ok(()) }
+}
+
+fn cmd_bench(a: &Args) -> Result<(), Fail> {
+    a.check(&[RENDER_OPTS, &["data", "sample", "runs", "scale", "jobs", "format"]].concat())?;
+    let mut env = env_of(a)?;
+    if a.get("date").is_none() {
+        env.date = "2026-12-16".into();
+    }
+    let system = system_of(a);
+    let policy = policy_of(a)?;
+    let runs = a.num("runs", 20)?.clamp(1, 100_000);
+    let scale = a.num("scale", 1)?.clamp(1, 10_000);
+    let jobs = a.num("jobs", 1)?.clamp(1, 256);
+    let json_out = match a.get("format") {
+        None | Some("text") => false,
+        Some("json") => true,
+        Some(f) => return Err(Fail(2, format!("--format should be text or json, not {f}"))),
+    };
+    if a.pos.len() < 2 {
+        return Err(Fail(2, "name one or more templates to time".into()));
+    }
+    let mut out = Vec::new();
+    for path in &a.pos[1..] {
+        let b = Bundle::load(Path::new(path))?;
+        let e = Engine::new(b, system.as_ref(), &env).map_err(|d| diag_fail(&d))?;
+        let (file, input) = input_of(a, &e)?;
+        let label = format!("{}/{}{}", e.bundle.name, file, if scale > 1 { format!(" x{scale}") } else { String::new() });
+        let r = bench::run(&e, label, &input, &bench::Plan { scale, runs, jobs }, &env, &policy)?;
+        if json_out {
+            out.push(bench::to_json(&r));
+        } else {
+            println!("{}", bench::line(&r));
+        }
+    }
+    if json_out {
+        println!("{}", serde_json::to_string_pretty(&J::Array(out)).unwrap_or_default());
+    }
+    Ok(())
 }
 
 fn cmd_pack(a: &Args) -> Result<(), Fail> {
