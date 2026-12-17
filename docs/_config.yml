@@ -24,7 +24,7 @@ buymeacoffee: pagefern
 # Google Analytics 4 measurement ID for this website (Admin > Data streams >
 # the web stream > Measurement ID, it starts with G-). While it is empty or
 # still the placeholder, the site loads no analytics at all.
-google_analytics: G-XXXXXXXXXX
+google_analytics: G-8H4V76H3YH
 
 # Filled in by .github/workflows/pages.yml from the latest GitHub release
 latest_version: ""
