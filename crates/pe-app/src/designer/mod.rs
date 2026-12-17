@@ -68,7 +68,7 @@ pub struct Designer {
     place: Place,
     history: History,
     /// The template before the edit being typed, until the field is left.
-    pending: Option<J>,
+    pending: doc::Pending,
     dirty: bool,
     /// The template and files as last opened or saved, so undoing back to
     /// them clears the unsaved mark. `None` for one that was never saved.
@@ -161,7 +161,7 @@ impl Designer {
             name,
             place,
             history: History::default(),
-            pending: None,
+            pending: doc::Pending::default(),
             dirty: false,
             selected: None,
             hover: None,
@@ -330,11 +330,7 @@ impl Designer {
 
     /// Ends the edit being typed, as one step to undo.
     fn commit(&mut self) {
-        if let Some(b) = self.pending.take()
-            && b != self.tpl
-        {
-            self.history.push(b);
-        }
+        self.pending.end(&self.tpl, &mut self.history);
     }
 
     /// One edit, undone in one step.
@@ -352,9 +348,7 @@ impl Designer {
 
     /// Part of an edit being typed: undone together once the field is left.
     fn typing(&mut self, f: impl FnOnce(&mut J)) {
-        if self.pending.is_none() {
-            self.pending = Some(self.tpl.clone());
-        }
+        self.pending.begin(&self.tpl);
         f(&mut self.tpl);
         self.touched();
     }
@@ -721,10 +715,10 @@ impl Designer {
 
         self.code_window(&ctx);
         self.confirm_dialog(&ctx, &mut action);
-        // A field that lost focus ends its edit.
-        if self.pending.is_some() && ctx.memory(|m| m.focused().is_none()) {
-            self.commit();
-        }
+        // A field that lost focus, or a drag that let go, ends its edit.
+        let focused = ctx.memory(|m| m.focused().is_some());
+        let held = ctx.input(|i| i.pointer.any_down());
+        self.pending.frame(&self.tpl, &mut self.history, focused, held);
         action
     }
 

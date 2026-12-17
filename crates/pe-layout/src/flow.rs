@@ -190,6 +190,7 @@ impl<'t> Cx<'t> {
     pub fn flow_block(&mut self, b: &'t Block, x: f32, w: f32, parent: &TStyle, scope: &Scope) -> R<Vec<Atom>> {
         let c = &b.common;
         let path = b.path.as_str();
+        let stretch = self.stretch.take();
         if let Some(when) = &c.when
             && !self.test(when, scope, &at(path, "when"))? {
                 return Ok(Vec::new());
@@ -223,7 +224,12 @@ impl<'t> Cx<'t> {
         // Fixed, smallest and largest heights.
         let fixed = if self_sized { None } else { inner_h };
         let max = c.max_height.and_then(|l| l.pt(0.0)).map(|h| (h - p[0] - p[2]).max(0.0));
-        let min = c.min_height.and_then(|l| l.pt(0.0)).map(|h| (h - p[0] - p[2]).max(0.0));
+        let mut min = c.min_height.and_then(|l| l.pt(0.0)).map(|h| (h - p[0] - p[2]).max(0.0));
+        if let Some(sh) = stretch
+            && fixed.is_none() {
+                let want = (sh - m[0] - m[2] - p[0] - p[2]).max(0.0);
+                min = Some(min.map_or(want, |v| v.max(want)));
+            }
         if fixed.is_some() || max.is_some() {
             let (h, items) = stack(std::mem::take(&mut inner));
             let limit = fixed.or(max).unwrap_or(h);
@@ -711,13 +717,26 @@ impl<'t> Cx<'t> {
         let cw = ((w - g * (n - 1) as f32) / n as f32).max(0.0);
         let mut out = Vec::new();
         for line in blocks.chunks(n) {
-            let mut h: f32 = 0.0;
-            let mut items = Vec::new();
+            // Lay the line out once to find its tallest cell, then again with
+            // every cell stretched to that height, so backgrounds and borders
+            // line up.
+            let tables = self.tables.len();
+            let mut cells = Vec::with_capacity(line.len());
             for (i, b) in line.iter().enumerate() {
-                let (bh, its) = self.boxed(std::slice::from_ref(b), x + i as f32 * (cw + g), cw, st, scope)?;
-                h = h.max(bh);
-                items.extend(its);
+                cells.push(self.boxed(std::slice::from_ref(b), x + i as f32 * (cw + g), cw, st, scope)?);
             }
+            let h = cells.iter().fold(0.0f32, |m, c| m.max(c.0));
+            if cells.iter().any(|c| c.0 > 0.0 && c.0 < h - 0.01) {
+                self.tables.truncate(tables);
+                cells.clear();
+                for (i, b) in line.iter().enumerate() {
+                    self.stretch = Some(h);
+                    cells.push(self.boxed(std::slice::from_ref(b), x + i as f32 * (cw + g), cw, st, scope)?);
+                    self.stretch = None;
+                }
+            }
+            let h = cells.iter().fold(0.0f32, |m, c| m.max(c.0));
+            let items: Vec<Item> = cells.into_iter().flat_map(|c| c.1).collect();
             if h <= 0.0 && items.is_empty() {
                 continue;
             }

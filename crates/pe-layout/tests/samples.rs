@@ -106,3 +106,55 @@ fn full_width_and_percent_columns() {
     assert!(fills.iter().any(|(x, w)| (*x - 32.0).abs() < 0.5 && (*w - 531.276).abs() < 0.5), "{fills:?}");
     assert!(fills.iter().any(|(x, w)| (*x - 32.0).abs() < 0.5 && (*w - (531.276 - 12.0) * 0.3).abs() < 1.0), "{fills:?}");
 }
+
+#[test]
+fn grid_cells_on_one_line_share_the_tallest_height() {
+    let dir = std::env::temp_dir().join(format!("pf-grid-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let card = |text: &str| {
+        serde_json::json!({
+            "type": "group",
+            "padding": 6,
+            "margin": [0, 0, 4, 0],
+            "background": "#eef6f6",
+            "border": { "width": 0.5, "color": "#999999" },
+            "blocks": [{ "type": "text", "text": text }]
+        })
+    };
+    let t = serde_json::json!({
+        "format": "pagefern-template/1",
+        "page": { "size": "A4", "margin": 32 },
+        "body": [{
+            "type": "grid",
+            "columns": 3,
+            "blocks": [
+                card("Short"),
+                card("A much longer note that wraps over several lines because the cell is only a third of the page wide, so it is the tallest of the three."),
+                card("Two lines\nof text"),
+                card("Alone on the second line")
+            ]
+        }]
+    });
+    std::fs::write(dir.join("template.json"), t.to_string()).unwrap();
+    std::fs::write(dir.join("input.json"), "{}").unwrap();
+    let doc = render(&dir, "input.json");
+    std::fs::remove_dir_all(&dir).ok();
+    let boxes: Vec<(f32, f32, f32)> = doc.pages[0]
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Rect { x, y, h, fill: Some(_), .. } => Some((*x, *y, *h)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(boxes.len(), 4, "{boxes:?}");
+    let first: Vec<_> = boxes.iter().filter(|b| (b.1 - boxes[0].1).abs() < 0.01).collect();
+    assert_eq!(first.len(), 3, "{boxes:?}");
+    for b in &first {
+        assert!((b.2 - first[1].2).abs() < 0.01, "cells on one line differ in height: {boxes:?}");
+    }
+    assert!(first[0].2 > 40.0, "the short card was stretched: {boxes:?}");
+    // The lone card on the next line keeps its own height.
+    let last = boxes.iter().find(|b| (b.1 - boxes[0].1).abs() > 0.01).unwrap();
+    assert!(last.2 < first[0].2, "{boxes:?}");
+}

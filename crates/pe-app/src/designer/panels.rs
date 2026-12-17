@@ -111,7 +111,7 @@ impl Designer {
             let mark = if self.dirty { "● " } else { "" };
             ui.label(RichText::new(format!("{mark}{}", self.title())).strong());
             ui.separator();
-            if theme::icon_button_enabled(ui, self.history.can_undo() || self.pending.is_some(), icon::ARROW_COUNTER_CLOCKWISE, "Undo (Ctrl+Z)").clicked() {
+            if theme::icon_button_enabled(ui, self.history.can_undo() || self.pending.is_open(), icon::ARROW_COUNTER_CLOCKWISE, "Undo (Ctrl+Z)").clicked() {
                 self.undo();
             }
             if theme::icon_button_enabled(ui, self.history.can_redo(), icon::ARROW_CLOCKWISE, "Redo (Ctrl+Y)").clicked() {

@@ -342,6 +342,47 @@ impl History {
     pub fn can_redo(&self) -> bool {
         !self.forward.is_empty()
     }
+
+    /// How many steps can be undone.
+    #[cfg(test)]
+    pub fn depth(&self) -> usize {
+        self.back.len()
+    }
+}
+
+/// An edit spread over several frames, such as typing in a field or dragging
+/// a colour or a number: undone in one step once it ends.
+#[derive(Default)]
+pub struct Pending(Option<J>);
+
+impl Pending {
+    /// Remembers the template as it was before the edit's first change.
+    pub fn begin(&mut self, tpl: &J) {
+        if self.0.is_none() {
+            self.0 = Some(tpl.clone());
+        }
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// Ends the edit now, as one step to undo.
+    pub fn end(&mut self, tpl: &J, history: &mut History) {
+        if let Some(b) = self.0.take()
+            && b != *tpl
+        {
+            history.push(b);
+        }
+    }
+
+    /// Called once a frame: the edit ends once no field has focus and no
+    /// mouse button is held, so a whole drag is one step.
+    pub fn frame(&mut self, tpl: &J, history: &mut History, focused: bool, pointer_down: bool) {
+        if !focused && !pointer_down {
+            self.end(tpl, history);
+        }
+    }
 }
 
 /// Puts `block` into the list at `list` (made if missing) at `index` (or
@@ -782,6 +823,34 @@ pub fn hit(boxes: &PageBoxes, x: f32, y: f32) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn one_colour_drag_is_one_undo_step() {
+        let mut tpl = json!({ "body": [{ "type": "text", "text": "Hi" }] });
+        let start = tpl.clone();
+        let mut h = History::default();
+        let mut p = Pending::default();
+        // Twenty frames of dragging the colour picker, button held.
+        for i in 0..20 {
+            p.begin(&tpl);
+            set_key(&mut tpl, "body[0]", "background", Some(J::String(format!("#0000{i:02x}"))));
+            p.frame(&tpl, &mut h, false, true);
+        }
+        assert!(p.is_open());
+        assert_eq!(h.depth(), 0);
+        // Let go: one step, which undoes the whole drag.
+        p.frame(&tpl, &mut h, false, false);
+        assert!(!p.is_open());
+        assert_eq!(h.depth(), 1);
+        assert!(h.undo(&mut tpl));
+        assert_eq!(tpl, start);
+        // Typing in a field stays open while it has focus.
+        p.begin(&tpl);
+        set_key(&mut tpl, "body[0]", "label", Some(J::String("A".into())));
+        p.frame(&tpl, &mut h, true, false);
+        assert!(p.is_open());
+    }
+
     use super::*;
 
     #[test]
