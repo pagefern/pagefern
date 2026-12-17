@@ -2057,7 +2057,7 @@ mod tests {
     #[test]
     fn every_sample_parses() {
         let all = samples();
-        assert_eq!(all.len(), 10);
+        assert_eq!(all.len(), 11);
         for p in all {
             let j: J = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
             let (t, diags) = parse(&j);

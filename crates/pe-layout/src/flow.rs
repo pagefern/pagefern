@@ -421,9 +421,42 @@ impl<'t> Cx<'t> {
                 let items = qr_items(&v, *error_correction, *quiet_zone, color, ox, size).map_err(|m| pe_template::model::Diag::new("E-DATA", at(path, "value"), m))?;
                 Ok(vec![Atom::boxed(h.unwrap_or(size), items)])
             }
-            Kind::Barcode { .. } => {
-                self.warn(path, "barcodes are not drawn yet; this block is left out");
-                Ok(Vec::new())
+            Kind::Barcode { value, symbology, show_text } => {
+                let v = self.text(value, scope, &at(path, "value"))?;
+                if v.is_empty() {
+                    return Ok(Vec::new());
+                }
+                let bars = crate::barcode::encode(*symbology, &v).map_err(|m| pe_template::model::Diag::new("E-DATA", at(path, "value"), format!("can't be made into a barcode: it {m}")))?;
+                let total = bars.quiet.0 + bars.modules() + bars.quiet.1;
+                // A module is about 1 pt (0.35 mm) unless the block sets a width.
+                let bw = c.width.pt(w).unwrap_or(total).min(w);
+                let m = bw / total;
+                let ox = x + match c.align {
+                    HAlign::Left => 0.0,
+                    HAlign::Center => (w - bw) / 2.0,
+                    HAlign::Right => w - bw,
+                };
+                let gap = st.size * 0.2;
+                let text_h = if *show_text { st.size * st.line_height + gap } else { 0.0 };
+                let bar_h = h.map(|h| (h - text_h).max(m * 10.0)).unwrap_or(36.0);
+                let mut items = Vec::new();
+                let mut bx = ox + bars.quiet.0 * m;
+                for (k, bw) in bars.widths.iter().enumerate() {
+                    if k % 2 == 0 {
+                        items.push(Item::Rect { x: bx, y: 0.0, w: bw * m, h: bar_h, fill: Some(st.color), stroke: None, radius: 0.0, sides: [true; 4] });
+                    }
+                    bx += bw * m;
+                }
+                if *show_text {
+                    let (lines, _) = self.set_lines(&[SpanT { text: bars.text.clone(), style: st.clone(), link: None }], Setting { width: bw, first_indent: 0.0, align: TextAlign::Center, max_lines: Some(1), ellipsis: true });
+                    for l in lines {
+                        for mut it in l.items {
+                            it.translate(ox, bar_h + gap);
+                            items.push(it);
+                        }
+                    }
+                }
+                Ok(vec![Atom::boxed(h.unwrap_or(bar_h + text_h), items)])
             }
         }
     }

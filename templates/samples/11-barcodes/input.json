@@ -1,0 +1,26 @@
+{
+  "shipment": {
+    "tracking": "PF2026121600418IN",
+    "to": {
+      "name": "Konkan Coast Hospitality",
+      "address": ["Plot 14, Sector 19D", "Vashi, Navi Mumbai", "Maharashtra 400703"]
+    }
+  },
+  "cartons": [
+    {
+      "gtin14": "1540014128876",
+      "bin": "A-12-03",
+      "items": [
+        { "name": "Filter coffee 500 g", "qty": 12, "code_type": "ean13", "code": "890123456789" },
+        { "name": "Jaggery 1 kg", "qty": 6, "code_type": "ean13", "code": "4006381333931" }
+      ]
+    },
+    {
+      "gtin14": "10012345678902",
+      "bin": "B-04-11",
+      "items": [
+        { "name": "Imported tea tin", "qty": 4, "code_type": "upca", "code": "03600029145" }
+      ]
+    }
+  ]
+}

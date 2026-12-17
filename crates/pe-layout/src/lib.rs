@@ -9,6 +9,7 @@
 //! of drawing items per page that `pe-pdfwrite` writes as PDF.
 
 mod assets;
+pub mod barcode;
 mod flow;
 mod paginate;
 mod style;

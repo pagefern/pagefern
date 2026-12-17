@@ -1590,6 +1590,7 @@
       ]
     },
     "barcode": {
+      "description": "A one-dimensional barcode. Bars use the text colour; the value is printed under them unless show_text is false. EAN-13, UPC-A and ITF-14 add their check digit when the value leaves it out and refuse a wrong one. Without a width, a module is about 1 pt.",
       "properties": {
         "type": {
           "const": "barcode"

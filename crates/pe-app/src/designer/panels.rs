@@ -481,7 +481,17 @@ impl Designer {
             "qr" => self.text_field(ui, path, "value", "Value", 2, true),
             "barcode" => {
                 self.text_field(ui, path, "value", "Value", 1, true);
-                self.text_field(ui, path, "symbology", "Kind", 1, true);
+                self.choice(
+                    ui,
+                    path,
+                    "symbology",
+                    "Kind",
+                    &[("code128", "Code 128 (any text)"), ("code39", "Code 39 (letters, digits)"), ("ean13", "EAN-13 (12 or 13 digits)"), ("upca", "UPC-A (11 or 12 digits)"), ("itf14", "ITF-14 (13 or 14 digits)")],
+                );
+                let mut on = doc::get(&self.tpl, path).and_then(|o| o.get("show_text")).and_then(J::as_bool).unwrap_or(true);
+                if ui.checkbox(&mut on, "Print the value under the bars").changed() {
+                    self.act(|t| doc::set_key(t, path, "show_text", (!on).then_some(J::Bool(false))));
+                }
             }
             "spacer" => self.length(ui, path, "height", "Height", false),
             _ => {}

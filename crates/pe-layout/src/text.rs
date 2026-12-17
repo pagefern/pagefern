@@ -142,8 +142,17 @@ impl Cx<'_> {
             out
         };
         let text = &shaped.text;
-        let mut ends: Vec<usize> = text[b.start..].char_indices().map(|(i, _)| b.start + i).skip(1).collect();
-        ends.push(text.len());
+        // Only ends whose text, as already shaped, is about as wide as the
+        // line or less; the rest can't fit and would make each try reshape
+        // the whole remaining text.
+        let reach = width * 1.1 + base.size;
+        let mut ends: Vec<usize> = text[b.start..].char_indices().map(|(i, _)| b.start + i).skip(1).take_while(|&e| shaped.width(b.start, e) <= reach).collect();
+        if ends.last().is_none_or(|&e| e < text.len()) && shaped.width(b.start, text.len()) <= reach {
+            ends.push(text.len());
+        }
+        if ends.is_empty() {
+            ends.push(text[b.start..].char_indices().nth(1).map_or(text.len(), |(i, _)| b.start + i));
+        }
         // Largest end that fits, found by halving.
         let fits = |p: usize| -> Option<LineBox> {
             let sp = cut_at(p);

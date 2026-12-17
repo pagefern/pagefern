@@ -223,6 +223,7 @@ pub const KINDS: &[(&str, &str, &str)] = &[
     ("summary", "Totals", "Label and amount lines, aligned right"),
     ("if", "Show if", "Blocks shown only when a test is true"),
     ("qr", "QR code", "A QR code from text or a link"),
+    ("barcode", "Barcode", "Code 128, Code 39, EAN-13, UPC-A or ITF-14"),
     ("rule", "Line", "A horizontal line"),
     ("spacer", "Space", "Empty room of a set height"),
     ("page_break", "Page break", "Start a new page"),
@@ -231,7 +232,6 @@ pub const KINDS: &[(&str, &str, &str)] = &[
 pub fn kind_name(t: &str) -> &'static str {
     KINDS.iter().find(|k| k.0 == t).map(|k| k.1).unwrap_or(match t {
         "switch" => "Choice",
-        "barcode" => "Barcode",
         _ => "Block",
     })
 }
@@ -260,6 +260,7 @@ pub fn new_block(kind: &str, list: Option<&str>) -> J {
         "summary" => json!({ "type": "summary", "lines": [ { "label": "Total", "value": "0" } ] }),
         "if" => json!({ "type": "if", "test": "true", "then": [ { "type": "text", "text": "Shown when the test is true" } ] }),
         "qr" => json!({ "type": "qr", "value": "https://example.com", "width": 72 }),
+        "barcode" => json!({ "type": "barcode", "symbology": "code128", "value": "PF-0001", "height": 40 }),
         "rule" => json!({ "type": "rule", "margin": [4, 0] }),
         "spacer" => json!({ "type": "spacer", "height": 12 }),
         "page_break" => json!({ "type": "page_break" }),

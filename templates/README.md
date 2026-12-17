@@ -49,6 +49,7 @@ package), and the output with `cargo run -p pagefern-render -- test templates/sa
 | 08-totals | exact decimal totals, discount, tax per rate, round-off, amount in words, totals held at the bottom of the last page |
 | 09-header-footer | letterhead PDF under every page, first-page and later-page headers, Page X of Y, a taller last-page footer with a reply slip, a watermark (input-short.json fits on one page) |
 | 10-invoice | the full GST tax invoice: 42 lines over about three pages, CGST and SGST or IGST by place of supply, HSN tax summary, UPI and e-invoice QR codes, terms, signature, PAID stamp (input-short.json: one page, IGST, paid) |
+| 11-barcodes | shipping labels, one per carton: Code 128 tracking number, ITF-14 carton code, EAN-13 and UPC-A codes per item, Code 39 bin, QR link; check digits added when missing |
 
 Expression quick reference (the plan has the full grammar):
 

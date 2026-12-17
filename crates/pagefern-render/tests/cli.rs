@@ -37,11 +37,11 @@ fn run(c: &mut Command) -> Output {
 fn every_sample_passes_the_test_command() {
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(samples()).unwrap().map(|e| e.unwrap().path()).collect();
     dirs.sort();
-    assert_eq!(dirs.len(), 10);
+    assert_eq!(dirs.len(), 11);
     let o = run(bin().arg("test").args(&dirs));
     assert!(o.status.success());
     let out = String::from_utf8_lossy(&o.stdout);
-    assert!(out.contains("15 passed, 0 failed"), "{out}");
+    assert!(out.contains("16 passed, 0 failed"), "{out}");
     assert!(out.contains("08-totals/input.json: 1 page, 0 warnings, 9 expected values match"), "{out}");
     assert!(out.contains("10-invoice/input.json: 3 pages"), "{out}");
 }

@@ -104,7 +104,8 @@ loaded:
 
 ## Not done yet
 
-- Barcodes and QR codes are skipped with a warning.
+- ITF-14 codes have no bearer bars, and EAN and UPC print their digits in one
+  line under the bars rather than split between the guard bars.
 - PDF/A output is not applied.
 - Hyphenation does nothing; long words break at the box edge.
 - Number and date formats are built in for en-IN, en-US, en-GB, de-DE, fr-FR,
