@@ -1,0 +1,97 @@
+{
+ "invoice": {
+  "number": "CBT/26-27/0419",
+  "date": "2026-12-16",
+  "due_date": "2027-01-15",
+  "status": "paid",
+  "copy": "Original for recipient",
+  "po_number": null,
+  "eway_bill": null,
+  "irn": null,
+  "ack_no": "112620000418377",
+  "ack_date": "2026-12-16",
+  "signed_qr": "SAMPLE-ONLY.eyJTZWxsZXJHc3RpbiI6IjI3QUFDQ0MxMjM0RDFaOSIsIkRvY05vIjoiQ0JUL1JLLTAwNDE4In0",
+  "amount_paid": "44625.00",
+  "paid_on": "2026-12-18"
+ },
+ "seller": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "logo": "assets/logo.png",
+  "address": [
+   "Unit 4, Sea Breeze Industrial Estate",
+   "Wagle Estate",
+   "Thane, Maharashtra 400604"
+  ],
+  "gstin": "27AACCC1234D1Z9",
+  "pan": "AACCC1234D",
+  "state": "Maharashtra",
+  "state_code": "27",
+  "website": "coralbay.example"
+ },
+ "buyer": {
+  "name": "Goa Shoreline Resorts LLP",
+  "address": [
+   "Candolim Beach Road",
+   "Bardez, Goa 403515"
+  ],
+  "gstin": "30AAJFG5678K1Z2"
+ },
+ "ship_to": null,
+ "place_of_supply": {
+  "state": "Goa",
+  "state_code": "30"
+ },
+ "lines": [
+  {
+   "name": "Seer fish (surmai) steaks",
+   "hsn": "0303",
+   "qty": 5,
+   "unit": "kg",
+   "rate": "880.00",
+   "gst_pct": 5,
+   "description": "Skin-on steaks, 1.5 cm, vacuum packed in 1 kg trays."
+  },
+  {
+   "name": "Rawas (रावस) fillets",
+   "hsn": "0304",
+   "qty": 5,
+   "unit": "kg",
+   "rate": "760.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Pomfret, whole cleaned",
+   "hsn": "0303",
+   "qty": 20,
+   "unit": "kg",
+   "rate": "640.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Tiger prawns, 16/20",
+   "hsn": "0306",
+   "qty": 25,
+   "unit": "kg",
+   "rate": "860.00",
+   "gst_pct": 5
+  }
+ ],
+ "payment": {
+  "bank": "HDFC Bank",
+  "branch": "Thane West",
+  "account": "50200012345678",
+  "ifsc": "HDFC0000123",
+  "upi_id": "coralbay@hdfcbank"
+ },
+ "terms": [
+  "Payment is due within 30 days of the invoice date.",
+  "Interest at 18% a year is charged on overdue amounts.",
+  "Chilled and frozen goods must be checked on delivery; claims after 4 hours are not accepted.",
+  "Subject to Mumbai jurisdiction."
+ ],
+ "notes": null,
+ "signatory": {
+  "name": "Priya Menon",
+  "signature": "assets/signature.png"
+ }
+}

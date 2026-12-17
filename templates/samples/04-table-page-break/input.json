@@ -1,0 +1,647 @@
+{
+ "manifest_no": "DM-26-12-0931",
+ "warehouse": "Thane cold store 2",
+ "dispatch_date": "2026-12-16",
+ "lines": [
+  {
+   "sku": "CE-7468",
+   "name": "Squid rings",
+   "category": "Cephalopods",
+   "qty": 4,
+   "kg_per_unit": 1,
+   "rate": "390.00"
+  },
+  {
+   "sku": "FI-2542",
+   "name": "Mackerel, cleaned",
+   "category": "Fish",
+   "qty": 24,
+   "kg_per_unit": 1,
+   "rate": "260.00"
+  },
+  {
+   "sku": "FI-4517",
+   "name": "Mackerel, cleaned",
+   "category": "Fish",
+   "qty": 3,
+   "kg_per_unit": 1,
+   "rate": "260.00"
+  },
+  {
+   "sku": "FI-7851",
+   "name": "Salmon portions",
+   "category": "Fish",
+   "qty": 5,
+   "kg_per_unit": 0.5,
+   "rate": "1450.00"
+  },
+  {
+   "sku": "SH-7955",
+   "name": "Prawns, medium",
+   "category": "Shellfish",
+   "qty": 4,
+   "kg_per_unit": 0.5,
+   "rate": "520.00"
+  },
+  {
+   "sku": "FI-2013",
+   "name": "Pomfret, whole",
+   "category": "Fish",
+   "qty": 37,
+   "kg_per_unit": 1,
+   "rate": "640.00"
+  },
+  {
+   "sku": "RE-4622",
+   "name": "Fish fingers",
+   "category": "Ready to cook",
+   "qty": 3,
+   "kg_per_unit": 0.4,
+   "rate": "180.00"
+  },
+  {
+   "sku": "SH-7867",
+   "name": "Crab meat",
+   "category": "Shellfish",
+   "qty": 10,
+   "kg_per_unit": 0.25,
+   "rate": "690.00"
+  },
+  {
+   "sku": "FI-6054",
+   "name": "Mackerel, cleaned",
+   "category": "Fish",
+   "qty": 36,
+   "kg_per_unit": 1,
+   "rate": "260.00"
+  },
+  {
+   "sku": "SH-4078",
+   "name": "Prawns, medium",
+   "category": "Shellfish",
+   "qty": 24,
+   "kg_per_unit": 0.5,
+   "rate": "520.00"
+  },
+  {
+   "sku": "FI-2028",
+   "name": "Mackerel, cleaned",
+   "category": "Fish",
+   "qty": 37,
+   "kg_per_unit": 1,
+   "rate": "260.00"
+  },
+  {
+   "sku": "FI-4374",
+   "name": "Mackerel, cleaned",
+   "category": "Fish",
+   "qty": 32,
+   "kg_per_unit": 1,
+   "rate": "260.00"
+  },
+  {
+   "sku": "RE-8628",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 38,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "RE-5911",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 16,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "SH-2341",
+   "name": "Prawns, tiger",
+   "category": "Shellfish",
+   "qty": 37,
+   "kg_per_unit": 0.5,
+   "rate": "860.00"
+  },
+  {
+   "sku": "CE-9111",
+   "name": "Cuttlefish",
+   "category": "Cephalopods",
+   "qty": 22,
+   "kg_per_unit": 1,
+   "rate": "450.00"
+  },
+  {
+   "sku": "RE-2199",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 8,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "RE-6604",
+   "name": "Fish fingers",
+   "category": "Ready to cook",
+   "qty": 10,
+   "kg_per_unit": 0.4,
+   "rate": "180.00"
+  },
+  {
+   "sku": "RE-1642",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 5,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "CE-6737",
+   "name": "Baby octopus",
+   "category": "Cephalopods",
+   "qty": 39,
+   "kg_per_unit": 0.5,
+   "rate": "610.00"
+  },
+  {
+   "sku": "RE-8474",
+   "name": "Fish tikka, marinated",
+   "category": "Ready to cook",
+   "qty": 5,
+   "kg_per_unit": 0.5,
+   "rate": "410.00"
+  },
+  {
+   "sku": "FI-8767",
+   "name": "Basa fillets",
+   "category": "Fish",
+   "qty": 5,
+   "kg_per_unit": 1,
+   "rate": "310.00"
+  },
+  {
+   "sku": "FI-6072",
+   "name": "Tuna loin",
+   "category": "Fish",
+   "qty": 37,
+   "kg_per_unit": 1,
+   "rate": "720.00"
+  },
+  {
+   "sku": "RE-7320",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 23,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "FI-6823",
+   "name": "Salmon portions",
+   "category": "Fish",
+   "qty": 11,
+   "kg_per_unit": 0.5,
+   "rate": "1450.00"
+  },
+  {
+   "sku": "FI-1965",
+   "name": "Salmon portions",
+   "category": "Fish",
+   "qty": 14,
+   "kg_per_unit": 0.5,
+   "rate": "1450.00"
+  },
+  {
+   "sku": "CE-5056",
+   "name": "Squid rings",
+   "category": "Cephalopods",
+   "qty": 26,
+   "kg_per_unit": 1,
+   "rate": "390.00"
+  },
+  {
+   "sku": "RE-2320",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 11,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "RE-5552",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 9,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "RE-5561",
+   "name": "Fish tikka, marinated",
+   "category": "Ready to cook",
+   "qty": 27,
+   "kg_per_unit": 0.5,
+   "rate": "410.00"
+  },
+  {
+   "sku": "CE-7233",
+   "name": "Cuttlefish",
+   "category": "Cephalopods",
+   "qty": 15,
+   "kg_per_unit": 1,
+   "rate": "450.00"
+  },
+  {
+   "sku": "SH-3887",
+   "name": "Prawns, medium",
+   "category": "Shellfish",
+   "qty": 10,
+   "kg_per_unit": 0.5,
+   "rate": "520.00"
+  },
+  {
+   "sku": "SH-1197",
+   "name": "Prawns, tiger",
+   "category": "Shellfish",
+   "qty": 32,
+   "kg_per_unit": 0.5,
+   "rate": "860.00"
+  },
+  {
+   "sku": "SH-5619",
+   "name": "Crab meat",
+   "category": "Shellfish",
+   "qty": 1,
+   "kg_per_unit": 0.25,
+   "rate": "690.00"
+  },
+  {
+   "sku": "SH-9758",
+   "name": "Lobster tails",
+   "category": "Shellfish",
+   "qty": 24,
+   "kg_per_unit": 0.25,
+   "rate": "2100.00"
+  },
+  {
+   "sku": "CE-9445",
+   "name": "Squid rings",
+   "category": "Cephalopods",
+   "qty": 40,
+   "kg_per_unit": 1,
+   "rate": "390.00"
+  },
+  {
+   "sku": "FI-7428",
+   "name": "Salmon portions",
+   "category": "Fish",
+   "qty": 26,
+   "kg_per_unit": 0.5,
+   "rate": "1450.00"
+  },
+  {
+   "sku": "RE-2696",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 31,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "RE-4122",
+   "name": "Fish fingers",
+   "category": "Ready to cook",
+   "qty": 5,
+   "kg_per_unit": 0.4,
+   "rate": "180.00"
+  },
+  {
+   "sku": "SH-3659",
+   "name": "Lobster tails",
+   "category": "Shellfish",
+   "qty": 8,
+   "kg_per_unit": 0.25,
+   "rate": "2100.00"
+  },
+  {
+   "sku": "CE-1861",
+   "name": "Cuttlefish",
+   "category": "Cephalopods",
+   "qty": 7,
+   "kg_per_unit": 1,
+   "rate": "450.00"
+  },
+  {
+   "sku": "FI-3478",
+   "name": "Mackerel, cleaned",
+   "category": "Fish",
+   "qty": 35,
+   "kg_per_unit": 1,
+   "rate": "260.00"
+  },
+  {
+   "sku": "FI-1417",
+   "name": "Basa fillets",
+   "category": "Fish",
+   "qty": 5,
+   "kg_per_unit": 1,
+   "rate": "310.00"
+  },
+  {
+   "sku": "SH-7164",
+   "name": "Mussels",
+   "category": "Shellfish",
+   "qty": 10,
+   "kg_per_unit": 1,
+   "rate": "240.00"
+  },
+  {
+   "sku": "CE-6966",
+   "name": "Baby octopus",
+   "category": "Cephalopods",
+   "qty": 31,
+   "kg_per_unit": 0.5,
+   "rate": "610.00"
+  },
+  {
+   "sku": "FI-8996",
+   "name": "Seer fish steaks",
+   "category": "Fish",
+   "qty": 30,
+   "kg_per_unit": 1,
+   "rate": "880.00"
+  },
+  {
+   "sku": "RE-6109",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 6,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "SH-6613",
+   "name": "Prawns, medium",
+   "category": "Shellfish",
+   "qty": 17,
+   "kg_per_unit": 0.5,
+   "rate": "520.00"
+  },
+  {
+   "sku": "RE-3645",
+   "name": "Fish tikka, marinated",
+   "category": "Ready to cook",
+   "qty": 34,
+   "kg_per_unit": 0.5,
+   "rate": "410.00"
+  },
+  {
+   "sku": "FI-9654",
+   "name": "Pomfret, whole",
+   "category": "Fish",
+   "qty": 24,
+   "kg_per_unit": 1,
+   "rate": "640.00"
+  },
+  {
+   "sku": "SH-1443",
+   "name": "Mussels",
+   "category": "Shellfish",
+   "qty": 34,
+   "kg_per_unit": 1,
+   "rate": "240.00"
+  },
+  {
+   "sku": "CE-2491",
+   "name": "Cuttlefish",
+   "category": "Cephalopods",
+   "qty": 17,
+   "kg_per_unit": 1,
+   "rate": "450.00"
+  },
+  {
+   "sku": "CE-6827",
+   "name": "Squid rings",
+   "category": "Cephalopods",
+   "qty": 15,
+   "kg_per_unit": 1,
+   "rate": "390.00"
+  },
+  {
+   "sku": "CE-4654",
+   "name": "Cuttlefish",
+   "category": "Cephalopods",
+   "qty": 40,
+   "kg_per_unit": 1,
+   "rate": "450.00"
+  },
+  {
+   "sku": "SH-7564",
+   "name": "Prawns, tiger",
+   "category": "Shellfish",
+   "qty": 15,
+   "kg_per_unit": 0.5,
+   "rate": "860.00"
+  },
+  {
+   "sku": "SH-9073",
+   "name": "Mussels",
+   "category": "Shellfish",
+   "qty": 23,
+   "kg_per_unit": 1,
+   "rate": "240.00"
+  },
+  {
+   "sku": "FI-5577",
+   "name": "Seer fish steaks",
+   "category": "Fish",
+   "qty": 31,
+   "kg_per_unit": 1,
+   "rate": "880.00"
+  },
+  {
+   "sku": "CE-6640",
+   "name": "Squid rings",
+   "category": "Cephalopods",
+   "qty": 29,
+   "kg_per_unit": 1,
+   "rate": "390.00"
+  },
+  {
+   "sku": "CE-2319",
+   "name": "Baby octopus",
+   "category": "Cephalopods",
+   "qty": 15,
+   "kg_per_unit": 0.5,
+   "rate": "610.00"
+  },
+  {
+   "sku": "FI-8701",
+   "name": "Pomfret, whole",
+   "category": "Fish",
+   "qty": 13,
+   "kg_per_unit": 1,
+   "rate": "640.00"
+  },
+  {
+   "sku": "CE-8907",
+   "name": "Squid rings",
+   "category": "Cephalopods",
+   "qty": 40,
+   "kg_per_unit": 1,
+   "rate": "390.00"
+  },
+  {
+   "sku": "FI-6636",
+   "name": "Salmon portions",
+   "category": "Fish",
+   "qty": 6,
+   "kg_per_unit": 0.5,
+   "rate": "1450.00"
+  },
+  {
+   "sku": "FI-4265",
+   "name": "Salmon portions",
+   "category": "Fish",
+   "qty": 31,
+   "kg_per_unit": 0.5,
+   "rate": "1450.00"
+  },
+  {
+   "sku": "SH-6447",
+   "name": "Lobster tails",
+   "category": "Shellfish",
+   "qty": 6,
+   "kg_per_unit": 0.25,
+   "rate": "2100.00"
+  },
+  {
+   "sku": "RE-7576",
+   "name": "Prawn tempura",
+   "category": "Ready to cook",
+   "qty": 6,
+   "kg_per_unit": 0.3,
+   "rate": "320.00"
+  },
+  {
+   "sku": "SH-3081",
+   "name": "Prawns, tiger",
+   "category": "Shellfish",
+   "qty": 2,
+   "kg_per_unit": 0.5,
+   "rate": "860.00"
+  },
+  {
+   "sku": "SH-8624",
+   "name": "Mussels",
+   "category": "Shellfish",
+   "qty": 10,
+   "kg_per_unit": 1,
+   "rate": "240.00"
+  },
+  {
+   "sku": "RE-6741",
+   "name": "Fish tikka, marinated",
+   "category": "Ready to cook",
+   "qty": 10,
+   "kg_per_unit": 0.5,
+   "rate": "410.00"
+  },
+  {
+   "sku": "SH-1233",
+   "name": "Prawns, medium",
+   "category": "Shellfish",
+   "qty": 7,
+   "kg_per_unit": 0.5,
+   "rate": "520.00"
+  },
+  {
+   "sku": "SH-4191",
+   "name": "Lobster tails",
+   "category": "Shellfish",
+   "qty": 14,
+   "kg_per_unit": 0.25,
+   "rate": "2100.00"
+  },
+  {
+   "sku": "FI-4486",
+   "name": "Basa fillets",
+   "category": "Fish",
+   "qty": 19,
+   "kg_per_unit": 1,
+   "rate": "310.00"
+  },
+  {
+   "sku": "SH-6341",
+   "name": "Mussels",
+   "category": "Shellfish",
+   "qty": 17,
+   "kg_per_unit": 1,
+   "rate": "240.00"
+  },
+  {
+   "sku": "RE-1997",
+   "name": "Fish fingers",
+   "category": "Ready to cook",
+   "qty": 23,
+   "kg_per_unit": 0.4,
+   "rate": "180.00"
+  },
+  {
+   "sku": "RE-9466",
+   "name": "Fish tikka, marinated",
+   "category": "Ready to cook",
+   "qty": 27,
+   "kg_per_unit": 0.5,
+   "rate": "410.00"
+  },
+  {
+   "sku": "SH-3487",
+   "name": "Mussels",
+   "category": "Shellfish",
+   "qty": 34,
+   "kg_per_unit": 1,
+   "rate": "240.00"
+  },
+  {
+   "sku": "FI-4000",
+   "name": "Salmon portions",
+   "category": "Fish",
+   "qty": 39,
+   "kg_per_unit": 0.5,
+   "rate": "1450.00"
+  },
+  {
+   "sku": "FI-3823",
+   "name": "Pomfret, whole",
+   "category": "Fish",
+   "qty": 10,
+   "kg_per_unit": 1,
+   "rate": "640.00"
+  },
+  {
+   "sku": "RE-2971",
+   "name": "Fish tikka, marinated",
+   "category": "Ready to cook",
+   "qty": 36,
+   "kg_per_unit": 0.5,
+   "rate": "410.00"
+  },
+  {
+   "sku": "FI-9492",
+   "name": "Basa fillets",
+   "category": "Fish",
+   "qty": 34,
+   "kg_per_unit": 1,
+   "rate": "310.00"
+  },
+  {
+   "sku": "RE-1930",
+   "name": "Fish fingers",
+   "category": "Ready to cook",
+   "qty": 16,
+   "kg_per_unit": 0.4,
+   "rate": "180.00"
+  }
+ ]
+}

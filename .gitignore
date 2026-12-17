@@ -2,3 +2,4 @@ target/
 pdfium/
 *.png
 !docs/*.png
+!templates/**/*.png

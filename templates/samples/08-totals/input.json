@@ -1,0 +1,38 @@
+{
+ "order": {
+  "number": "SO-88214",
+  "discount_pct": 2.5
+ },
+ "lines": [
+  {
+   "name": "Seer fish steaks",
+   "qty": 12,
+   "rate": "880.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Prawn tempura",
+   "qty": 15,
+   "rate": "320.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Fish tikka, marinated",
+   "qty": 10,
+   "rate": "410.50",
+   "gst_pct": 12
+  },
+  {
+   "name": "Insulated box",
+   "qty": 4,
+   "rate": "145.00",
+   "gst_pct": 18
+  },
+  {
+   "name": "Squid rings",
+   "qty": 20,
+   "rate": "390.00",
+   "gst_pct": 5
+  }
+ ]
+}

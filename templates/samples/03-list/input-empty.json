@@ -1,0 +1,15 @@
+{
+  "shipment": {
+    "packer": "Ravi",
+    "notes": []
+  },
+  "steps": [],
+  "zones": [],
+  "checks": [
+    {
+      "name": "Seals",
+      "by": "Ravi",
+      "done": false
+    }
+  ]
+}

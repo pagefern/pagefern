@@ -1,0 +1,62 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Text fields",
+  "description": "Single-line fields: plain values, formatted dates and numbers, defaults for missing data, and what happens when a value is too long for its box.",
+  "locale": "en-IN",
+  "timezone": "Asia/Kolkata",
+  "currency": "INR",
+  "styles": {
+    "base": { "font": "Sans", "size": 10, "color": "#1f2328", "line_height": 1.35 },
+    "label": { "size": 7.5, "color": "#6b7280", "transform": "upper", "letter_spacing": 0.4 },
+    "value": { "size": 11 },
+    "title": { "size": 22, "weight": "bold" }
+  },
+  "data": { "samples": { "default": "input.json" } },
+  "page": { "size": "A5", "orientation": "landscape", "margin": "14mm" },
+  "body": [
+    { "type": "text", "text": "Invoice {{ invoice.number }}", "style": "title", "margin": [0, 0, 12, 0] },
+    {
+      "type": "row", "gap": 18,
+      "columns": [
+        { "width": "1fr", "blocks": [
+          { "type": "text", "text": "Issued", "style": "label" },
+          { "type": "text", "text": "{{ invoice.date | date('d MMM yyyy') }}", "style": "value" }
+        ]},
+        { "width": "1fr", "blocks": [
+          { "type": "text", "text": "Due", "style": "label" },
+          { "type": "text", "text": "{{ add_days(invoice.date, invoice.terms_days) | date('EEE, d MMM yyyy') }}", "style": "value" }
+        ]},
+        { "width": "1fr", "blocks": [
+          { "type": "text", "text": "PO number", "style": "label" },
+          { "type": "text", "text": "{{ invoice.po_number | default('Not given') }}", "style": "value" }
+        ]},
+        { "width": "1fr", "blocks": [
+          { "type": "text", "text": "Amount due", "style": "label" },
+          { "type": "text", "text": "{{ invoice.amount_due | currency }}", "style": ["value", { "weight": "bold", "tabular_numbers": true }] }
+        ]}
+      ]
+    },
+    { "type": "spacer", "height": 14 },
+    { "type": "text", "text": "Bill to", "style": "label" },
+    {
+      "type": "text", "label": "Customer name (shrinks to fit one line)",
+      "text": "{{ customer.name }}", "style": ["value", { "size": 14, "weight": "bold" }],
+      "width": 260, "overflow": "shrink", "min_size": 8, "border": { "width": 0.5, "color": "#d0d7de", "style": "dashed" }, "padding": 3
+    },
+    {
+      "type": "text", "label": "Address line (cut with an ellipsis)",
+      "text": "{{ customer.address | join(', ') }}", "width": 260, "overflow": "ellipsis",
+      "border": { "width": 0.5, "color": "#d0d7de", "style": "dashed" }, "padding": 3, "margin": [4, 0, 0, 0]
+    },
+    {
+      "type": "text", "label": "GSTIN (only when there is one)",
+      "when": "customer.gstin != null",
+      "text": "GSTIN {{ customer.gstin | upper }}", "margin": [4, 0, 0, 0]
+    },
+    {
+      "type": "text", "label": "Email as a link",
+      "text": "{{ customer.email }}", "link": "mailto:{{ customer.email }}", "style": { "color": "#0969da", "underline": true }, "margin": [4, 0, 0, 0]
+    }
+  ]
+}

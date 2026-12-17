@@ -1,0 +1,18 @@
+[package]
+name = "pe-pdfwrite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Pagefern templates: writes a laid-out document as a PDF, the same bytes every time."
+
+[dependencies]
+pe-layout = { path = "../pe-layout" }
+pe-text = { path = "../pe-text" }
+lopdf.workspace = true
+
+[dev-dependencies]
+pe-template = { path = "../pe-template" }
+serde_json.workspace = true

@@ -1,0 +1,25 @@
+{
+  "input.json": {
+    "intra_state": true,
+    "lines": 42,
+    "taxable": "332412.50",
+    "cgst": "12799.93",
+    "sgst": "12799.93",
+    "igst": "0",
+    "before_round": "358012.36",
+    "grand_total": "358012",
+    "round_off": "-0.36"
+  },
+  "input-short.json": {
+    "intra_state": false,
+    "lines": 4,
+    "taxable": "42500.00",
+    "cgst": "0",
+    "sgst": "0",
+    "igst": "2125.00",
+    "before_round": "44625.00",
+    "grand_total": "44625",
+    "round_off": "0.00",
+    "balance": "0.00"
+  }
+}

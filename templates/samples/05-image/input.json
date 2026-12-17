@@ -1,0 +1,38 @@
+{
+ "company": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "logo": "assets/logo.png"
+ },
+ "signed_by": {
+  "name": "Priya Menon",
+  "title": "Accounts manager",
+  "signature": "assets/signature.png"
+ },
+ "products": [
+  {
+   "name": "Seer fish steaks",
+   "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAABZUlEQVR4nNWZO1bEQAwEje9/M2IOwEWmSODBsvba85HU7Xyeq8JSv71/fLbGxLdNvZ5+vlvTt8Ze+fvJ5w0YF5CgZ1RAhZ4hASF6+gW06OkUkKOnR0CRntsCovTcE9Cl54aAND1XAur0vBQwoOdcwIOeEwEbeo4EnOh5EjCj51HAj54/Apb0/Ai40gO7NT1suzV9m2hiFOipjPpF55yiqF93jKqI+qWntPSoX30IzI36gDNmYtTHHGGzoj7shJwS9ZEH8PioDz7fB0d9/PgQGfUp00lY1GcNPzFRnzhbBUR97ui2OurTJ8OlUV8xeK6L+qK5dlHU143NK6K+dCqfjvrqoX8u6qvpmYp6AXrGo16DnsGol6FnJOqV6OmOejF6+qJej56OqJek527Uq9JzK+qF6bmOem16LqJenp5XUe9Az2nUm9BzHPU+9BxEvRU9/6PejZ6HqDek5zfqPen5jnpbeti+AIL/D4R45E+NAAAAAElFTkSuQmCC",
+   "note": "Photo sent inline as a data: URI"
+  },
+  {
+   "name": "Prawns, tiger",
+   "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAABaklEQVR4nNXaS46FIBhE4dPufyW9od6N1QMf8aog3tF/ZoQY85kIVFL8zH+/mWcSErIOchgv8zmMW89skx/zGXhm8P3XZ0gmtT6ZJ7WeZFLrlw8Q69l/Ial+/YW8epJJrc9xDRj1HLZRpZ5tG7Xq9w+w6pcPEOvJPKn1Oa4Bo57HLFRcTz8L1dfTyUIKPa0sZNFzm4VE+lyzkEvPKQvp9JzOAZ2e4zlg1LOvAal+XQNePds2atXnlIV0ek7ngE7/cQ4Y9ezngFTPFuasepJJrc9IFqqs5zELFdfTz0L19XSykEJPKwtZ9NxmIZE+1yzk0vNdP1BHzxf9QCk9b/uBanpe9QMF9Yz3AzX1DPYDZfUZ6Qcq6/nirkQpPW/vSlTT8+quREE943clauoZvCtRVp+RLFRZz2MWKq6nn4Xq6+lkIYWeVhay6LnNQiJ9rlnIpafbDwj0tPsBh55GP6DRc9cPmPRc+gGZnuQfLXJmYzCk0BkAAAAASUVORK5CYII=",
+   "note": "Photo sent inline as a data: URI"
+  },
+  {
+   "name": "Squid rings",
+   "photo": "assets/logo.png",
+   "note": "Photo from the template bundle"
+  },
+  {
+   "name": "Lobster tails",
+   "photo": "https://images.example.com/sku/LT-2210.jpg",
+   "note": "A URL: fetched only with --allow-net images.example.com, otherwise the placeholder shows"
+  },
+  {
+   "name": "Crab meat",
+   "photo": null,
+   "note": "No photo: the block is hidden"
+  }
+ ]
+}

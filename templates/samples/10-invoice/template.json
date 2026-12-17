@@ -1,0 +1,250 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "GST tax invoice",
+  "description": "A full tax invoice: seller and buyer blocks, a line-item table that runs over several pages with its header repeated and totals carried forward, CGST and SGST or IGST by place of supply, a tax summary by HSN code, totals held at the bottom of the last page, amount in words, bank details and a UPI QR code, terms, signature, Page X of Y, and a PAID stamp when paid.",
+  "locale": "en-IN",
+  "timezone": "Asia/Kolkata",
+  "currency": "INR",
+  "fallback_fonts": ["Noto Sans Devanagari"],
+  "options": {
+    "rounding": "half_up",
+    "missing": "error",
+    "pdf": { "title": "Tax invoice {{ invoice.number }}", "author": "{{ seller.name }}", "subject": "Invoice for {{ buyer.name }}", "standard": "pdf-a-2b" }
+  },
+  "styles": {
+    "base": { "font": "Sans", "size": 8.5, "color": "#1f2328", "line_height": 1.35 },
+    "small": { "size": 7, "color": "#57606a" },
+    "label": { "size": 6.5, "color": "#6b7280", "transform": "upper", "letter_spacing": 0.3 },
+    "strong": { "weight": "bold" },
+    "title": { "size": 18, "weight": "bold", "color": "#0e7490" },
+    "seller": { "size": 12, "weight": "bold" },
+    "th": { "size": 7, "weight": "bold", "color": "#ffffff" },
+    "num": { "align": "right", "tabular_numbers": true },
+    "carry": { "italic": true, "color": "#57606a" },
+    "grand": { "size": 11, "weight": "bold", "color": "#0e7490" }
+  },
+  "data": {
+    "samples": { "three_pages": "input.json", "one_page_paid": "input-short.json" },
+    "schema": {
+      "type": "object",
+      "required": ["invoice", "seller", "buyer", "place_of_supply", "lines"],
+      "properties": {
+        "invoice": { "type": "object", "required": ["number", "date", "due_date"], "properties": {
+          "number": { "type": "string" }, "date": { "type": "string", "format": "date" }, "due_date": { "type": "string", "format": "date" },
+          "status": { "enum": ["issued", "paid", "cancelled"] }, "copy": { "type": "string" } } },
+        "lines": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["name", "hsn", "qty", "unit", "rate", "gst_pct"], "properties": {
+          "qty": { "type": "number", "exclusiveMinimum": 0 }, "rate": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]{1,2})?$" },
+          "gst_pct": { "enum": [0, 5, 12, 18, 28] }, "discount_pct": { "type": "number", "minimum": 0, "maximum": 100 } } } }
+      }
+    }
+  },
+  "vars": {
+    "intra_state": "seller.state_code == place_of_supply.state_code",
+    "has_discount": "any(lines, (@.discount_pct ?? 0) > 0)",
+    "taxable": "sum(lines, @.taxable)",
+    "cgst": "sum(lines, @.cgst)",
+    "sgst": "sum(lines, @.sgst)",
+    "igst": "sum(lines, @.igst)",
+    "before_round": "$taxable + $cgst + $sgst + $igst",
+    "grand_total": "round($before_round, 0)",
+    "round_off": "$grand_total - $before_round",
+    "paid": "number(invoice.amount_paid ?? '0')",
+    "balance": "$grand_total - $paid",
+    "hsn": "group(lines, @.hsn)"
+  },
+  "derive": {
+    "lines[]": {
+      "taxable": "round(@.qty * @.rate * (1 - (@.discount_pct ?? 0) / 100), 2)",
+      "cgst": "$intra_state ? round(@.taxable * @.gst_pct / 200, 2) : 0",
+      "sgst": "$intra_state ? round(@.taxable * @.gst_pct / 200, 2) : 0",
+      "igst": "$intra_state ? 0 : round(@.taxable * @.gst_pct / 100, 2)",
+      "amount": "@.taxable + @.cgst + @.sgst + @.igst"
+    }
+  },
+  "accumulators": {
+    "taxable": { "over": "items", "value": "@.taxable" },
+    "amount": { "over": "items", "value": "@.amount" }
+  },
+  "page": {
+    "size": "A4",
+    "margin": [28, 28, 30, 28],
+    "headers": [
+      { "on": "rest", "height": 24, "gap": 8, "blocks": [
+        { "type": "row", "border": { "width": 0.6, "color": "#0e7490", "sides": "b" }, "padding": [0, 0, 4, 0], "columns": [
+          { "blocks": [ { "type": "text", "text": "{{ seller.name }} · Tax invoice {{ invoice.number }} · {{ invoice.date | date('d MMM yyyy') }}", "style": "small" } ] },
+          { "width": 130, "blocks": [ { "type": "text", "text": "{{ invoice.copy ?? 'Original for recipient' }}", "style": ["small", { "align": "right", "weight": "bold" }] } ] }
+        ]}
+      ]}
+    ],
+    "footers": [
+      { "on": "all", "height": 18, "gap": 6, "blocks": [
+        { "type": "row", "border": { "width": 0.4, "color": "#d0d7de", "sides": "t" }, "padding": [4, 0, 0, 0], "columns": [
+          { "blocks": [ { "type": "text", "text": "This is a computer-generated invoice. {{ seller.website }}", "style": "small" } ] },
+          { "width": 90, "blocks": [ { "type": "text", "text": "Page {{ $page }} of {{ $pages }}", "style": ["small", { "align": "right" }] } ] }
+        ]}
+      ]}
+    ],
+    "fixed": [
+      { "on": "first", "when": "invoice.status == 'paid'", "at": { "x": 330, "y": 150, "w": 150, "h": 56 }, "rotate": -14, "opacity": 0.8,
+        "blocks": [ { "type": "text", "text": "PAID\n{{ invoice.paid_on | date('d MMM yyyy') }}", "border": { "width": 2.5, "color": "#1a7f37", "radius": 6 }, "padding": [6, 8],
+          "style": { "size": 15, "weight": "bold", "color": "#1a7f37", "align": "center", "line_height": 1.1 }, "overflow": "shrink" } ] },
+      { "on": "all", "when": "invoice.status == 'cancelled'", "layer": "over", "at": { "x": 60, "y": 330, "w": 475, "h": 140 }, "rotate": -28, "opacity": 0.15,
+        "blocks": [ { "type": "text", "text": "CANCELLED", "style": { "size": 80, "weight": "bold", "color": "#cf222e", "align": "center" } } ] }
+    ]
+  },
+  "body": [
+    { "type": "row", "label": "Seller and title", "gap": 12, "columns": [
+      { "width": 46, "blocks": [ { "type": "image", "src": "{{ seller.logo }}", "width": 46, "height": 46, "missing": "hide", "alt": "{{ seller.name }}" } ] },
+      { "width": "1fr", "blocks": [
+        { "type": "text", "text": "{{ seller.name }}", "style": "seller" },
+        { "type": "paragraph", "text": "{{ seller.address | join(', ') }}", "style": "small" },
+        { "type": "text", "text": "GSTIN {{ seller.gstin }} · PAN {{ seller.pan }} · State {{ seller.state }} ({{ seller.state_code }})", "style": "small" }
+      ]},
+      { "width": 150, "blocks": [
+        { "type": "text", "text": "Tax invoice", "style": ["title", { "align": "right" }] },
+        { "type": "text", "text": "{{ invoice.copy ?? 'Original for recipient' }}", "style": ["small", { "align": "right", "weight": "bold" }] }
+      ]}
+    ]},
+
+    { "type": "row", "label": "Invoice details", "margin": [10, 0, 0, 0], "border": { "width": 0.6, "color": "#d0d7de", "sides": "tb" }, "padding": [6, 0], "gap": 10,
+      "columns": [
+        { "blocks": [ { "type": "text", "text": "Invoice no.", "style": "label" }, { "type": "text", "text": "{{ invoice.number }}", "style": "strong" } ] },
+        { "blocks": [ { "type": "text", "text": "Date", "style": "label" }, { "type": "text", "text": "{{ invoice.date | date('d MMM yyyy') }}" } ] },
+        { "blocks": [ { "type": "text", "text": "Due", "style": "label" }, { "type": "text", "text": "{{ invoice.due_date | date('d MMM yyyy') }}" } ] },
+        { "blocks": [ { "type": "text", "text": "Place of supply", "style": "label" }, { "type": "text", "text": "{{ place_of_supply.state }} ({{ place_of_supply.state_code }})" } ] },
+        { "blocks": [ { "type": "text", "text": "Buyer's order", "style": "label" }, { "type": "text", "text": "{{ invoice.po_number ?? '—' }}" } ] },
+        { "when": "invoice.eway_bill != null", "blocks": [ { "type": "text", "text": "E-way bill", "style": "label" }, { "type": "text", "text": "{{ invoice.eway_bill }}" } ] }
+      ]
+    },
+
+    { "type": "row", "label": "E-invoice reference", "when": "invoice.irn != null", "gap": 10, "padding": [6, 0], "border": { "width": 0.6, "color": "#d0d7de", "sides": "b" },
+      "columns": [
+        { "width": "1fr", "valign": "middle", "blocks": [
+          { "type": "text", "text": "IRN", "style": "label" },
+          { "type": "text", "text": "{{ invoice.irn }}", "style": { "font": "Mono", "size": 7 }, "overflow": "shrink", "min_size": 5 },
+          { "type": "text", "text": "Ack {{ invoice.ack_no }} · {{ invoice.ack_date | date('d MMM yyyy') }}", "style": "small" }
+        ]},
+        { "width": 62, "blocks": [ { "type": "qr", "value": "{{ invoice.signed_qr }}", "width": 62, "height": 62, "error_correction": "M", "quiet_zone": 1 } ] }
+      ]
+    },
+
+    { "type": "row", "label": "Bill to and ship to", "gap": 14, "margin": [8, 0, 10, 0], "columns": [
+      { "width": "1fr", "blocks": [
+        { "type": "text", "text": "Bill to", "style": "label" },
+        { "type": "text", "text": "{{ buyer.name }}", "style": "strong" },
+        { "type": "paragraph", "text": "{{ buyer.address | join('\n') }}" },
+        { "type": "text", "text": "GSTIN {{ buyer.gstin }}", "when": "buyer.gstin != null" }
+      ]},
+      { "width": "1fr", "blocks": [
+        { "type": "text", "text": "Ship to", "style": "label" },
+        { "type": "if", "test": "ship_to != null",
+          "then": [
+            { "type": "text", "text": "{{ ship_to.name }}", "style": "strong" },
+            { "type": "paragraph", "text": "{{ ship_to.address | join('\n') }}" }
+          ],
+          "else": [ { "type": "text", "text": "Same as bill to", "style": { "italic": true, "color": "#6b7280" } } ] }
+      ]}
+    ]},
+
+    {
+      "type": "table", "id": "items", "label": "Line items",
+      "each": "lines", "as": "l",
+      "header": { "repeat": true, "style": "th", "background": "#0e7490" },
+      "rows": { "padding": [3, 3], "stripe": "#f6f8fa", "orphans": 2, "widows": 2 },
+      "grid": "rows", "grid_line": { "width": 0.3, "color": "#d0d7de" },
+      "columns": [
+        { "header": "#", "cell": "{{ $number }}", "width": 16, "align": "right", "style": "num" },
+        { "header": "Item", "width": "1fr", "blocks": [
+          { "type": "text", "text": "{{ l.name }}", "style": "strong" },
+          { "type": "paragraph", "text": "{{ l.description }}", "when": "l.description != null", "style": "small" },
+          { "type": "text", "text": "Batch {{ l.batch }} · best before {{ l.best_before | date('d MMM yyyy') }}", "when": "l.batch != null", "style": "small" }
+        ]},
+        { "header": "HSN", "cell": "{{ l.hsn }}", "width": 40 },
+        { "header": "Qty", "cell": "{{ l.qty | number }} {{ l.unit }}", "width": 44, "align": "right", "style": "num" },
+        { "header": "Rate", "cell": "{{ l.rate | number(2) }}", "width": 48, "align": "right", "style": "num" },
+        { "header": "Disc.", "when": "$has_discount", "cell": "{{ (l.discount_pct ?? 0) > 0 ? (l.discount_pct | percent(1)) : '' }}", "width": 32, "align": "right", "style": "num" },
+        { "header": "Taxable", "cell": "{{ l.taxable | number(2) }}", "width": 58, "align": "right", "style": "num" },
+        { "header": "GST", "cell": "{{ l.gst_pct }}%", "width": 28, "align": "right", "style": "num" },
+        { "header": "Amount", "cell": "{{ l.amount | number(2) }}", "width": 62, "align": "right", "style": ["num", "strong"] }
+      ],
+      "continued": {
+        "foot": ["", "Carried forward", "", "", "", "", "{{ $acc.taxable.to_date | number(2) }}", "", "{{ $acc.amount.to_date | number(2) }}"],
+        "head": ["", "Brought forward", "", "", "", "", "{{ $acc.taxable.before | number(2) }}", "", "{{ $acc.amount.before | number(2) }}"],
+        "style": "carry"
+      },
+      "footer": {
+        "rows": [ ["", "Total ({{ count(lines) }} items)", "", "", "", "", "{{ $taxable | number(2) }}", "", "{{ $taxable + $cgst + $sgst + $igst | number(2) }}"] ],
+        "style": "strong",
+        "keep_with_rows": 3
+      }
+    },
+
+    { "type": "text", "text": "Tax summary by HSN", "style": "strong", "margin": [10, 0, 3, 0], "keep_with_next": true, "needs": 90 },
+    {
+      "type": "table", "id": "hsn_summary", "label": "Tax by HSN, CGST and SGST or IGST",
+      "each": "$hsn", "as": "g", "sort_by": "g.key",
+      "header": { "repeat": true, "style": ["th", { "color": "#1f2328" }], "background": "#eaeef2" },
+      "rows": { "padding": [2, 3] }, "grid": "all", "grid_line": { "width": 0.3, "color": "#d0d7de" },
+      "columns": [
+        { "header": "HSN", "cell": "{{ g.key }}", "width": 50 },
+        { "header": "Taxable value", "cell": "{{ sum(g.items, @.taxable) | number(2) }}", "width": "1fr", "align": "right", "style": "num" },
+        { "header": "Rate", "cell": "{{ first(g.items).gst_pct }}%", "width": 36, "align": "right", "style": "num" },
+        { "header": "CGST", "when": "$intra_state", "cell": "{{ sum(g.items, @.cgst) | number(2) }}", "width": 70, "align": "right", "style": "num" },
+        { "header": "SGST", "when": "$intra_state", "cell": "{{ sum(g.items, @.sgst) | number(2) }}", "width": 70, "align": "right", "style": "num" },
+        { "header": "IGST", "when": "!$intra_state", "cell": "{{ sum(g.items, @.igst) | number(2) }}", "width": 80, "align": "right", "style": "num" },
+        { "header": "Total tax", "cell": "{{ sum(g.items, @.cgst + @.sgst + @.igst) | number(2) }}", "width": 70, "align": "right", "style": "num" }
+      ]
+    },
+
+    { "type": "group", "id": "totals", "label": "Totals, payment and signature (bottom of the last page)", "anchor": "bottom", "keep_together": true, "margin": [12, 0, 0, 0],
+      "blocks": [
+        { "type": "row", "gap": 14, "columns": [
+          { "width": "1fr", "blocks": [
+            { "type": "text", "text": "Amount in words", "style": "label" },
+            { "type": "paragraph", "text": "{{ $grand_total | words }}", "style": { "italic": true }, "margin": [0, 0, 8, 0] },
+            { "type": "row", "gap": 10, "columns": [
+              { "width": "1fr", "blocks": [
+                { "type": "text", "text": "Bank details", "style": "label" },
+                { "type": "text", "text": "{{ payment.bank }} · {{ payment.branch }}" },
+                { "type": "text", "text": "A/c {{ payment.account }} · IFSC {{ payment.ifsc }}" },
+                { "type": "text", "text": "UPI {{ payment.upi_id }}", "when": "payment.upi_id != null" }
+              ]},
+              { "width": 64, "when": "payment.upi_id != null && $balance > 0", "blocks": [
+                { "type": "qr", "label": "UPI payment QR for the balance",
+                  "value": "upi://pay?pa={{ payment.upi_id }}&pn={{ seller.name | url }}&am={{ $balance | number(2, grouping: false) }}&cu=INR&tn={{ invoice.number | url }}",
+                  "width": 64, "height": 64, "quiet_zone": 1 },
+                { "type": "text", "text": "Scan to pay", "style": ["small", { "align": "center" }] }
+              ]}
+            ]}
+          ]},
+          { "width": 200, "blocks": [
+            { "type": "summary", "label_width": "1fr", "value_width": 86, "lines": [
+              { "label": "Taxable value", "value": "{{ $taxable | currency }}" },
+              { "label": "CGST", "value": "{{ $cgst | currency }}", "when": "$intra_state" },
+              { "label": "SGST", "value": "{{ $sgst | currency }}", "when": "$intra_state" },
+              { "label": "IGST", "value": "{{ $igst | currency }}", "when": "!$intra_state" },
+              { "label": "Round off", "value": "{{ $round_off | currency }}", "when": "$round_off != 0", "style": "small" },
+              { "label": "Invoice total", "value": "{{ $grand_total | currency }}", "style": "grand", "rule_above": true },
+              { "label": "Paid", "value": "−{{ $paid | currency }}", "when": "$paid > 0" },
+              { "label": "Balance due", "value": "{{ $balance | currency }}", "style": "strong", "when": "$paid > 0" }
+            ]}
+          ]}
+        ]},
+        { "type": "rule", "line": { "width": 0.4, "color": "#d0d7de" }, "margin": [8, 0] },
+        { "type": "row", "gap": 14, "columns": [
+          { "width": "1fr", "blocks": [
+            { "type": "text", "text": "Terms", "style": "label" },
+            { "type": "list", "each": "terms", "marker": "number", "text": "{{ @ }}", "style": "small", "gap": 1 },
+            { "type": "paragraph", "when": "notes != null", "text": "{{ notes }}", "markup": "inline", "style": "small", "margin": [4, 0, 0, 0] }
+          ]},
+          { "width": 170, "valign": "bottom", "blocks": [
+            { "type": "text", "text": "For {{ seller.name }}", "style": ["small", { "align": "right" }] },
+            { "type": "image", "src": "{{ signatory.signature }}", "height": 36, "fit": "contain", "position": "right", "missing": "hide" },
+            { "type": "text", "text": "{{ signatory.name }}, authorised signatory", "style": ["small", { "align": "right" }] }
+          ]}
+        ]}
+      ]
+    }
+  ]
+}

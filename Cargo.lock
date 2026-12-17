@@ -4054,6 +4054,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pe-layout"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "pe-template",
+ "pe-text",
+ "qrcode",
+ "rust_decimal",
+ "serde_json",
+]
+
+[[package]]
 name = "pe-ocr"
 version = "0.4.0"
 dependencies = [
@@ -4061,6 +4073,17 @@ dependencies = [
  "pe-render",
  "pure-onnx-ocr",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "pe-pdfwrite"
+version = "0.4.0"
+dependencies = [
+ "lopdf",
+ "pe-layout",
+ "pe-template",
+ "pe-text",
+ "serde_json",
 ]
 
 [[package]]
@@ -4112,6 +4135,25 @@ dependencies = [
  "spki",
  "thiserror 2.0.21",
  "x509-cert",
+]
+
+[[package]]
+name = "pe-template"
+version = "0.4.0"
+dependencies = [
+ "regex",
+ "rust_decimal",
+ "serde_json",
+]
+
+[[package]]
+name = "pe-text"
+version = "0.4.0"
+dependencies = [
+ "harfrust",
+ "ttf-parser",
+ "unicode-bidi",
+ "unicode-linebreak",
 ]
 
 [[package]]
@@ -4520,6 +4562,12 @@ checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
 dependencies = [
  "bytemuck",
 ]
+
+[[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quick-error"
@@ -4955,6 +5003,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rust_decimal"
+version = "1.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7653272e75dcac41dc199fbea6f5797633994fafd339943c06c9af16bf29cd3a"
+dependencies = [
+ "arrayvec",
+ "borsh",
+ "bytes",
+ "num-traits",
+ "rand 0.8.8",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5235,6 +5300,8 @@ version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash 0.2.0",
+ "indexmap",
  "itoa",
  "memchr",
  "serde",
@@ -6084,6 +6151,12 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-linebreak"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b09c83c3c29d37506a3e260c08c03743a6bb66a9cd432c6934ab501a190571f"
 
 [[package]]
 name = "unicode-normalization"

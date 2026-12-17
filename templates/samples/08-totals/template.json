@@ -1,0 +1,248 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Totals",
+  "description": "Totals worked out in the template with exact decimals: line amounts, discount, tax summed per rate, round-off to the rupee, amount in words, and the totals box held at the bottom of the last page.",
+  "locale": "en-IN",
+  "currency": "INR",
+  "options": {
+    "rounding": "half_up"
+  },
+  "styles": {
+    "base": {
+      "font": "Sans",
+      "size": 9.5,
+      "color": "#1f2328",
+      "line_height": 1.35
+    },
+    "h1": {
+      "size": 18,
+      "weight": "bold"
+    },
+    "num": {
+      "align": "right",
+      "tabular_numbers": true
+    },
+    "grand": {
+      "size": 12,
+      "weight": "bold"
+    },
+    "muted": {
+      "color": "#6b7280"
+    }
+  },
+  "data": {
+    "samples": {
+      "default": "input.json"
+    }
+  },
+  "vars": {
+    "subtotal": "sum(lines, round(@.qty * @.rate, 2))",
+    "discount": "round($subtotal * order.discount_pct / 100, 2)",
+    "taxable": "$subtotal - $discount",
+    "tax_groups": "group(lines, @.gst_pct)",
+    "tax": "sum($tax_groups, round(sum(@.items, @.qty * @.rate) * (1 - order.discount_pct / 100) * @.key / 100, 2))",
+    "before_round": "$taxable + $tax",
+    "grand_total": "round($before_round, 0)",
+    "round_off": "$grand_total - $before_round"
+  },
+  "page": {
+    "size": "A5",
+    "margin": "14mm"
+  },
+  "body": [
+    {
+      "type": "text",
+      "text": "Order {{ order.number }}",
+      "style": "h1",
+      "margin": [
+        0,
+        0,
+        8,
+        0
+      ]
+    },
+    {
+      "type": "table",
+      "each": "lines",
+      "as": "l",
+      "header": {
+        "style": {
+          "weight": "bold"
+        },
+        "background": "#eaeef2"
+      },
+      "rows": {
+        "padding": [
+          3,
+          4
+        ]
+      },
+      "columns": [
+        {
+          "header": "Item",
+          "cell": "{{ l.name }}",
+          "width": "1fr"
+        },
+        {
+          "header": "Qty",
+          "cell": "{{ l.qty }}",
+          "width": 34,
+          "style": "num",
+          "align": "right"
+        },
+        {
+          "header": "Rate",
+          "cell": "{{ l.rate | number(2) }}",
+          "width": 54,
+          "style": "num",
+          "align": "right"
+        },
+        {
+          "header": "GST",
+          "cell": "{{ l.gst_pct }}%",
+          "width": 34,
+          "style": "num",
+          "align": "right"
+        },
+        {
+          "header": "Amount",
+          "cell": "{{ round(l.qty * l.rate, 2) | currency }}",
+          "width": 74,
+          "style": "num",
+          "align": "right"
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "label": "Totals box, at the bottom of the last page",
+      "anchor": "bottom",
+      "keep_together": true,
+      "margin": [
+        12,
+        0,
+        0,
+        0
+      ],
+      "blocks": [
+        {
+          "type": "row",
+          "gap": 16,
+          "columns": [
+            {
+              "width": "1fr",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Tax by rate",
+                  "style": {
+                    "weight": "bold"
+                  },
+                  "margin": [
+                    0,
+                    0,
+                    3,
+                    0
+                  ]
+                },
+                {
+                  "type": "table",
+                  "each": "$tax_groups",
+                  "as": "g",
+                  "sort_by": "g.key",
+                  "grid": "rows",
+                  "header": {
+                    "style": {
+                      "size": 8,
+                      "weight": "bold"
+                    }
+                  },
+                  "rows": {
+                    "padding": [
+                      1,
+                      2
+                    ]
+                  },
+                  "columns": [
+                    {
+                      "header": "Rate",
+                      "cell": "{{ g.key }}%",
+                      "width": 36
+                    },
+                    {
+                      "header": "Taxable",
+                      "cell": "{{ sum(g.items, @.qty * @.rate) * (1 - order.discount_pct / 100) | number(2) }}",
+                      "align": "right",
+                      "style": "num"
+                    },
+                    {
+                      "header": "Tax",
+                      "cell": "{{ round(sum(g.items, @.qty * @.rate) * (1 - order.discount_pct / 100) * g.key / 100, 2) | number(2) }}",
+                      "align": "right",
+                      "style": "num"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "width": 190,
+              "blocks": [
+                {
+                  "type": "summary",
+                  "label_width": "1fr",
+                  "value_width": 84,
+                  "lines": [
+                    {
+                      "label": "Subtotal",
+                      "value": "{{ $subtotal | currency }}"
+                    },
+                    {
+                      "label": "Discount {{ order.discount_pct }}%",
+                      "value": "−{{ $discount | currency }}",
+                      "when": "order.discount_pct > 0"
+                    },
+                    {
+                      "label": "Taxable value",
+                      "value": "{{ $taxable | currency }}"
+                    },
+                    {
+                      "label": "GST",
+                      "value": "{{ $tax | currency }}"
+                    },
+                    {
+                      "label": "Round off",
+                      "value": "{{ $round_off | currency }}",
+                      "when": "$round_off != 0",
+                      "style": "muted"
+                    },
+                    {
+                      "label": "Total",
+                      "value": "{{ $grand_total | currency }}",
+                      "style": "grand",
+                      "rule_above": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Amount in words: {{ $grand_total | words }}",
+          "style": {
+            "italic": true
+          },
+          "margin": [
+            8,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}

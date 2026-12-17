@@ -1,0 +1,15 @@
+{
+  "invoice": {
+    "number": "INV-2026-00418",
+    "date": "2026-12-16",
+    "terms_days": 30,
+    "po_number": null,
+    "amount_due": "184250.50"
+  },
+  "customer": {
+    "name": "Konkan Coast Hospitality and Restaurants Private Limited",
+    "address": ["Plot 14, Sector 19D", "Vashi", "Navi Mumbai", "Maharashtra 400703", "India"],
+    "gstin": "27aabck1234m1z5",
+    "email": "accounts@konkancoast.example"
+  }
+}

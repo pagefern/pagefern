@@ -1,0 +1,19 @@
+[package]
+name = "pe-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Pagefern templates: lays out a template and its data on pages (boxes, tables, page breaks, headers and footers)."
+
+[dependencies]
+pe-template = { path = "../pe-template" }
+pe-text = { path = "../pe-text" }
+rust_decimal.workspace = true
+image.workspace = true
+qrcode.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

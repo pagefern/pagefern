@@ -1,0 +1,378 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Headers, footers and letterhead",
+  "description": "A letterhead PDF under every page, a large header on page 1 and a slim one after, Page X of Y in the footer, a taller footer with a reply slip on the last page only, and a watermark fixed on every page.",
+  "locale": "en-IN",
+  "timezone": "Asia/Kolkata",
+  "styles": {
+    "base": {
+      "font": "Sans",
+      "size": 9.5,
+      "color": "#1f2328",
+      "line_height": 1.45
+    },
+    "small": {
+      "size": 7.5,
+      "color": "#6b7280"
+    },
+    "h1": {
+      "size": 20,
+      "weight": "bold"
+    }
+  },
+  "data": {
+    "samples": {
+      "default": "input.json",
+      "one_page": "input-short.json"
+    }
+  },
+  "page": {
+    "size": "A4",
+    "margin": [
+      40,
+      40,
+      54,
+      40
+    ],
+    "background": {
+      "pdf": "assets/letterhead.pdf",
+      "page": 1,
+      "on": "all"
+    },
+    "headers": [
+      {
+        "on": "first",
+        "height": 74,
+        "gap": 10,
+        "blocks": [
+          {
+            "type": "row",
+            "gap": 12,
+            "columns": [
+              {
+                "width": 54,
+                "blocks": [
+                  {
+                    "type": "image",
+                    "src": "assets/logo.png",
+                    "width": 54,
+                    "height": 54
+                  }
+                ]
+              },
+              {
+                "width": "1fr",
+                "valign": "middle",
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "Statement of account",
+                    "style": "h1"
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ customer.name }} · {{ period.from | date('d MMM') }} to {{ period.to | date('d MMM yyyy') }}",
+                    "style": {
+                      "color": "#57606a"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "on": "rest",
+        "height": 22,
+        "gap": 8,
+        "blocks": [
+          {
+            "type": "row",
+            "border": {
+              "width": 0.5,
+              "color": "#d0d7de",
+              "sides": "b"
+            },
+            "padding": [
+              0,
+              0,
+              4,
+              0
+            ],
+            "columns": [
+              {
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "Statement of account · {{ customer.name }}",
+                    "style": "small"
+                  }
+                ]
+              },
+              {
+                "width": 120,
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "continued",
+                    "style": [
+                      "small",
+                      {
+                        "align": "right",
+                        "italic": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "footers": [
+      {
+        "on": "only",
+        "height": 100,
+        "blocks": [
+          {
+            "type": "group",
+            "border": {
+              "width": 0.8,
+              "color": "#57606a",
+              "style": "dashed"
+            },
+            "padding": 8,
+            "margin": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Reply slip · cut along the line and send with your payment",
+                "style": "small"
+              },
+              {
+                "type": "text",
+                "text": "Customer {{ customer.id }} · amount due {{ closing_balance | currency('INR') }}",
+                "style": {
+                  "weight": "bold"
+                },
+                "margin": [
+                  4,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "type": "text",
+                "text": "Paid by ______________________   Date __________   Cheque or UTR __________________",
+                "margin": [
+                  8,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "Questions? Write to {{ contact.email }}.",
+            "style": [
+              "small",
+              {
+                "align": "center"
+              }
+            ],
+            "margin": [
+              6,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "on": "last",
+        "height": 100,
+        "blocks": [
+          {
+            "type": "group",
+            "border": {
+              "width": 0.8,
+              "color": "#57606a",
+              "style": "dashed"
+            },
+            "padding": 8,
+            "margin": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Reply slip · cut along the line and send with your payment",
+                "style": "small"
+              },
+              {
+                "type": "text",
+                "text": "Customer {{ customer.id }} · amount due {{ closing_balance | currency('INR') }}",
+                "style": {
+                  "weight": "bold"
+                },
+                "margin": [
+                  4,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "type": "text",
+                "text": "Paid by ______________________   Date __________   Cheque or UTR __________________",
+                "margin": [
+                  8,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "End of statement · page {{ $page }} of {{ $pages }} · questions to {{ contact.email }}",
+            "style": [
+              "small",
+              {
+                "align": "center"
+              }
+            ],
+            "margin": [
+              6,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "on": "all",
+        "height": 20,
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Page {{ $page }} of {{ $pages }}",
+            "style": [
+              "small",
+              {
+                "align": "right"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "fixed": [
+      {
+        "on": "all",
+        "layer": "under",
+        "at": {
+          "x": 120,
+          "y": 330,
+          "w": 360,
+          "h": 180
+        },
+        "rotate": -30,
+        "opacity": 0.05,
+        "blocks": [
+          {
+            "type": "text",
+            "text": "CONFIDENTIAL",
+            "style": {
+              "size": 44,
+              "weight": "bold",
+              "align": "center"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "body": [
+    {
+      "type": "table",
+      "each": "entries",
+      "as": "e",
+      "header": {
+        "repeat": true,
+        "style": {
+          "weight": "bold",
+          "size": 8.5
+        },
+        "background": "#eaeef2"
+      },
+      "rows": {
+        "padding": [
+          3,
+          4
+        ],
+        "stripe": "#f6f8fa"
+      },
+      "columns": [
+        {
+          "header": "Date",
+          "cell": "{{ e.date | date('d MMM') }}",
+          "width": 54
+        },
+        {
+          "header": "Reference",
+          "cell": "{{ e.ref }}",
+          "width": 96
+        },
+        {
+          "header": "Details",
+          "cell": "{{ e.details }}",
+          "width": "1fr"
+        },
+        {
+          "header": "Debit",
+          "cell": "{{ e.debit | number(2) }}",
+          "width": 70,
+          "align": "right"
+        },
+        {
+          "header": "Credit",
+          "cell": "{{ e.credit | number(2) }}",
+          "width": 70,
+          "align": "right"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "Closing balance {{ closing_balance | currency('INR') }}",
+      "style": {
+        "weight": "bold",
+        "align": "right"
+      },
+      "margin": [
+        8,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}
