@@ -1,0 +1,56 @@
+{
+  "report": {
+    "title": "Weekly sales report",
+    "week": "Week 51",
+    "from": "2026-12-14",
+    "to": "2026-12-20",
+    "note": "Demand for pomfret and tiger prawns stayed strong ahead of the holidays. Two reefer trucks were held at the Vashi gate on Wednesday, which pushed four deliveries to Thursday morning.",
+    "checked_by": "Anita Menon"
+  },
+  "totals": {
+    "orders": 214,
+    "kg": 18450,
+    "sales": "2486300.50",
+    "on_time": "96.2",
+    "returns": 3,
+    "new_buyers": 11
+  },
+  "products": [
+    {
+      "name": "Tiger prawns, 16/20",
+      "kg": 3200,
+      "sales": "860000",
+      "buyers": 41
+    },
+    {
+      "name": "Pomfret, whole cleaned",
+      "kg": 4100,
+      "sales": "512500",
+      "buyers": 56
+    },
+    {
+      "name": "Seer fish (surmai) steaks",
+      "kg": 2600,
+      "sales": "468000",
+      "buyers": 38
+    },
+    {
+      "name": "Squid rings",
+      "kg": 2900,
+      "sales": "261000",
+      "buyers": 29
+    },
+    {
+      "name": "Crab meat, lump",
+      "kg": 600,
+      "sales": "331200",
+      "buyers": 17
+    },
+    {
+      "name": "Basa fillets",
+      "kg": 5050,
+      "sales": "53600",
+      "buyers": 22
+    }
+  ]
+}

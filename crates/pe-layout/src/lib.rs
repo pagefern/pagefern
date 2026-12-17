@@ -299,6 +299,9 @@ pub(crate) struct Cx<'t> {
     pub acc_names: Vec<String>,
     /// Mark where blocks land (see [`layout_traced`]).
     pub trace: bool,
+    /// Height, margins included, that the next block laid out must reach
+    /// at least (a grid cell stretched to its line's tallest cell).
+    pub stretch: Option<f32>,
 }
 
 pub(crate) type R<T> = Result<T, Diag>;
@@ -316,6 +319,7 @@ impl<'t> Cx<'t> {
             tables: Vec::new(),
             acc_names: t.accumulators.iter().map(|a| a.name.clone()).collect(),
             trace: false,
+            stretch: None,
         }
     }
 

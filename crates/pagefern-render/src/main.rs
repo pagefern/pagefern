@@ -35,6 +35,7 @@ Usage:
   pagefern-render test TEMPLATE... [--out-dir pdfs/]
   pagefern-render bench TEMPLATE... [--data input.json] [--runs 20] [--scale 10] [--jobs 8] [--format json]
   pagefern-render pack FOLDER -o invoice.pft
+  pagefern-render import FORM.pdf -o FOLDER|form.pft
   pagefern-render fonts [TEMPLATE] [--system-fonts]
   pagefern-render serve --templates FOLDER [--listen 127.0.0.1:8080] [--token SECRET] [--jobs 4]
 
@@ -61,6 +62,11 @@ Render options:
   --sign-field NAME      the signature field to sign (default: the first)
   --sign-reason TEXT     the reason, when the field doesn't give one
   --sign-location TEXT   the place, when the field doesn't give one
+
+Import makes a template from a PDF: its pages become the background and its
+form fields become data fields in the same places, with an input.json holding
+the values the form had. Check it in the designer, then render it like any
+other template.
 
 Bench options:
   --runs N               timed renders per template (default 20)
@@ -247,6 +253,7 @@ fn main() -> ExitCode {
         "test" => cmd_test(&args),
         "bench" => cmd_bench(&args),
         "pack" => cmd_pack(&args),
+        "import" => cmd_import(&args),
         "fonts" => cmd_fonts(&args),
         "serve" => cmd_serve(&args),
         "help" => {
@@ -714,6 +721,45 @@ fn cmd_pack(a: &Args) -> Result<(), Fail> {
     print_warnings(&e.notes);
     write_out(out, &bytes)?;
     eprintln!("wrote {out}: template.json and {} file{}", b.files.len(), if b.files.len() == 1 { "" } else { "s" });
+    Ok(())
+}
+
+fn cmd_import(a: &Args) -> Result<(), Fail> {
+    a.check(&["out"])?;
+    let src = a.pos.get(1).ok_or_else(|| Fail(2, "name the PDF to make a template from".into()))?;
+    let out = a.get("out").ok_or_else(|| Fail(2, "give a folder or a .pft file with -o".into()))?;
+    let data = std::fs::read(src).map_err(|e| format!("{src}: {e}"))?;
+    let file = Path::new(src).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let im = pagefern_render::import::from_pdf(&data, &file).map_err(|e| format!("{src}: {e}"))?;
+    // Render the sample once, so a template that can't render is never written.
+    let packed = Bundle { name: im.bundle.name.clone(), template: im.bundle.template.clone(), files: im.bundle.files.clone() };
+    let e = Engine::new(packed, None, &Env::default()).map_err(|d| diag_fail(&d))?;
+    let (_, input) = e.sample("sample").ok_or_else(|| Fail(2, "the made template has no sample".into()))?;
+    let r = e.render(&input?, &Env::default(), &Policy::new(Vec::new(), Vec::new())?, &Cache::default()).map_err(|d| diag_fail(&d))?;
+    print_warnings(&r.warnings);
+    let outp = Path::new(out);
+    if out.ends_with(".pft") {
+        write_out(out, &im.bundle.to_zip()?)?;
+    } else {
+        if outp.join("template.json").exists() {
+            return Err(Fail(2, format!("{out} already holds a template.json; pick a new folder")));
+        }
+        std::fs::create_dir_all(outp.join("assets")).map_err(|e| format!("{out}: {e}"))?;
+        std::fs::write(outp.join("template.json"), pagefern_render::import::pretty(&im.bundle.template)).map_err(|e| format!("{out}: {e}"))?;
+        for (k, v) in &im.bundle.files {
+            std::fs::write(outp.join(k), v.as_slice()).map_err(|e| format!("{out}/{k}: {e}"))?;
+        }
+    }
+    eprintln!(
+        "wrote {out}: {} page{}, {} field{} (fill input.json and render it)",
+        im.pages,
+        if im.pages == 1 { "" } else { "s" },
+        im.fields,
+        if im.fields == 1 { "" } else { "s" }
+    );
+    for n in &im.notes {
+        eprintln!("note: {n}");
+    }
     Ok(())
 }
 

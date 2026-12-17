@@ -1,0 +1,26 @@
+{
+  "supplier": {
+    "name": "Vembanad Seafood Processors Pvt Ltd",
+    "gstin": "32AAACV1234F1Z5",
+    "pan": "AAACV1234F",
+    "address": "Plot 14, Seafood Park, Aroor, Alappuzha, Kerala 688534",
+    "state": "Kerala",
+    "kind": "processor"
+  },
+  "contact": {
+    "email": "accounts@vembanad.example"
+  },
+  "cert": {
+    "fssai": true,
+    "haccp": true,
+    "mpeda": false
+  },
+  "bank": {
+    "holder": "Vembanad Seafood Processors Pvt Ltd",
+    "branch": "Federal Bank, Aroor",
+    "ifsc": "FDRL0001234"
+  },
+  "signed": {
+    "date": "12 Dec 2026"
+  }
+}

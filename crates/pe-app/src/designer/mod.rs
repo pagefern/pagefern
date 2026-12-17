@@ -68,13 +68,16 @@ pub struct Designer {
     place: Place,
     history: History,
     /// The template before the edit being typed, until the field is left.
-    pending: Option<J>,
+    pending: doc::Pending,
     dirty: bool,
     /// The template and files as last opened or saved, so undoing back to
     /// them clears the unsaved mark. `None` for one that was never saved.
     saved: Option<(J, Files)>,
     selected: Option<String>,
     hover: Option<String>,
+    /// The block whose row in the tree is under the pointer, to light it
+    /// on the page.
+    tree_hover: std::cell::RefCell<Option<String>>,
     left: LeftTab,
     sample: usize,
     stress: bool,
@@ -158,10 +161,11 @@ impl Designer {
             name,
             place,
             history: History::default(),
-            pending: None,
+            pending: doc::Pending::default(),
             dirty: false,
             selected: None,
             hover: None,
+            tree_hover: Default::default(),
             left: LeftTab::Blocks,
             sample: 0,
             stress: false,
@@ -221,6 +225,26 @@ impl Designer {
         let mut d = Designer::with(tpl, files, folder.to_owned(), Place::New, svc, ctx);
         d.saved = None;
         d.dirty = true;
+        Ok(d)
+    }
+
+    /// A template made from a PDF: its pages as the background and its
+    /// form fields as data fields (see pagefern_render::import).
+    pub fn from_pdf(path: &Path, svc: Option<RenderService>, ctx: &egui::Context) -> Result<Designer, String> {
+        let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let im = pagefern_render::import::from_pdf(&data, &file)?;
+        let b = im.bundle;
+        let mut d = Designer::with(b.template, b.files, b.name, Place::New, svc, ctx);
+        d.saved = None;
+        d.dirty = true;
+        let made = match im.fields {
+            0 => format!("Made a template from {file}: its pages are the background. It has no form fields, so add text where the data goes."),
+            1 => format!("Made a template from {file}: its pages are the background and its form field is filled from the data."),
+            n => format!("Made a template from {file}: its pages are the background and its {n} form fields are filled from the data."),
+        };
+        let notes: Vec<&str> = im.notes.iter().map(String::as_str).filter(|n| !n.contains("no form fields")).collect();
+        d.notice = Some(if notes.is_empty() { made } else { format!("{made} Note: {}.", notes.join("; ")) });
         Ok(d)
     }
 
@@ -306,11 +330,7 @@ impl Designer {
 
     /// Ends the edit being typed, as one step to undo.
     fn commit(&mut self) {
-        if let Some(b) = self.pending.take()
-            && b != self.tpl
-        {
-            self.history.push(b);
-        }
+        self.pending.end(&self.tpl, &mut self.history);
     }
 
     /// One edit, undone in one step.
@@ -328,9 +348,7 @@ impl Designer {
 
     /// Part of an edit being typed: undone together once the field is left.
     fn typing(&mut self, f: impl FnOnce(&mut J)) {
-        if self.pending.is_none() {
-            self.pending = Some(self.tpl.clone());
-        }
+        self.pending.begin(&self.tpl);
         f(&mut self.tpl);
         self.touched();
     }
@@ -697,10 +715,10 @@ impl Designer {
 
         self.code_window(&ctx);
         self.confirm_dialog(&ctx, &mut action);
-        // A field that lost focus ends its edit.
-        if self.pending.is_some() && ctx.memory(|m| m.focused().is_none()) {
-            self.commit();
-        }
+        // A field that lost focus, or a drag that let go, ends its edit.
+        let focused = ctx.memory(|m| m.focused().is_some());
+        let held = ctx.input(|i| i.pointer.any_down());
+        self.pending.frame(&self.tpl, &mut self.history, focused, held);
         action
     }
 

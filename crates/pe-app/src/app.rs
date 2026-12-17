@@ -181,6 +181,8 @@ pub(crate) enum DesignerStart {
     Sample(&'static str),
     Open,
     OpenFolder,
+    /// From the PDF that is open: its pages and form fields.
+    FromPdf(std::path::PathBuf),
 }
 
 const SC_OPEN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
@@ -273,6 +275,7 @@ impl PdfEditorApp {
                 Some(p) => crate::designer::Designer::open(&p, svc, ctx),
                 None => return,
             },
+            DesignerStart::FromPdf(p) => crate::designer::Designer::from_pdf(&p, svc, ctx),
             DesignerStart::OpenFolder => match rfd::FileDialog::new().set_title("Open a template folder (with template.json)").pick_folder() {
                 Some(p) => crate::designer::Designer::open(&p, svc, ctx),
                 None => return,
@@ -280,7 +283,7 @@ impl PdfEditorApp {
         };
         match made {
             Ok(d) => self.designer = Some(d),
-            Err(e) => self.error = Some(format!("Could not open the template: {e}")),
+            Err(e) => self.error = Some(format!("Could not make or open the template: {e}")),
         }
     }
 

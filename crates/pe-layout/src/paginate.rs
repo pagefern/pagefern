@@ -377,17 +377,16 @@ pub fn run(cx: &mut Cx) -> R<(Vec<PageOut>, Vec<Bookmark>)> {
         let scope = root.page(vals);
         let mut items = Vec::new();
         // Background.
-        if let Some(bg) = &t.page.background
-            && bg.on.matches(p + 1, n) {
-                if let Some(c) = &bg.color
-                    && let Some(fill) = cx.color(c, &scope, "page.background.color")? {
-                        items.push(Item::Rect { x: 0.0, y: 0.0, w: pw, h: ph, fill: Some(fill), stroke: None, radius: 0.0, sides: [true; 4] });
-                    }
-                if let Some(src) = &bg.pdf {
-                    let a = cx.pdf_page(src, bg.page).map_err(|m| Diag::new("E-ASSET", "page.background.pdf", format!("the letterhead '{src}' {m}")))?;
-                    items.push(Item::Pdf { asset: a, x: 0.0, y: 0.0, w: pw, h: ph });
+        if let Some(bg) = t.page.backgrounds.iter().find(|b| b.on.matches(p + 1, n)) {
+            if let Some(c) = &bg.color
+                && let Some(fill) = cx.color(c, &scope, "page.background.color")? {
+                    items.push(Item::Rect { x: 0.0, y: 0.0, w: pw, h: ph, fill: Some(fill), stroke: None, radius: 0.0, sides: [true; 4] });
                 }
+            if let Some(src) = &bg.pdf {
+                let a = cx.pdf_page(src, bg.page).map_err(|m| Diag::new("E-ASSET", "page.background.pdf", format!("the letterhead '{src}' {m}")))?;
+                items.push(Item::Pdf { asset: a, x: 0.0, y: 0.0, w: pw, h: ph });
             }
+        }
         let fixed = |over: bool| t.page.fixed.iter().filter(move |f| f.over == over);
         for f in fixed(false) {
             items.extend(fixed_items(cx, f, &geo, p + 1, n, &base, &scope)?);

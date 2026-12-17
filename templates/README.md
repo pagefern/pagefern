@@ -15,10 +15,22 @@ twice, checks the bytes match and checks the totals in expected.json.
 
 Templates > New template (or Start from an example) in `pdfeditor` opens the
 designer; opening a `.pft` file or a folder's `template.json` does the same.
+With a PDF open, Templates > Make a template from this PDF starts from it:
+its pages become the background and its form fields become data fields.
 
 - **Blocks** (left) lists every block in page order; drag rows to move them,
-  or use the Add menu at the end of each list. Click a block on the page to
-  find it here and edit it on the right.
+  or use the Add menu at the end of each list. Clicking a row selects that
+  block on the page, and hovering a row outlines it. Each row has a delete
+  button and a menu (also on right-click): add after or inside, duplicate,
+  move up or down, full width, wrap in a group, row or grid, and take the
+  blocks out of a container. Click a block on the page to find it here.
+- **Properties** (right) has the block's own settings, then Size and place
+  (auto, full width or a set width with 25/33/50/75% buttons, height,
+  alignment, margin, padding), Text style (named style, font, size, bold,
+  italic, underline, alignment, colour), Box (background, border, rounded
+  corners) and Name, showing and pages.
+- **Grid** blocks set their blocks out in equal cells, a set number to a
+  line; **Columns** (row) blocks size each column by points, % or fr.
 - **Data** (left) shows the sample input. Drag a value onto the page to show
   it, a list to make a table of it, or a field of a list onto its table to
   add a column. Edit sample data changes the input the preview uses; Load
@@ -51,6 +63,8 @@ package), and the output with `cargo run -p pagefern-render -- test templates/sa
 | 10-invoice | the full GST tax invoice: 42 lines over about three pages, CGST and SGST or IGST by place of supply, HSN tax summary, UPI and e-invoice QR codes, terms, signature, PAID stamp, PDF/A-2b (input-short.json: one page, IGST, paid) |
 | 11-barcodes | shipping labels, one per carton: Code 128 tracking number, ITF-14 carton code, EAN-13 and UPC-A codes per item, Code 39 bin, QR link; check digits added when missing |
 | 12-signatures | a goods received note with two signature fields: the quality check, signed when rendered with `--sign`, and the stores receipt, left for the receiver to sign |
+| 13-from-pdf | a two-page supplier form made into a template by `pagefern-render import`: each PDF page as that page's background, its 15 fields filled from nested data, comb boxes for GSTIN, PAN and IFSC, check boxes, radio buttons and its signature field |
+| 14-layout | a weekly report laid out with a full-width title band, a 30%/70% row, a grid of six rounded cards, product cards two to a line and a centred half-width sign-off |
 
 Expression quick reference (the plan has the full grammar):
 

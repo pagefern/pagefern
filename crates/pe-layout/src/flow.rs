@@ -190,6 +190,7 @@ impl<'t> Cx<'t> {
     pub fn flow_block(&mut self, b: &'t Block, x: f32, w: f32, parent: &TStyle, scope: &Scope) -> R<Vec<Atom>> {
         let c = &b.common;
         let path = b.path.as_str();
+        let stretch = self.stretch.take();
         if let Some(when) = &c.when
             && !self.test(when, scope, &at(path, "when"))? {
                 return Ok(Vec::new());
@@ -223,7 +224,12 @@ impl<'t> Cx<'t> {
         // Fixed, smallest and largest heights.
         let fixed = if self_sized { None } else { inner_h };
         let max = c.max_height.and_then(|l| l.pt(0.0)).map(|h| (h - p[0] - p[2]).max(0.0));
-        let min = c.min_height.and_then(|l| l.pt(0.0)).map(|h| (h - p[0] - p[2]).max(0.0));
+        let mut min = c.min_height.and_then(|l| l.pt(0.0)).map(|h| (h - p[0] - p[2]).max(0.0));
+        if let Some(sh) = stretch
+            && fixed.is_none() {
+                let want = (sh - m[0] - m[2] - p[0] - p[2]).max(0.0);
+                min = Some(min.map_or(want, |v| v.max(want)));
+            }
         if fixed.is_some() || max.is_some() {
             let (h, items) = stack(std::mem::take(&mut inner));
             let limit = fixed.or(max).unwrap_or(h);
@@ -395,6 +401,7 @@ impl<'t> Cx<'t> {
                 let g = gap.pt_or_zero(w);
                 self.flow_blocks(blocks, x, w, st, scope, g)
             }
+            Kind::Grid { columns, gap, row_gap, blocks } => self.flow_grid(blocks, *columns, gap, row_gap, x, w, st, scope),
             Kind::Summary(s) => self.flow_summary(s, x, w, st, scope, path),
             Kind::Rule { line } => {
                 let Some(stroke) = self.stroke(line, scope, &at(path, "line"))? else { return Ok(vec![Atom::boxed(line.width, Vec::new())]) };
@@ -696,6 +703,47 @@ impl<'t> Cx<'t> {
                 }
             };
             out.push((i, v));
+        }
+        Ok(out)
+    }
+
+    /// A grid: each line of cells is one box, so a page can end between
+    /// lines but not inside one.
+    #[allow(clippy::too_many_arguments)]
+    fn flow_grid(&mut self, blocks: &'t [Block], columns: usize, gap: &Length, row_gap: &Length, x: f32, w: f32, st: &TStyle, scope: &Scope) -> R<Vec<Atom>> {
+        let n = columns.max(1);
+        let g = gap.pt_or_zero(w);
+        let rg = row_gap.pt_or_zero(w);
+        let cw = ((w - g * (n - 1) as f32) / n as f32).max(0.0);
+        let mut out = Vec::new();
+        for line in blocks.chunks(n) {
+            // Lay the line out once to find its tallest cell, then again with
+            // every cell stretched to that height, so backgrounds and borders
+            // line up.
+            let tables = self.tables.len();
+            let mut cells = Vec::with_capacity(line.len());
+            for (i, b) in line.iter().enumerate() {
+                cells.push(self.boxed(std::slice::from_ref(b), x + i as f32 * (cw + g), cw, st, scope)?);
+            }
+            let h = cells.iter().fold(0.0f32, |m, c| m.max(c.0));
+            if cells.iter().any(|c| c.0 > 0.0 && c.0 < h - 0.01) {
+                self.tables.truncate(tables);
+                cells.clear();
+                for (i, b) in line.iter().enumerate() {
+                    self.stretch = Some(h);
+                    cells.push(self.boxed(std::slice::from_ref(b), x + i as f32 * (cw + g), cw, st, scope)?);
+                    self.stretch = None;
+                }
+            }
+            let h = cells.iter().fold(0.0f32, |m, c| m.max(c.0));
+            let items: Vec<Item> = cells.into_iter().flat_map(|c| c.1).collect();
+            if h <= 0.0 && items.is_empty() {
+                continue;
+            }
+            if !out.is_empty() && rg > 0.0 {
+                out.push(Atom::Gap(rg));
+            }
+            out.push(Atom::boxed(h, items));
         }
         Ok(out)
     }

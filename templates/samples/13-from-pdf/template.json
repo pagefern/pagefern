@@ -1,0 +1,646 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Supplier registration form",
+  "description": "Made from form.pdf: its 2 pages are the background, and its 15 form fields are filled from the data.",
+  "data": {
+    "samples": {
+      "sample": "input.json"
+    },
+    "schema": {
+      "type": "object",
+      "properties": {
+        "supplier": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Registered business name",
+              "x-pdf-field": "supplier.name"
+            },
+            "gstin": {
+              "type": "string",
+              "maxLength": 15,
+              "description": "GSTIN",
+              "x-pdf-field": "supplier.gstin"
+            },
+            "pan": {
+              "type": "string",
+              "maxLength": 10,
+              "description": "PAN",
+              "x-pdf-field": "supplier.pan"
+            },
+            "address": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Registered address",
+              "x-pdf-field": "supplier.address"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "Kerala",
+                "Tamil Nadu",
+                "Karnataka",
+                "Goa",
+                "Maharashtra"
+              ],
+              "description": "State",
+              "x-pdf-field": "supplier.state"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "cooperative",
+                "processor",
+                "trader"
+              ],
+              "description": "Kind of supplier",
+              "x-pdf-field": "supplier.kind"
+            }
+          }
+        },
+        "contact": {
+          "type": "object",
+          "properties": {
+            "email": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Contact email",
+              "x-pdf-field": "contact.email"
+            }
+          }
+        },
+        "cert": {
+          "type": "object",
+          "properties": {
+            "fssai": {
+              "type": "boolean",
+              "description": "FSSAI licence",
+              "x-pdf-field": "cert.fssai"
+            },
+            "haccp": {
+              "type": "boolean",
+              "description": "HACCP",
+              "x-pdf-field": "cert.haccp"
+            },
+            "mpeda": {
+              "type": "boolean",
+              "description": "MPEDA registration",
+              "x-pdf-field": "cert.mpeda"
+            }
+          }
+        },
+        "bank": {
+          "type": "object",
+          "properties": {
+            "holder": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Account holder",
+              "x-pdf-field": "bank.holder"
+            },
+            "branch": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Bank and branch",
+              "x-pdf-field": "bank.branch"
+            },
+            "ifsc": {
+              "type": "string",
+              "maxLength": 11,
+              "description": "IFSC",
+              "x-pdf-field": "bank.ifsc"
+            }
+          }
+        },
+        "signed": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Date",
+              "x-pdf-field": "signed.date"
+            }
+          }
+        }
+      }
+    }
+  },
+  "page": {
+    "size": [
+      595.28,
+      841.89
+    ],
+    "margin": 0,
+    "background": [
+      {
+        "pdf": "assets/form.pdf",
+        "page": 1,
+        "on": 1
+      },
+      {
+        "pdf": "assets/form.pdf",
+        "page": 2,
+        "on": 2
+      }
+    ],
+    "fixed": [
+      {
+        "at": {
+          "x": 48,
+          "y": 132,
+          "w": 499.28,
+          "h": 20
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "supplier.name",
+            "text": "{{ supplier.name }}",
+            "overflow": "shrink",
+            "min_size": 5,
+            "padding": [
+              4.25,
+              2,
+              0,
+              2
+            ],
+            "style": {
+              "font": "Sans",
+              "size": 10,
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 48,
+          "y": 176,
+          "w": 250,
+          "h": 20
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "supplier.gstin",
+            "text": "{{ supplier.gstin }}",
+            "overflow": "clip",
+            "padding": [
+              4.25,
+              0,
+              0,
+              5
+            ],
+            "style": {
+              "font": "Mono",
+              "size": 10,
+              "letter_spacing": 10,
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 310,
+          "y": 176,
+          "w": 170,
+          "h": 20
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "supplier.pan",
+            "text": "{{ supplier.pan }}",
+            "overflow": "clip",
+            "padding": [
+              4.25,
+              0,
+              0,
+              5
+            ],
+            "style": {
+              "font": "Mono",
+              "size": 10,
+              "letter_spacing": 10,
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 48,
+          "y": 220,
+          "w": 499.28,
+          "h": 56
+        },
+        "on": 1,
+        "overflow": "shrink",
+        "blocks": [
+          {
+            "type": "text",
+            "label": "supplier.address",
+            "text": "{{ supplier.address }}",
+            "padding": 2,
+            "style": {
+              "font": "Sans",
+              "size": 9,
+              "line_height": 1.2
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 48,
+          "y": 300,
+          "w": 200,
+          "h": 20
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "supplier.state",
+            "text": "{{ supplier.state }}",
+            "overflow": "shrink",
+            "min_size": 5,
+            "padding": [
+              4.25,
+              2,
+              0,
+              2
+            ],
+            "style": {
+              "font": "Sans",
+              "size": 10,
+              "color": "#1a1a1a",
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 270,
+          "y": 300,
+          "w": 277.28,
+          "h": 20
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "contact.email",
+            "text": "{{ contact.email }}",
+            "overflow": "shrink",
+            "min_size": 5,
+            "padding": [
+              4.25,
+              2,
+              0,
+              2
+            ],
+            "style": {
+              "font": "Sans",
+              "size": 10,
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 48,
+          "y": 373,
+          "w": 12,
+          "h": 12
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "supplier.kind = cooperative",
+            "when": "supplier.kind == 'cooperative'",
+            "text": "●",
+            "style": {
+              "font": "Mono",
+              "size": 8.4,
+              "align": "center",
+              "line_height": 1
+            },
+            "padding": [
+              1.8,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 218,
+          "y": 373,
+          "w": 12,
+          "h": 12
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "supplier.kind = processor",
+            "when": "supplier.kind == 'processor'",
+            "text": "●",
+            "style": {
+              "font": "Mono",
+              "size": 8.4,
+              "align": "center",
+              "line_height": 1
+            },
+            "padding": [
+              1.8,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 388,
+          "y": 373,
+          "w": 12,
+          "h": 12
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "supplier.kind = trader",
+            "when": "supplier.kind == 'trader'",
+            "text": "●",
+            "style": {
+              "font": "Mono",
+              "size": 8.4,
+              "align": "center",
+              "line_height": 1
+            },
+            "padding": [
+              1.8,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 48,
+          "y": 438,
+          "w": 12,
+          "h": 12
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "cert.fssai",
+            "when": "cert.fssai == true",
+            "text": "X",
+            "style": {
+              "font": "Sans",
+              "weight": "bold",
+              "size": 9.6,
+              "align": "center",
+              "line_height": 1
+            },
+            "padding": [
+              1.2,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 218,
+          "y": 438,
+          "w": 12,
+          "h": 12
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "cert.haccp",
+            "when": "cert.haccp == true",
+            "text": "X",
+            "style": {
+              "font": "Sans",
+              "weight": "bold",
+              "size": 9.6,
+              "align": "center",
+              "line_height": 1
+            },
+            "padding": [
+              1.2,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 388,
+          "y": 438,
+          "w": 12,
+          "h": 12
+        },
+        "on": 1,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "cert.mpeda",
+            "when": "cert.mpeda == true",
+            "text": "X",
+            "style": {
+              "font": "Sans",
+              "weight": "bold",
+              "size": 9.6,
+              "align": "center",
+              "line_height": 1
+            },
+            "padding": [
+              1.2,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 48,
+          "y": 132,
+          "w": 499.28,
+          "h": 20
+        },
+        "on": 2,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "bank.holder",
+            "text": "{{ bank.holder }}",
+            "overflow": "shrink",
+            "min_size": 5,
+            "padding": [
+              4.25,
+              2,
+              0,
+              2
+            ],
+            "style": {
+              "font": "Sans",
+              "size": 10,
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 48,
+          "y": 176,
+          "w": 300,
+          "h": 20
+        },
+        "on": 2,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "bank.branch",
+            "text": "{{ bank.branch }}",
+            "overflow": "shrink",
+            "min_size": 5,
+            "padding": [
+              4.25,
+              2,
+              0,
+              2
+            ],
+            "style": {
+              "font": "Sans",
+              "size": 10,
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 370,
+          "y": 176,
+          "w": 187.39,
+          "h": 20
+        },
+        "on": 2,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "bank.ifsc",
+            "text": "{{ bank.ifsc }}",
+            "overflow": "clip",
+            "padding": [
+              4.25,
+              0,
+              0,
+              5.06
+            ],
+            "style": {
+              "font": "Mono",
+              "size": 10,
+              "letter_spacing": 10.12,
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 48,
+          "y": 304,
+          "w": 140,
+          "h": 20
+        },
+        "on": 2,
+        "blocks": [
+          {
+            "type": "text",
+            "label": "signed.date",
+            "text": "{{ signed.date }}",
+            "overflow": "shrink",
+            "min_size": 5,
+            "padding": [
+              4.25,
+              2,
+              0,
+              2
+            ],
+            "style": {
+              "font": "Sans",
+              "size": 10,
+              "line_height": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "at": {
+          "x": 220,
+          "y": 306,
+          "w": 220,
+          "h": 70
+        },
+        "on": 2,
+        "blocks": [
+          {
+            "type": "signature",
+            "label": "signed.by",
+            "name": "signed.by",
+            "width": "100%",
+            "height": 70
+          }
+        ]
+      }
+    ]
+  },
+  "body": [
+    {
+      "type": "spacer",
+      "height": 1
+    },
+    {
+      "type": "page_break"
+    },
+    {
+      "type": "spacer",
+      "height": 1
+    }
+  ]
+}
