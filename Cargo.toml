@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/pe-core", "crates/pe-render", "crates/pe-sign", "crates/pe-shrink", "crates/pe-ocr", "crates/pe-cli", "crates/pe-app", "crates/pe-template", "crates/pe-text", "crates/pe-layout", "crates/pe-pdfwrite", "crates/pagefern-render"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.4.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 homepage = "https://pagefern.github.io/pagefern/"
