@@ -4,18 +4,13 @@
 //! system fonts unless asked. The same template, data, version and --date
 //! always give the same bytes.
 
-mod bundle;
-mod engine;
-mod fonts;
-mod loader;
-mod net;
-mod schema;
 mod serve;
 
-use bundle::Bundle;
-use engine::{Engine, Env, MAX_INPUT, Rendered, is_error, parse_date};
-use fonts::SystemFonts;
-use loader::{Cache, Policy};
+use pagefern_render::bundle::Bundle;
+use pagefern_render::engine::{Engine, Env, MAX_INPUT, Rendered, is_error, parse_date};
+use pagefern_render::fonts::{self, SystemFonts};
+use pagefern_render::loader::{Cache, Policy};
+use pagefern_render::{diag_line, schema};
 use pe_template::{Diag, Scope, Tpl};
 use serde_json::{Value as J, json};
 use std::collections::{BTreeMap, HashSet};
@@ -155,13 +150,6 @@ fn system_of(a: &Args) -> Option<SystemFonts> {
     a.flag("system-fonts").then(SystemFonts::scan)
 }
 
-pub fn diag_line(d: &Diag) -> String {
-    if d.path.is_empty() { format!("{} {}", d.code, d.message) } else { format!("{} {}: {}", d.code, d.path, d.message) }
-}
-
-pub fn diags_json<'a>(d: impl Iterator<Item = &'a Diag>) -> Vec<J> {
-    d.map(|d| json!({ "code": d.code, "path": d.path, "message": d.message })).collect()
-}
 
 /// A failure with its exit code.
 struct Fail(u8, String);

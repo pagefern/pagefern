@@ -66,6 +66,10 @@ that build the next features.
 - **Any language:** add text and stamps in Hindi, Marathi, Bengali, Punjabi, Gujarati, Odia,
   Tamil, Telugu, Kannada, Malayalam, Arabic, Hebrew, Chinese, Japanese, Korean and more, in any
   installed font, shaped correctly, embedded and searchable
+- **PDF templates from JSON:** design invoices, statements and reports in the app's template
+  designer (tables that run over pages with repeated headers, lists, pictures, totals, headers
+  and footers) with a live preview, then fill them with JSON data in the app or on a server
+  with the `pagefern-render` binary (see [templates/README.md](templates/README.md))
 - **Command-line tool** (`pe-cli`) for scripting: render, extract text, search, fill forms,
   apply edits in any script, list fonts, draw and stamp, redact, sign, check signatures, make scans searchable and compress them
 

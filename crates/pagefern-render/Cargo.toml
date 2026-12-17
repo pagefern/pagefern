@@ -8,9 +8,20 @@ homepage.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[lib]
+name = "pagefern_render"
+path = "src/lib.rs"
+
 [[bin]]
 name = "pagefern-render"
 path = "src/main.rs"
+required-features = ["server"]
+
+[features]
+default = ["server"]
+# The command line and HTTP server; the Pagefern app uses the library
+# without it.
+server = ["dep:tiny_http"]
 
 [dependencies]
 pe-template = { path = "../pe-template" }
@@ -19,7 +30,7 @@ pe-layout = { path = "../pe-layout" }
 pe-pdfwrite = { path = "../pe-pdfwrite" }
 serde_json.workspace = true
 zip.workspace = true
-tiny_http.workspace = true
+tiny_http = { workspace = true, optional = true }
 ttf-parser.workspace = true
 
 # Pictures by URL (only for hosts allowed with --allow-net). Windows and

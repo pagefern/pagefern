@@ -20,11 +20,13 @@ pub struct Env {
     pub max_pages: usize,
     /// Treat warnings as errors.
     pub strict: bool,
+    /// Mark where each block lands (for the designer); the PDF is the same.
+    pub trace: bool,
 }
 
 impl Default for Env {
     fn default() -> Env {
-        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false }
+        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false, trace: false }
     }
 }
 
@@ -76,7 +78,11 @@ impl Engine {
     pub fn layout(&self, input: &serde_json::Value, env: &Env, policy: &Policy, cache: &Cache) -> Result<Doc, Vec<Diag>> {
         let data = self.bind(input, env)?;
         let loader = Loader { bundle: &self.bundle, policy, cache };
-        let mut doc = pe_layout::layout(&self.template, &data, &self.book, &loader)?;
+        let mut doc = if env.trace {
+            pe_layout::layout_traced(&self.template, &data, &self.book, &loader)?
+        } else {
+            pe_layout::layout(&self.template, &data, &self.book, &loader)?
+        };
         doc.warnings.splice(0..0, self.notes.iter().cloned());
         if env.strict && !doc.warnings.is_empty() {
             return Err(doc.warnings);
@@ -214,5 +220,22 @@ mod tests {
         assert!(parse_date("2023-02-29").is_none());
         assert!(parse_date("2023-13-01").is_none());
         assert!(parse_date("20230101").is_none());
+    }
+
+    /// The designer's traced layout marks blocks without changing the PDF.
+    #[test]
+    fn tracing_keeps_the_same_pdf() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/samples");
+        let (policy, cache) = (Policy::new(Vec::new(), Vec::new()).unwrap(), Cache::default());
+        for name in ["04-table-page-break", "10-invoice"] {
+            let e = Engine::new(Bundle::load(&root.join(name)).unwrap(), None, &Env::default()).unwrap();
+            let input = e.read_json("input.json").unwrap();
+            let env = Env { date: "2026-12-16".into(), ..Env::default() };
+            let plain = e.layout(&input, &env, &policy, &cache).unwrap();
+            let traced = e.layout(&input, &Env { trace: true, ..env.clone() }, &policy, &cache).unwrap();
+            let outlines = traced.pages.iter().flat_map(|p| &p.items).filter(|i| matches!(i, pe_layout::Item::Outline { .. })).count();
+            assert!(outlines > 10, "{name}: {outlines} outlines");
+            assert_eq!(e.write(&plain, &env).unwrap(), e.write(&traced, &env).unwrap(), "{name}");
+        }
     }
 }

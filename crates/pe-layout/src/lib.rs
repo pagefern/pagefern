@@ -65,6 +65,9 @@ pub enum Item {
     /// Items drawn together: turned `rotate` degrees (clockwise) about
     /// `center`, see-through by `opacity`, cut to `clip` (before turning).
     Group { items: Vec<Item>, rotate: f32, center: (f32, f32), opacity: f32, clip: Option<[f32; 4]> },
+    /// Where a template block landed (its path), for the designer. Only
+    /// made by [`layout_traced`]; never drawn.
+    Outline { path: Arc<str>, x: f32, y: f32, w: f32, h: f32 },
 }
 
 impl Item {
@@ -76,7 +79,7 @@ impl Item {
                     g.y += dy;
                 }
             }
-            Item::Rect { x, y, .. } | Item::Image { x, y, .. } | Item::Pdf { x, y, .. } | Item::Link { x, y, .. } => {
+            Item::Rect { x, y, .. } | Item::Image { x, y, .. } | Item::Pdf { x, y, .. } | Item::Link { x, y, .. } | Item::Outline { x, y, .. } => {
                 *x += dx;
                 *y += dy;
             }
@@ -138,7 +141,7 @@ impl Item {
                     c[3] *= s;
                 }
             }
-            Item::Pdf { x, y, w, h, .. } | Item::Link { x, y, w, h, .. } => {
+            Item::Pdf { x, y, w, h, .. } | Item::Link { x, y, w, h, .. } | Item::Outline { x, y, w, h, .. } => {
                 px(x);
                 py(y);
                 *w *= s;
@@ -241,7 +244,35 @@ impl Doc {
 /// Lays out `t` with `data`. Fonts the template packs must already be in
 /// `book`. Fails with the first problem that stops the render.
 pub fn layout(t: &Template, data: &Data, book: &FontBook, assets: &dyn Assets) -> Result<Doc, Vec<Diag>> {
+    run(Cx::new(t, data, book, assets))
+}
+
+/// Like [`layout`], and also marks where each block landed with
+/// [`Item::Outline`] items (one per piece of the block, so a block over a
+/// page break or repeated for each item has several). The pages are
+/// otherwise the same as [`layout`]'s.
+pub fn layout_traced(t: &Template, data: &Data, book: &FontBook, assets: &dyn Assets) -> Result<Doc, Vec<Diag>> {
     let mut cx = Cx::new(t, data, book, assets);
+    cx.trace = true;
+    run(cx)
+}
+
+/// Removes [`Item::Outline`] items, so a traced layout can be written.
+pub fn strip_outlines(doc: &mut Doc) {
+    fn strip(items: &mut Vec<Item>) {
+        items.retain(|i| !matches!(i, Item::Outline { .. }));
+        for i in items {
+            if let Item::Group { items, .. } = i {
+                strip(items);
+            }
+        }
+    }
+    for p in &mut doc.pages {
+        strip(&mut p.items);
+    }
+}
+
+fn run(mut cx: Cx) -> Result<Doc, Vec<Diag>> {
     let r = cx.run();
     match r {
         Ok(doc) => Ok(doc),
@@ -262,6 +293,8 @@ pub(crate) struct Cx<'t> {
     pub tables: Vec<table::TableCont<'t>>,
     /// Accumulator values seen by bands: per page, per accumulator.
     pub acc_names: Vec<String>,
+    /// Mark where blocks land (see [`layout_traced`]).
+    pub trace: bool,
 }
 
 pub(crate) type R<T> = Result<T, Diag>;
@@ -278,6 +311,7 @@ impl<'t> Cx<'t> {
             doc_assets: Vec::new(),
             tables: Vec::new(),
             acc_names: t.accumulators.iter().map(|a| a.name.clone()).collect(),
+            trace: false,
         }
     }
 

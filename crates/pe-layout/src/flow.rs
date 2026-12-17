@@ -6,6 +6,7 @@ use crate::{Cx, Dash, Item, R, Rgba, Stroke};
 use pe_template::model::{Block, Edges, Fit, HAlign, ImageMissing, Kind, Length, Loop, Marker, Separator, TextAlign, TextOverflow};
 use pe_template::{Scope, Value};
 use rust_decimal::Decimal;
+use std::sync::Arc;
 
 /// A frame drawn around the atoms between an Open and its Close, on every
 /// page they reach.
@@ -288,6 +289,14 @@ impl<'t> Cx<'t> {
         }
         if framed {
             out.push(Atom::Close);
+        }
+        if self.trace {
+            let path: Arc<str> = Arc::from(path);
+            for a in &mut out {
+                if let Atom::Box { h, items, .. } = a {
+                    items.push(Item::Outline { path: path.clone(), x: bx, y: 0.0, w: bw, h: *h });
+                }
+            }
         }
         if c.keep_with_next {
             keep_last(&mut out);

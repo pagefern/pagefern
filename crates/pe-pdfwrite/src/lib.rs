@@ -244,6 +244,7 @@ impl Writer {
                     let _ = writeln!(s, "q {} 0 0 {} {} {} cm /{name} Do Q", num(*w), num(*h), num(*x), num(ph - y - h));
                 }
                 Item::Link { x, y, w, h, uri } => annots.push((*x, ph - y - h, *x + w, ph - y, uri.clone())),
+                Item::Outline { .. } => {}
                 Item::Group { items, rotate, center, opacity, clip } => {
                     s.push_str("q\n");
                     if *opacity < 1.0 {

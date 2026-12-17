@@ -11,6 +11,29 @@ twice, checks the bytes match and checks the totals in expected.json.
     samples/NN-kind/expected.json totals the engine must produce (08, 10)
     tools/check.py                validates every sample and its data paths
 
+## Designing a template in the app
+
+Templates > New template (or Start from an example) in `pdfeditor` opens the
+designer; opening a `.pft` file or a folder's `template.json` does the same.
+
+- **Blocks** (left) lists every block in page order; drag rows to move them,
+  or use the Add menu at the end of each list. Click a block on the page to
+  find it here and edit it on the right.
+- **Data** (left) shows the sample input. Drag a value onto the page to show
+  it, a list to make a table of it, or a field of a list onto its table to
+  add a column. Edit sample data changes the input the preview uses; Load
+  JSON adds another input file as a sample.
+- The preview redraws as you type. The stacked-pages button in the toolbar
+  repeats every list's items 20 times to check page breaks; the box button
+  shows each block's outline.
+- Save writes a `.pft` file (one zip with the template and its files); the
+  ⋯ menu also saves into a folder, saves the preview as a PDF, or shows the
+  template's JSON. Pictures added on the right are packed into `assets/`.
+
+Shortcuts: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+Z / Ctrl+Y undo and redo,
+Ctrl+D duplicate, Delete remove, Alt+Up / Alt+Down move, Esc clear the
+selection (Cmd on a Mac).
+
 Check the format with `python3 -I tools/check.py` (needs the `jsonschema`
 package), and the output with `cargo run -p pagefern-render -- test templates/samples/*`.
 

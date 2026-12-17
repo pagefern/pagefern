@@ -6,6 +6,7 @@
 //! `open_requests`.
 
 mod app;
+mod designer;
 mod area;
 mod fontpick;
 mod history;

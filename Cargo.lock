@@ -4072,14 +4072,18 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
  "open",
+ "pagefern-render",
  "pe-core",
+ "pe-layout",
  "pe-ocr",
  "pe-render",
  "pe-shrink",
  "pe-sign",
+ "pe-template",
  "rfd",
  "rustls",
  "serde",
+ "serde_json",
  "ureq",
 ]
 
