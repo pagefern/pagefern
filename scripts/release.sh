@@ -74,10 +74,21 @@ if [ "$new" != "$current" ]; then
   echo "Version $current -> $new"
   # Cargo.toml: only the version line inside [workspace.package].
   perl -0pi -e 's/(\[workspace\.package\][^\[]*?\nversion\s*=\s*")[^"]+(")/${1}'"$new"'${2}/s' Cargo.toml
-  # Cargo.lock: the workspace crates (pe-*), so --locked builds still pass.
-  perl -0pi -e 's/(name = "pe-[a-z0-9-]+"\nversion = ")\Q'"$current"'\E(")/${1}'"$new"'${2}/g' Cargo.lock
+  # Cargo.lock: every workspace crate (pe-*, pagefern-render and any added later),
+  # read from crates/*/Cargo.toml, so --locked builds still pass.
+  for manifest in crates/*/Cargo.toml; do
+    name=$(sed -n 's/^name *= *"\([^"]*\)".*/\1/p' "$manifest" | head -n 1)
+    [ -n "$name" ] || continue
+    NAME="$name" perl -0pi -e 's/(name = "\Q$ENV{NAME}\E"\nversion = ")\Q'"$current"'\E(")/${1}'"$new"'${2}/g' Cargo.lock
+  done
   if command -v cargo >/dev/null 2>&1 && ! cargo metadata --locked --format-version 1 >/dev/null 2>&1; then
-    echo "Warning: cargo could not check Cargo.lock, so the release build may still ask to update it." >&2
+    echo "Cargo.lock is still out of date; refreshing the workspace entries"
+    cargo update --workspace
+    if ! cargo metadata --locked --format-version 1 >/dev/null 2>&1; then
+      echo "Error: Cargo.lock still doesn't match Cargo.toml, so the release build would fail. Nothing was committed or tagged." >&2
+      git checkout -- Cargo.toml Cargo.lock
+      exit 1
+    fi
   fi
   git add Cargo.toml Cargo.lock
   git commit -m "Release $tag"
