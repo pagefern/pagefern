@@ -6,6 +6,6 @@
     "before_round": "29187.60",
     "grand_total": "29188",
     "round_off": "0.40",
-    "grand_total_text": "\u20b929,188.00",
-    "words": "Rupees Twenty-Nine Thousand One Hundred Eighty-Eight Only"
+    "{{ $grand_total | currency }}": "₹29,188.00",
+    "{{ $grand_total | words }}": "Rupees Twenty-Nine Thousand One Hundred Eighty-Eight Only"
 }

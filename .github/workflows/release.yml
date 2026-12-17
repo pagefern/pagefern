@@ -11,6 +11,9 @@
 #   Windows  x86_64, ARM64 : setup .exe installer, portable .zip
 #   macOS    Apple silicon, Intel, universal : .dmg and .zip
 #   Linux    x86_64, aarch64 : .AppImage, .deb, .rpm, Arch .pkg.tar.zst, .tar.gz
+#   pagefern-render (template server, no PDFium): static Linux x86_64 and
+#     aarch64 (musl), macOS universal, Windows x86_64 and ARM64 archives,
+#     and a Docker image at ghcr.io/<owner>/pagefern-render
 #   SHA256SUMS.txt for all of the above
 #
 # Optional signing secrets (Settings > Secrets and variables > Actions). With
@@ -345,9 +348,125 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  render:
+    name: pagefern-render ${{ matrix.name }}
+    needs: meta
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - name: linux-aarch64
+            runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-musl
+          - name: macos-universal
+            runner: macos-15
+            target: aarch64-apple-darwin
+            target2: x86_64-apple-darwin
+          - name: windows-x86_64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: windows-aarch64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # musl builds compile ring's C and assembly with musl-gcc
+      CC_x86_64_unknown_linux_musl: musl-gcc
+      CC_aarch64_unknown_linux_musl: musl-gcc
+      # Windows builds carry the C runtime, so no VC++ redistributable is needed
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
+      CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install rustup if the image lacks it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            $host_triple = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
+            Invoke-WebRequest "https://static.rust-lang.org/rustup/dist/$host_triple/rustup-init.exe" -OutFile "$env:RUNNER_TEMP\rustup-init.exe"
+            & "$env:RUNNER_TEMP\rustup-init.exe" -y --default-toolchain none --profile minimal
+            "$env:USERPROFILE\.cargo\bin" >> $env:GITHUB_PATH
+          }
+      - name: Read the pinned Rust version
+        id: rust
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml | tr -d '\r')" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ matrix.target }}${{ matrix.target2 && format(', {0}', matrix.target2) || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-render-${{ matrix.name }}
+
+      - name: Install musl tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q musl-tools
+
+      - name: Build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release --locked -p pagefern-render --target "${{ matrix.target }}"
+          if [[ -n "${{ matrix.target2 }}" ]]; then
+            cargo build --release --locked -p pagefern-render --target "${{ matrix.target2 }}"
+          fi
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe=pagefern-render
+          [[ "$RUNNER_OS" == "Windows" ]] && exe=pagefern-render.exe
+          dir="pagefern-render-$VERSION-${{ matrix.name }}"
+          mkdir -p "$dir" dist
+          if [[ -n "${{ matrix.target2 }}" ]]; then
+            lipo -create -output "$dir/$exe" \
+              "target/${{ matrix.target }}/release/$exe" "target/${{ matrix.target2 }}/release/$exe"
+            lipo -info "$dir/$exe"
+          else
+            cp "target/${{ matrix.target }}/release/$exe" "$dir/$exe"
+          fi
+          cp crates/pagefern-render/README.md LICENSE-APACHE LICENSE-MIT "$dir/"
+          mkdir -p "$dir/templates"
+          cp -R templates/samples templates/schema "$dir/templates/"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            file "$dir/$exe"
+            if ldd "$dir/$exe" 2>&1 | grep -q '=>'; then
+              echo "::error::$exe is not statically linked"; ldd "$dir/$exe"; exit 1
+            fi
+          fi
+
+          # Smoke test: every sample renders, repeatably, with its expected totals
+          "$dir/$exe" --version
+          "$dir/$exe" test "$dir"/templates/samples/*
+          "$dir/$exe" pack "$dir/templates/samples/10-invoice" -o "$RUNNER_TEMP/invoice.pft"
+          "$dir/$exe" render "$RUNNER_TEMP/invoice.pft" --sample input.json -o "$RUNNER_TEMP/invoice.pdf"
+
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            7z a -tzip "dist/$dir.zip" "$dir" > /dev/null
+          else
+            tar -czf "dist/$dir.tar.gz" "$dir"
+          fi
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: render-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
   publish:
     name: Publish release
-    needs: [meta, linux, macos, windows]
+    needs: [meta, linux, macos, windows, render]
     if: needs.meta.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -381,3 +500,58 @@ jobs:
             [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
             gh release create "$TAG" "${flags[@]}" dist/*
           fi
+
+  docker:
+    name: pagefern-render Docker image
+    needs: [meta, render, publish]
+    if: needs.meta.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: render-linux-*
+          path: render
+          merge-multiple: true
+
+      - name: Lay out the image context
+        run: |
+          set -euo pipefail
+          ctx="$RUNNER_TEMP/ctx"
+          for pair in x86_64:amd64 aarch64:arm64; do
+            arch=${pair%%:*}; docker_arch=${pair##*:}
+            mkdir -p "$ctx/bin/$docker_arch"
+            tar -xzf "render/pagefern-render-$VERSION-linux-$arch.tar.gz" -C "$RUNNER_TEMP"
+            cp "$RUNNER_TEMP/pagefern-render-$VERSION-linux-$arch/pagefern-render" "$ctx/bin/$docker_arch/"
+          done
+          cp -R templates/samples "$ctx/templates"
+          image="ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')/pagefern-render"
+          tags="$image:$VERSION"
+          [[ "$PRERELEASE" == "true" ]] || tags="$tags,$image:latest"
+          echo "CTX=$ctx" >> "$GITHUB_ENV"
+          echo "TAGS=$tags" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ env.CTX }}
+          file: packaging/docker/render.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.TAGS }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.description=Pagefern template server: fills PDF templates with JSON data
+            org.opencontainers.image.licenses=MIT OR Apache-2.0

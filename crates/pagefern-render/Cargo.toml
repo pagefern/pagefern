@@ -1,0 +1,33 @@
+[package]
+name = "pagefern-render"
+description = "Renders Pagefern PDF templates with JSON data on servers: one file, a batch, or over HTTP (no PDFium, no browser)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "pagefern-render"
+path = "src/main.rs"
+
+[dependencies]
+pe-template = { path = "../pe-template" }
+pe-text = { path = "../pe-text" }
+pe-layout = { path = "../pe-layout" }
+pe-pdfwrite = { path = "../pe-pdfwrite" }
+serde_json.workspace = true
+zip.workspace = true
+tiny_http.workspace = true
+ttf-parser.workspace = true
+
+# Pictures by URL (only for hosts allowed with --allow-net). Windows and
+# macOS use the system's TLS and root certificates; elsewhere rustls with
+# ring and the Mozilla roots, so a static musl build needs no OpenSSL.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+ureq = { workspace = true, features = ["native-tls-no-default"] }
+
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+ureq = { workspace = true, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls.workspace = true
