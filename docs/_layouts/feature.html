@@ -11,55 +11,97 @@ layout: default
     related               optional list of permalinks of other feature pages
     covers                titles in _data/features.yml this page explains (the
                           feature cards link here through _includes/feature-card.html)
+    screenshot            optional {image, alt}: a screenshot from
+                          assets/img/screens/ (image is the base name, without
+                          -1200.webp) shown under the heading
+  The page's icon comes from _data/tasks.yml.
 {%- endcomment -%}
 {%- assign parent_title = page.parent_title | default: "Features" -%}
 {%- assign parent_url = page.parent_url | default: "/features/" -%}
 {%- assign crumb = page.crumb | default: page.h1 -%}
-<nav class="crumbs wrap" aria-label="Breadcrumb">
-  <a href="{{ '/' | relative_url }}">Home</a> <span aria-hidden="true">›</span>
-  <a href="{{ parent_url | relative_url }}">{{ parent_title }}</a> <span aria-hidden="true">›</span>
-  <span aria-current="page">{{ crumb }}</span>
-</nav>
-
-<section class="page-head feature-head">
+{%- assign page_icon = "" -%}
+{%- for g in site.data.tasks -%}{%- for i in g.items -%}
+  {%- if i.url == page.url -%}{%- assign page_icon = i.icon -%}{%- endif -%}
+{%- endfor -%}{%- endfor -%}
+{%- if page.platform_page -%}{%- assign page_icon = "monitor" -%}{%- endif -%}
+<section class="page-hero feature-head{% if page.screenshot %} has-shot{% endif %}">
+  <div class="hero-glow" aria-hidden="true"></div>
   <div class="wrap">
-    {%- if page.eyebrow %}<p class="eyebrow">{{ page.eyebrow }}</p>{% endif %}
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="{{ '/' | relative_url }}">Home</a> <span aria-hidden="true">/</span>
+      <a href="{{ parent_url | relative_url }}">{{ parent_title }}</a> <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ crumb }}</span>
+    </nav>
+    <div class="feature-title">
+      {%- if page_icon != "" %}<span class="feature-icon">{% include icon.html name=page_icon %}</span>{% endif %}
+      {%- if page.eyebrow %}<p class="eyebrow">{{ page.eyebrow }}</p>{% endif %}
+    </div>
     <h1>{{ page.h1 | default: page.title }}</h1>
     {%- if page.lede %}
     <p class="lede">{{ page.lede }}</p>
     {%- endif %}
     <div class="cta">
-      <a class="button primary" href="{{ '/download/' | relative_url }}">Download {{ site.product_name }} free</a>
-      <a class="button" href="{{ '/features/' | relative_url }}">See every feature</a>
+      <a class="button primary" href="{{ '/download/' | relative_url }}" data-os-download>{% include icon.html name="download" %}<span>Download {{ site.product_name }} free</span></a>
+      {%- if page.steps %}
+      <a class="button" href="#how-to"><span>{{ page.steps_title | default: "How to do it" }}</span>{% include icon.html name="arrow" %}</a>
+      {%- else %}
+      <a class="button" href="{{ '/features/' | relative_url }}"><span>See every feature</span>{% include icon.html name="arrow" %}</a>
+      {%- endif %}
     </div>
-    <p class="small">Free and open source · Windows, macOS and Linux · No account, works offline</p>
+    <p class="hero-meta">Free and open source · Windows, macOS and Linux · No account, works offline</p>
+    {%- if page.screenshot %}
+    <figure class="window page-shot">
+      <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+      <img src="{{ '/assets/img/screens/' | append: page.screenshot.image | append: '-1200.webp' | relative_url }}"
+           srcset="{{ '/assets/img/screens/' | append: page.screenshot.image | append: '-720.webp' | relative_url }} 720w, {{ '/assets/img/screens/' | append: page.screenshot.image | append: '-1200.webp' | relative_url }} 1200w"
+           sizes="(max-width: 1100px) 100vw, 1040px" width="1200" height="860" alt="{{ page.screenshot.alt }}">
+    </figure>
+    {%- endif %}
   </div>
 </section>
 
 <section class="feature-body">
-  <div class="wrap prose">
-  {%- if page.steps %}
-    <h2 id="how-to">{{ page.steps_title | default: "How to do it" }}</h2>
-    <ol class="steps">
-      {%- for s in page.steps %}
-      <li>{{ s | markdownify | remove: '<p>' | remove: '</p>' | strip }}</li>
-      {%- endfor %}
-    </ol>
-  {%- endif %}
+  <div class="wrap feature-layout">
+    <article class="prose">
+    {%- if page.steps %}
+      <h2 id="how-to">{{ page.steps_title | default: "How to do it" }}</h2>
+      <ol class="steps">
+        {%- for s in page.steps %}
+        <li>{{ s | markdownify | remove: '<p>' | remove: '</p>' | strip }}</li>
+        {%- endfor %}
+      </ol>
+    {%- endif %}
 {{ content }}
+    </article>
+    <aside class="feature-aside" aria-label="On this page">
+      <div class="aside-card toc-card" data-toc hidden>
+        <p class="aside-title">On this page</p>
+        <ol class="toc-list"></ol>
+      </div>
+      <div class="aside-card get-card">
+        <p class="aside-title">Get {{ site.product_name }}</p>
+        <p class="small">Free for Windows, macOS and Linux. No sign-up.</p>
+        <a class="button primary small-button" href="{{ '/download/' | relative_url }}" data-os-download>{% include icon.html name="download" %}<span>Download</span></a>
+      </div>
+    </aside>
   </div>
 </section>
 
 {%- if page.faq %}
 <section class="faq" id="faq">
-  <div class="wrap">
-    <h2>Questions</h2>
-    {%- for item in page.faq %}
-    <details>
-      <summary>{{ item.q }}</summary>
-      <p>{{ item.a }}</p>
-    </details>
-    {%- endfor %}
+  <div class="wrap faq-grid">
+    <div class="section-head">
+      <p class="eyebrow">FAQ</p>
+      <h2>Questions</h2>
+    </div>
+    <div class="faq-list">
+      {%- for item in page.faq %}
+      <details>
+        <summary>{{ item.q }}</summary>
+        <p>{{ item.a }}</p>
+      </details>
+      {%- endfor %}
+    </div>
   </div>
 </section>
 {%- endif %}
@@ -68,28 +110,35 @@ layout: default
 <section class="related">
   <div class="wrap">
     <h2>You can also</h2>
-    <div class="grid three">
+    <ul class="task-grid related-grid" role="list">
       {%- for r in page.related %}
         {%- assign rp = site.pages | where: "url", r | first %}
         {%- if rp %}
-      <a class="card link-card" href="{{ rp.url | relative_url }}">
-        <h3>{{ rp.h1 | default: rp.title }}</h3>
-        <p>{{ rp.summary }}</p>
-      </a>
+          {%- assign rp_icon = "arrow" -%}
+          {%- for g in site.data.tasks -%}{%- for i in g.items -%}{%- if i.url == rp.url -%}{%- assign rp_icon = i.icon -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
+          {%- if rp.platform_page -%}{%- assign rp_icon = "monitor" -%}{%- endif %}
+      <li><a class="task" href="{{ rp.url | relative_url }}">
+        <span class="task-icon">{% include icon.html name=rp_icon %}</span>
+        <span class="task-text"><strong>{{ rp.h1 | default: rp.title }}</strong><span>{{ rp.summary }}</span></span>
+      </a></li>
         {%- endif %}
       {%- endfor %}
-    </div>
+    </ul>
   </div>
 </section>
 {%- endif %}
 
-<section class="download-teaser">
-  <div class="wrap center">
-    <h2>Try it on your own PDFs</h2>
-    <p class="lede center-block">{{ site.product_name }} is free for Windows, macOS and Linux, with no sign-up.
-      It is open source and was built entirely by AI.</p>
-    <a class="button primary" href="{{ '/download/' | relative_url }}">Download {{ site.product_name }}</a>
-    <p class="small">Something missing or not working? <a href="{{ site.repository_url }}/issues">Tell us on GitHub</a>.</p>
+<section class="final-cta">
+  <div class="wrap">
+    <div class="cta-band">
+      <h2>Try it on your own PDFs</h2>
+      <p>{{ site.product_name }} is free for Windows, macOS and Linux, with no sign-up.
+        It is open source and was built entirely by AI.</p>
+      <div class="cta center-row">
+        <a class="button primary large" href="{{ '/download/' | relative_url }}" data-os-download>{% include icon.html name="download" %}<span>Download {{ site.product_name }}</span></a>
+      </div>
+      <p class="small">Something missing or not working? <a href="{{ site.repository_url }}/issues">Tell us on GitHub</a>.</p>
+    </div>
   </div>
 </section>
 

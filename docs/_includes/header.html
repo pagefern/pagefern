@@ -1,18 +1,31 @@
+{%- include donate-url.html %}
 <header class="site-header">
   <div class="wrap nav">
-    <a class="brand" href="{{ '/' | relative_url }}">
-      <img src="{{ '/icon.svg' | relative_url }}" alt="" width="32" height="32">
+    <a class="brand" href="{{ '/' | relative_url }}" aria-label="{{ site.product_name }} home">
+      <img src="{{ '/icon.svg' | relative_url }}" alt="" width="30" height="30">
       <span>{{ site.product_name }}</span>
     </a>
-    <nav aria-label="Main">
+    <nav class="nav-links" id="nav-links" aria-label="Main">
       <a href="{{ '/features/' | relative_url }}"{% if page.url == '/features/' %} aria-current="page"{% endif %}>Features</a>
+      <a href="{{ '/features/#guides' | relative_url }}">Guides</a>
       <a href="{{ '/download/' | relative_url }}"{% if page.url == '/download/' %} aria-current="page"{% endif %}>Download</a>
       <a href="{{ '/#faq' | relative_url }}">FAQ</a>
       <a href="{{ site.repository_url }}" rel="noopener">GitHub</a>
-      {%- include donate-url.html %}
       {%- if donate_url != "" %}
       <a href="{{ donate_url }}" rel="noopener">Support</a>
       {%- endif %}
     </nav>
+    <div class="nav-actions">
+      <button class="icon-button search-open" type="button" aria-label="Search the site" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /" data-search-open>
+        {% include icon.html name="search" %}<span class="search-hint" aria-hidden="true"><kbd data-mod-key>Ctrl</kbd><kbd>K</kbd></span>
+      </button>
+      <button class="icon-button theme-toggle" type="button" aria-label="Switch between light and dark" data-theme-toggle>
+        {% include icon.html name="moon" class="when-light" %}{% include icon.html name="sun" class="when-dark" %}
+      </button>
+      <a class="button primary small-button nav-download" href="{{ '/download/' | relative_url }}" data-os-download>{% include icon.html name="download" %}<span>Download</span></a>
+      <button class="icon-button menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav-links" data-menu-toggle>
+        {% include icon.html name="menu" %}
+      </button>
+    </div>
   </div>
 </header>

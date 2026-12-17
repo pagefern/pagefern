@@ -1,0 +1,56 @@
+# The "See it in action" tabs on the home page. `image` is the base name of
+# a screenshot in assets/img/screens/ (each comes as -1200.webp and
+# -720.webp, cropped to the app window). `url` is the guide page to read more.
+- id: markup
+  label: Mark up
+  icon: stamp
+  image: markup-stamps
+  alt: An invoice in Pagefern with arrows, circles, check marks, a freehand line and a green PAID stamp, with the stamp options in the edit pane.
+  title: Draw, circle and stamp
+  text: Lines, arrows, boxes, ovals, freehand ink and stamps such as APPROVED or PAID are drawn into the page, so every PDF reader shows them.
+  url: /features/draw-shapes-stamps-pdf/
+
+- id: sign
+  label: Sign
+  icon: signature
+  image: sign-place
+  alt: Pagefern placing a drawn signature on a page, with the signature pad and ink colours in the edit pane.
+  title: Sign in seconds
+  text: Draw, type or photograph your signature, drag it onto the line and keep it for next time. Certificate signatures are one click away.
+  url: /features/sign-pdf/
+
+- id: redact
+  label: Redact
+  icon: redact
+  image: redacted
+  alt: An employee record in Pagefern with a name, tax number and bank account covered by black redaction boxes.
+  title: Redact for good
+  text: What you mark is taken out of the file, not just hidden. Find and mark blacks out a name or number everywhere it appears.
+  url: /features/redact-pdf/
+
+- id: cover
+  label: Cover
+  icon: eraser
+  image: cover-area
+  alt: Pagefern covering an area of a scanned page with a patch of clean background taken from another part of the page.
+  title: Cover a stamp or smudge
+  text: Hide content with background taken from a clean part of the page, blended at the seams. What was underneath is removed.
+  url: /features/cover-remove-pdf-content/
+
+- id: ocr
+  label: Searchable scans
+  icon: scan-text
+  image: ocr-find
+  alt: A scanned lease agreement in Pagefern with the word Bangalore found and highlighted after the scan was made searchable.
+  title: Make scans searchable
+  text: Read the words in scanned pages on your own computer, then search, select and copy them while the page looks exactly the same.
+  url: /features/ocr-searchable-pdf/
+
+- id: compress
+  label: Compress
+  icon: compress
+  image: compress
+  alt: Pagefern's Compress dialog offering High quality, Balanced and Smallest for a 48.3 MB scanned PDF.
+  title: Shrink big scans
+  text: Store scanned pages again at the resolution they are shown at. Files often end up many times smaller, with text and forms untouched.
+  url: /features/compress-scanned-pdf/

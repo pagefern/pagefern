@@ -17,6 +17,9 @@ lede: >-
   the page and cover what you don't want with the scan's own pixels, so every change keeps
   the grain, blur and colour of the original.
 summary: Type matching words, and copy and cover parts of a scan with its own pixels.
+screenshot:
+  image: smart-text
+  alt: "Smart text in Pagefern matching the font of a line on a scanned page, with the searchable font list open."
 keywords: edit scanned PDF, match font in PDF, add text to scanned PDF, edit scanned document, scanned PDF editor, copy part of PDF page, move text in scanned PDF, clean up scanned PDF
 covers:
   - Edit scanned pages

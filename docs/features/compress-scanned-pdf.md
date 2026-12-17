@@ -16,6 +16,9 @@ lede: >-
   Pagefern stores the page pictures again at the size they are shown, and the file
   usually becomes many times smaller while it stays just as easy to read.
 summary: Make scanned and image-heavy PDFs many times smaller, on your own computer.
+screenshot:
+  image: compress
+  alt: "The Compress dialog in Pagefern offering High quality, Balanced and Smallest for a 48.3 MB scanned PDF."
 keywords: compress scanned PDF, reduce PDF size, make PDF smaller, shrink PDF offline, compress PDF open source, reduce scanned PDF file size, PDF compressor free, compress PDF for email
 covers:
   - Compress scanned PDFs

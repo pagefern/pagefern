@@ -1,6 +1,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b4f4a">
+<meta name="theme-color" content="#f7faf9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#070d0c" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<script>
+  // Apply the visitor's chosen theme before the page paints (no flash).
+  (function () {
+    var d = document.documentElement;
+    d.className += " js";
+    try { var t = localStorage.getItem("pf-theme"); if (t === "light" || t === "dark") d.setAttribute("data-theme", t); } catch (e) {}
+  })();
+</script>
 <meta name="pe-repo" content="{{ site.github_repo }}">
 {% seo %}
 <meta name="keywords" content="{{ page.keywords | default: 'PDF editor, PDF viewer, open source PDF editor, free PDF editor, edit PDF text, fill PDF forms, PDF annotation, Windows, macOS, Linux, AI-built software' | escape }}">

@@ -16,6 +16,9 @@ lede: >-
   line of Arabic or Chinese. Pick any font on your computer, or just type and a font that
   has the letters is picked for you.
 summary: Add text and stamps in Indian and other scripts, in any installed font, shaped and searchable.
+screenshot:
+  image: hero-any-language
+  alt: "An invoice in Pagefern with added Hindi and Malayalam text and a red Hindi stamp found by searching for its word."
 keywords: Hindi PDF editor, type Hindi in PDF, Tamil PDF editor, Malayalam PDF editor, Bengali PDF, Telugu PDF, Kannada PDF, Gujarati PDF, Punjabi PDF, Odia PDF, Marathi PDF, add Unicode text to PDF, Arabic PDF editor, Hebrew PDF, Chinese text in PDF, Japanese PDF, Korean PDF, Russian PDF, custom font PDF, embed font in PDF
 covers:
   - Any language, including Indian scripts
@@ -32,7 +35,7 @@ faq:
   - q: Will the letters join correctly?
     a: Yes. Conjuncts, vowel signs and other joined letters are shaped the way the script needs, with the same text-shaping engine used by web browsers, and right-to-left scripts such as Arabic and Hebrew run right to left.
   - q: Can the text be searched and copied afterwards?
-    a: Yes. The words are real text with a map back to the letters you typed, so Find, copy and paste work in other PDF readers too, not only in {{ site.product_name }}.
+    a: Yes. The words are real text with a map back to the letters you typed, so Find, copy and paste work in other PDF readers too, not only in Pagefern.
   - q: Will it look the same on another computer?
     a: Yes. The font is embedded in the PDF, usually with only the letters you used, so the file stays small and the person you send it to doesn't need the font.
   - q: What if no font on my computer has the letters?

@@ -1,6 +1,9 @@
 {%- comment -%}
   One feature card. Links to the feature page whose front matter `covers`
-  this card's title, or to the coming-soon page for a planned feature.
+  this card's title, or to the coming-soon page for a planned feature, and
+  takes that page's icon from _data/tasks.yml.
+  Use: {% include feature-card.html f=item %} (add size="wide" for a
+  bigger card in the home page's highlights)
 {%- endcomment -%}
 {%- assign card_url = "" -%}
 {%- assign card_pages = site.pages | where: "feature_page", true -%}
@@ -11,9 +14,18 @@
   {%- assign card_slug = include.f.title | slugify -%}
   {%- assign card_url = '/features/coming-soon/#' | append: card_slug -%}
 {%- endif -%}
-<article class="card{% if include.f.status == 'coming-soon' %} soon{% endif %}">
+{%- assign card_icon = "check" -%}
+{%- for g in site.data.tasks -%}{%- for i in g.items -%}
+  {%- if i.url == card_url -%}{%- assign card_icon = i.icon -%}{%- endif -%}
+{%- endfor -%}{%- endfor -%}
+<article class="card feature-card{% if include.f.status == 'coming-soon' %} soon{% endif %}{% if include.size %} {{ include.size }}{% endif %}" data-filter-text="{{ include.f.title | append: ' ' | append: include.f.text | escape }}">
+  <span class="card-icon">{% include icon.html name=card_icon %}</span>
   <h3>{% if card_url != "" %}<a href="{{ card_url | relative_url }}">{{ include.f.title }}</a>{% else %}{{ include.f.title }}{% endif %}</h3>
   <p>{{ include.f.text }}</p>
-  {%- if include.f.status == 'coming-soon' %}<span class="badge">Coming soon</span>{% endif -%}
-  {%- if include.f.since %}<span class="badge since">Since {{ include.f.since }}</span>{% endif %}
+  {%- if include.f.status == 'coming-soon' or include.f.since %}
+  <p class="badges">
+    {%- if include.f.status == 'coming-soon' %}<span class="badge">Coming soon</span>{% endif -%}
+    {%- if include.f.since %}<span class="badge since">Since {{ include.f.since }}</span>{% endif %}
+  </p>
+  {%- endif %}
 </article>

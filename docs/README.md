@@ -84,6 +84,27 @@ When a feature lands:
 
 Only say what the released app does, and keep the "not yet" notes honest.
 
+### Home page tasks, screenshots and icons
+
+- `_data/tasks.yml` groups the guide pages by job ("Edit and write", "Sign and
+  protect" and so on) for the "What do you need to do?" grid on the home and
+  features pages. Each entry is a guide's permalink and an icon name. A new
+  `feature_page` that isn't listed still shows, under "More"; add it to the
+  right group.
+- `_data/showcase.yml` is the tabbed "See it in action" strip on the home page.
+- Screenshots live in `assets/img/screens/` as WebP, each in two widths
+  (`name.webp` 1200 px and `name-720.webp`). A guide page shows one under its
+  heading when its front matter has
+  `screenshot: { image: name, alt: "what the picture shows" }`. Use real app
+  screenshots only.
+- Icons are a small SVG sprite in `_includes/icons.html`; use one with
+  `{% include icon.html name="redact" %}`.
+- The home page's `announce:` front matter (`text`, `url`) is the small
+  "New:" link above the heading. Remove it to hide the link.
+- Front matter values are YAML: put a value in quotes when it contains a
+  colon followed by a space, or the page loses its layout. Liquid such as
+  `{{ site.product_name }}` is not expanded in front matter; write the name.
+
 ## Search engines
 
 `jekyll-sitemap` writes `/pagefern/sitemap.xml`. Crawlers only read

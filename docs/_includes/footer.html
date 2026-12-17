@@ -1,29 +1,58 @@
+{%- include donate-url.html %}
+{%- assign footer_guides = site.pages | where: "feature_page", true | sort: "order" %}
+{%- assign footer_os = site.pages | where: "platform_page", true | sort: "order" %}
 <footer class="site-footer">
   <div class="wrap">
-    <p><strong>{{ site.product_name }}</strong> is free and open source software, licensed {{ site.license }}.
-      Written by AI agents, directed by a human maintainer.
-      <a href="{{ site.repository_url }}">Source code</a> ·
-      <a href="{{ site.repository_url }}/issues">Report a problem</a> ·
-      <a href="{{ site.repository_url }}/releases">All releases</a> ·
-      <a href="{{ '/terms/' | relative_url }}">Terms of Use</a>
-      {%- include donate-url.html %}{% if donate_url != "" %} ·
-      <a href="{{ donate_url }}" rel="noopener">Buy me a coffee</a>{% endif %}</p>
-    {%- assign footer_guides = site.pages | where: "feature_page", true | sort: "order" %}
-    {%- if footer_guides.size > 0 %}
-    <p class="footer-guides">What you can do:
-      {%- for g in footer_guides %}
-      <a href="{{ g.url | relative_url }}">{{ g.crumb }}</a>{% unless forloop.last %} ·{% endunless %}
-      {%- endfor %}
-      {%- assign footer_os = site.pages | where: "platform_page", true | sort: "order" %}
-      {%- if footer_os.size > 0 %}<br>{{ site.product_name }} for
-      {%- for g in footer_os %}
-      <a href="{{ g.url | relative_url }}">{{ g.crumb }}</a>{% unless forloop.last %} ·{% endunless %}
-      {%- endfor %}{% endif %}</p>
-    {%- endif %}
-    <p>Pages are rendered with <a href="https://pdfium.googlesource.com/pdfium/">PDFium</a> (BSD-3-Clause).</p>
-    <p class="legal">Adobe, Acrobat and Acrobat Reader are either registered trademarks or trademarks of Adobe
-      in the United States and/or other countries. {{ site.product_name }} is an independent open source project
-      and is not affiliated with, endorsed by or sponsored by Adobe. Other names are the trademarks of their
-      owners and are used only to identify their products.</p>
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="{{ '/' | relative_url }}">
+          <img src="{{ '/icon.svg' | relative_url }}" alt="" width="28" height="28">
+          <span>{{ site.product_name }}</span>
+        </a>
+        <p><strong>{{ site.product_name }}</strong> is free and open source software, licensed {{ site.license }}.
+          Written by AI agents, directed by a human maintainer.</p>
+        <div class="footer-cta">
+          <a class="button primary small-button" href="{{ '/download/' | relative_url }}">{% include icon.html name="download" %}<span>Download</span></a>
+          {%- if donate_url != "" %}
+          <a class="button small-button" href="{{ donate_url }}" rel="noopener">{% include icon.html name="coffee" %}<span>Buy me a coffee</span></a>
+          {%- endif %}
+        </div>
+      </div>
+      <nav class="footer-col" aria-label="Product">
+        <h2>Product</h2>
+        <a href="{{ '/features/' | relative_url }}">All features</a>
+        <a href="{{ '/download/' | relative_url }}">Download</a>
+        {%- for g in footer_os %}
+        <a href="{{ g.url | relative_url }}">{{ site.product_name }} for {{ g.crumb }}</a>
+        {%- endfor %}
+        <a href="{{ '/features/coming-soon/' | relative_url }}">Coming soon</a>
+        <a href="{{ '/terms/' | relative_url }}">Terms of Use</a>
+      </nav>
+      <nav class="footer-col footer-guides" aria-label="What you can do">
+        <h2>What you can do</h2>
+        <div class="footer-guide-list">
+          {%- for g in footer_guides %}
+          <a href="{{ g.url | relative_url }}">{{ g.crumb }}</a>
+          {%- endfor %}
+        </div>
+      </nav>
+      <nav class="footer-col" aria-label="Project">
+        <h2>Project</h2>
+        <a href="{{ site.repository_url }}">Source code</a>
+        <a href="{{ site.repository_url }}/issues">Report a problem</a>
+        <a href="{{ site.repository_url }}/releases">All releases</a>
+        <a href="{{ '/llms.txt' | relative_url }}">llms.txt</a>
+        {%- if donate_url != "" %}
+        <a href="{{ donate_url }}" rel="noopener">Buy me a coffee</a>
+        {%- endif %}
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <p>Pages are rendered with <a href="https://pdfium.googlesource.com/pdfium/">PDFium</a> (BSD-3-Clause).</p>
+      <p class="legal">Adobe, Acrobat and Acrobat Reader are either registered trademarks or trademarks of Adobe
+        in the United States and/or other countries. {{ site.product_name }} is an independent open source project
+        and is not affiliated with, endorsed by or sponsored by Adobe. Other names are the trademarks of their
+        owners and are used only to identify their products.</p>
+    </div>
   </div>
 </footer>

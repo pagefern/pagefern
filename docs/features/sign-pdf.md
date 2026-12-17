@@ -16,6 +16,9 @@ lede: >-
   Make your signature once, place it where it belongs, and keep it for next time if you
   like. Everything stays on your computer.
 summary: Draw, type or photograph your signature and place it on the page.
+screenshot:
+  image: sign-place
+  alt: "A drawn signature being placed on a page in Pagefern, with the signature pad and ink colours in the edit pane."
 keywords: sign PDF, sign PDF free, electronic signature PDF, add signature to PDF, draw signature on PDF, initials PDF, sign PDF offline
 covers:
   - Visual signatures

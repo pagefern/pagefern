@@ -1,0 +1,31 @@
+{%- comment -%}
+  The quick search (Ctrl+K, Cmd+K or /): a dialog that filters the site's
+  guides, system pages and main pages as you type. Its list is the JSON
+  below, built from the pages' front matter; assets/js/site.js does the rest.
+  Without JavaScript the search button does nothing and the page is unchanged.
+{%- endcomment -%}
+{%- assign s_guides = site.pages | where: "feature_page", true | sort: "order" -%}
+{%- assign s_os = site.pages | where: "platform_page", true | sort: "order" -%}
+<dialog class="search-dialog" id="search-dialog" aria-label="Search {{ site.product_name }}">
+  <form method="dialog" class="search-box" role="search">
+    {% include icon.html name="search" %}
+    <input type="search" id="search-input" placeholder="What do you want to do? Try “sign”, “redact” or “Linux”" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-describedby="search-help">
+    <button class="icon-button" value="close" aria-label="Close search">{% include icon.html name="close" %}</button>
+  </form>
+  <ul class="search-results" id="search-results" role="listbox" aria-label="Results"></ul>
+  <p class="search-help" id="search-help"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+</dialog>
+<script type="application/json" id="search-index">[
+  {%- for p in s_guides %}
+  { "t": {{ p.crumb | default: p.h1 | jsonify }}, "s": {{ p.summary | default: "" | jsonify }}, "k": {{ p.keywords | default: "" | append: " " | append: p.h1 | jsonify }}, "u": {{ p.url | relative_url | jsonify }}, "g": "Guide" },
+  {%- endfor %}
+  {%- for p in s_os %}
+  { "t": {{ site.product_name | append: " for " | append: p.crumb | jsonify }}, "s": {{ p.summary | default: "" | jsonify }}, "k": {{ p.keywords | default: "" | jsonify }}, "u": {{ p.url | relative_url | jsonify }}, "g": "System" },
+  {%- endfor %}
+  { "t": "Download", "s": "Windows, macOS and Linux downloads of the latest release", "k": "download install setup exe dmg appimage deb rpm arch release", "u": {{ '/download/' | relative_url | jsonify }}, "g": "Page" },
+  { "t": "All features", "s": "Everything {{ site.product_name }} does today", "k": "features list what can it do", "u": {{ '/features/' | relative_url | jsonify }}, "g": "Page" },
+  { "t": "Coming soon", "s": "What is planned next", "k": "roadmap planned next ideas", "u": {{ '/features/coming-soon/' | relative_url | jsonify }}, "g": "Page" },
+  { "t": "Questions", "s": "Common questions about {{ site.product_name }}", "k": "faq help free adobe warning unknown developer", "u": {{ '/#faq' | relative_url | jsonify }}, "g": "Page" },
+  { "t": "Terms of Use", "s": "Warranty, liability and the anonymous usage counts", "k": "terms legal privacy analytics usage", "u": {{ '/terms/' | relative_url | jsonify }}, "g": "Page" },
+  { "t": "Source code on GitHub", "s": "Read, build and change every line", "k": "github source code open source contribute issues", "u": {{ site.repository_url | jsonify }}, "g": "Project" }
+]</script>
