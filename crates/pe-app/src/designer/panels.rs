@@ -32,6 +32,7 @@ pub fn kind_icon(t: &str) -> &'static str {
         "if" | "switch" => icon::GIT_BRANCH,
         "qr" => icon::QR_CODE,
         "barcode" => icon::BARCODE,
+        "signature" => icon::SEAL_CHECK,
         "rule" => icon::MINUS,
         "spacer" => icon::ARROWS_VERTICAL,
         "page_break" => icon::SCISSORS,
@@ -492,6 +493,16 @@ impl Designer {
                 if ui.checkbox(&mut on, "Print the value under the bars").changed() {
                     self.act(|t| doc::set_key(t, path, "show_text", (!on).then_some(J::Bool(false))));
                 }
+            }
+            "signature" => {
+                self.text_field(ui, path, "name", "Field name", 1, true);
+                self.text_field(ui, path, "reason", "Reason", 1, true);
+                self.text_field(ui, path, "location", "Place", 1, true);
+                ui.label(
+                    RichText::new("pagefern-render --sign signs the first field (or --sign-field NAME) with a certificate. Without one, the field stays empty for the reader to sign.")
+                        .small()
+                        .weak(),
+                );
             }
             "spacer" => self.length(ui, path, "height", "Height", false),
             _ => {}

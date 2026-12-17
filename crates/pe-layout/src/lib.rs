@@ -64,6 +64,8 @@ pub enum Item {
     /// A page of a PDF (a letterhead) drawn over the box.
     Pdf { asset: usize, x: f32, y: f32, w: f32, h: f32 },
     Link { x: f32, y: f32, w: f32, h: f32, uri: String },
+    /// An empty signature field.
+    Signature { x: f32, y: f32, w: f32, h: f32, name: String, reason: Option<String>, location: Option<String> },
     /// Items drawn together: turned `rotate` degrees (clockwise) about
     /// `center`, see-through by `opacity`, cut to `clip` (before turning).
     Group { items: Vec<Item>, rotate: f32, center: (f32, f32), opacity: f32, clip: Option<[f32; 4]> },
@@ -81,7 +83,7 @@ impl Item {
                     g.y += dy;
                 }
             }
-            Item::Rect { x, y, .. } | Item::Image { x, y, .. } | Item::Pdf { x, y, .. } | Item::Link { x, y, .. } | Item::Outline { x, y, .. } => {
+            Item::Rect { x, y, .. } | Item::Image { x, y, .. } | Item::Pdf { x, y, .. } | Item::Link { x, y, .. } | Item::Signature { x, y, .. } | Item::Outline { x, y, .. } => {
                 *x += dx;
                 *y += dy;
             }
@@ -143,7 +145,7 @@ impl Item {
                     c[3] *= s;
                 }
             }
-            Item::Pdf { x, y, w, h, .. } | Item::Link { x, y, w, h, .. } | Item::Outline { x, y, w, h, .. } => {
+            Item::Pdf { x, y, w, h, .. } | Item::Link { x, y, w, h, .. } | Item::Signature { x, y, w, h, .. } | Item::Outline { x, y, w, h, .. } => {
                 px(x);
                 py(y);
                 *w *= s;

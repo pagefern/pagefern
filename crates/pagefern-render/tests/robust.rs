@@ -134,7 +134,7 @@ fn mutate(v: &mut J, r: &mut Rng) -> String {
                 format!("{shown}: one item repeated {n} more times")
             }
             J::Object(m) => {
-                m.insert("type".into(), json!(["text", "table", "row", "group", "if", "repeat", "image", "qr", "summary", "list", "page_break", "barcode"][r.below(12)]));
+                m.insert("type".into(), json!(["text", "table", "row", "group", "if", "repeat", "image", "qr", "summary", "list", "page_break", "barcode", "signature"][r.below(13)]));
                 format!("{shown}: type changed")
             }
             _ => {

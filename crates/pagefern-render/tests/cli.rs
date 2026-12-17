@@ -1,4 +1,4 @@
-//! The binary, driven as a user would: the ten samples as golden tests,
+//! The binary, driven as a user would: the samples as golden tests,
 //! packing, batches, exit codes and the HTTP server.
 
 use std::io::{Read, Write};
@@ -8,7 +8,7 @@ use std::process::{Command, Output, Stdio};
 
 fn bin() -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_pagefern-render"));
-    c.env_remove("SOURCE_DATE_EPOCH").env_remove("PAGEFERN_RENDER_TOKEN");
+    c.env_remove("SOURCE_DATE_EPOCH").env_remove("PAGEFERN_RENDER_TOKEN").env_remove("PAGEFERN_SIGN_PASSWORD");
     c
 }
 
@@ -37,11 +37,11 @@ fn run(c: &mut Command) -> Output {
 fn every_sample_passes_the_test_command() {
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(samples()).unwrap().map(|e| e.unwrap().path()).collect();
     dirs.sort();
-    assert_eq!(dirs.len(), 11);
+    assert_eq!(dirs.len(), 12);
     let o = run(bin().arg("test").args(&dirs));
     assert!(o.status.success());
     let out = String::from_utf8_lossy(&o.stdout);
-    assert!(out.contains("16 passed, 0 failed"), "{out}");
+    assert!(out.contains("17 passed, 0 failed"), "{out}");
     assert!(out.contains("08-totals/input.json: 1 page, 0 warnings, 9 expected values match"), "{out}");
     assert!(out.contains("10-invoice/input.json: 3 pages"), "{out}");
 }
@@ -207,4 +207,42 @@ fn server_renders_validates_and_guards() {
     assert_eq!(get(port, "/v1/templates/totals/schema", t).0, 200);
     let (_, _, m) = get(port, "/metrics", t);
     assert!(String::from_utf8_lossy(&m).contains("pagefern_renders_total 3"));
+}
+
+#[test]
+fn signs_into_the_template_field_or_invisibly() {
+    let d = tmp("sign");
+    let certs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../pe-sign/tests/data");
+    let out = d.join("grn.pdf");
+    let o = run(bin().arg("render").arg(sample("12-signatures")).arg("--sign").arg(certs.join("rsa.p12")).env("PAGEFERN_SIGN_PASSWORD", "pagefern-test").arg("-o").arg(&out));
+    assert!(o.status.success());
+    let sigs = pe_sign::verify(&std::fs::read(&out).unwrap()).unwrap();
+    assert_eq!(sigs.len(), 1, "only the first field is signed");
+    assert_eq!(sigs[0].field, "Quality");
+    assert_eq!(sigs[0].status, pe_sign::Status::Intact);
+    assert_eq!(sigs[0].reason.as_deref(), Some("Quality check of GRN GRN-2026-0412"));
+    let doc = lopdf::Document::load_mem(&std::fs::read(&out).unwrap()).unwrap();
+    let form = doc.catalog().unwrap().get(b"AcroForm").unwrap();
+    let form = match form.as_reference() {
+        Ok(r) => doc.get_dictionary(r).unwrap(),
+        Err(_) => form.as_dict().unwrap(),
+    };
+    assert_eq!(form.get(b"Fields").unwrap().as_array().unwrap().len(), 2, "the stores field is still there, empty");
+
+    // A password file, a field by name and a PEM key.
+    let pw = d.join("pw.txt");
+    std::fs::write(&pw, "pagefern-test\n").unwrap();
+    let stores = d.join("stores.pdf");
+    assert!(run(bin().arg("render").arg(sample("12-signatures")).arg("--sign").arg(certs.join("rsa.p12")).arg("--sign-password-file").arg(&pw).args(["--sign-field", "Stores", "-o"]).arg(&stores)).status.success());
+    assert_eq!(pe_sign::verify(&std::fs::read(&stores).unwrap()).unwrap()[0].field, "Stores");
+    let plain = d.join("plain.pdf");
+    assert!(run(bin().arg("render").arg(sample("01-text-field")).arg("--sign").arg(certs.join("ec256.pem")).args(["--sign-reason", "Issued", "-o"]).arg(&plain)).status.success());
+    let s = pe_sign::verify(&std::fs::read(&plain).unwrap()).unwrap();
+    assert_eq!((&s[0].status, s[0].page, s[0].reason.as_deref()), (&pe_sign::Status::Intact, None, Some("Issued")));
+
+    // Mistakes stop the render.
+    assert_eq!(run(bin().arg("render").arg(sample("12-signatures")).arg("--sign").arg(certs.join("ec256.pem")).args(["--sign-field", "Nope", "-o"]).arg(d.join("x.pdf"))).status.code(), Some(2));
+    assert_eq!(run(bin().arg("render").arg(sample("12-signatures")).arg("--sign").arg(certs.join("rsa.p12")).env_remove("PAGEFERN_SIGN_PASSWORD").arg("-o").arg(d.join("x.pdf"))).status.code(), Some(2));
+    assert_eq!(run(bin().arg("render").arg(sample("12-signatures")).args(["--sign-field", "Stores", "-o"]).arg(d.join("x.pdf"))).status.code(), Some(2));
+    assert!(!d.join("x.pdf").exists());
 }

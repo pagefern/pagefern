@@ -196,6 +196,7 @@ pub fn block_title(b: &J) -> String {
         "if" => b.get("test").and_then(J::as_str).map(|e| format!("if {e}")),
         "switch" => b.get("value").and_then(J::as_str).map(|e| format!("by {e}")),
         "qr" | "barcode" => b.get("value").and_then(J::as_str).map(str::to_owned),
+        "signature" => b.get("name").and_then(J::as_str).map(str::to_owned),
         _ => None,
     };
     let name = kind_name(t);
@@ -224,6 +225,7 @@ pub const KINDS: &[(&str, &str, &str)] = &[
     ("if", "Show if", "Blocks shown only when a test is true"),
     ("qr", "QR code", "A QR code from text or a link"),
     ("barcode", "Barcode", "Code 128, Code 39, EAN-13, UPC-A or ITF-14"),
+    ("signature", "Signature field", "A box signed with a certificate when rendered, or left for the reader to sign"),
     ("rule", "Line", "A horizontal line"),
     ("spacer", "Space", "Empty room of a set height"),
     ("page_break", "Page break", "Start a new page"),
@@ -261,6 +263,7 @@ pub fn new_block(kind: &str, list: Option<&str>) -> J {
         "if" => json!({ "type": "if", "test": "true", "then": [ { "type": "text", "text": "Shown when the test is true" } ] }),
         "qr" => json!({ "type": "qr", "value": "https://example.com", "width": 72 }),
         "barcode" => json!({ "type": "barcode", "symbology": "code128", "value": "PF-0001", "height": 40 }),
+        "signature" => json!({ "type": "signature", "name": "Signature", "width": 170, "height": 50, "border": { "width": 0.5, "color": "#d0d7de", "style": "dashed" } }),
         "rule" => json!({ "type": "rule", "margin": [4, 0] }),
         "spacer" => json!({ "type": "spacer", "height": 12 }),
         "page_break" => json!({ "type": "page_break" }),

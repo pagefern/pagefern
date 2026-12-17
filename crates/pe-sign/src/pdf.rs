@@ -32,6 +32,8 @@ pub enum Placement {
     Corner { page: usize, corner: Corner },
     /// A box on a page (0-based), in PDF points: left, bottom, right, top.
     Rect { page: usize, rect: [f32; 4] },
+    /// An empty signature field already in the file, by its name.
+    Field { name: String },
 }
 
 /// What goes into a signature besides the key.
@@ -43,6 +45,10 @@ pub struct SignOptions {
     pub placement: Placement,
     /// The signing time, seconds since 1970; now when `None`.
     pub time: Option<i64>,
+    /// For a field already in the file: keep the field's own appearance
+    /// rather than draw the signer's name, date and reason in it. PDF/A
+    /// needs this, since the drawn text uses a font that isn't embedded.
+    pub keep_appearance: bool,
 }
 
 /// The `/Contents` hex string is reserved at this many bytes more than the
@@ -162,6 +168,63 @@ fn page_box(doc: &Document, page: ObjectId) -> [f32; 4] {
     [0.0, 0.0, 612.0, 792.0]
 }
 
+/// A PDF text string as text (UTF-16 with its byte order mark, or one
+/// byte a letter).
+fn pdf_text(b: &[u8]) -> String {
+    match b.strip_prefix(&[0xFE, 0xFF]) {
+        Some(u) => String::from_utf16_lossy(&u.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect::<Vec<_>>()),
+        None => b.iter().map(|&c| c as char).collect(),
+    }
+}
+
+/// The empty signature field called `name`: its object, its dictionary,
+/// its page and its box (left, bottom, right, top).
+fn find_field(doc: &Document, root: &Dictionary, name: &str) -> Result<(ObjectId, Dictionary, ObjectId, [f32; 4])> {
+    let fields = root
+        .get(b"AcroForm")
+        .and_then(|o| doc.dereference(o))
+        .and_then(|(_, o)| o.as_dict())
+        .and_then(|f| f.get(b"Fields"))
+        .and_then(|o| doc.dereference(o))
+        .and_then(|(_, o)| o.as_array())
+        .cloned()
+        .unwrap_or_default();
+    for f in &fields {
+        let Ok(fid) = f.as_reference() else { continue };
+        let Ok(d) = doc.get_dictionary(fid) else { continue };
+        if d.get(b"T").and_then(|t| t.as_str()).map(pdf_text).ok().as_deref() != Some(name) {
+            continue;
+        }
+        if d.get(b"FT").and_then(|o| o.as_name()).ok() != Some(&b"Sig"[..]) {
+            return Err(Error::Pdf(format!("the field '{name}' is not a signature field")));
+        }
+        if d.has(b"V") {
+            return Err(Error::Pdf(format!("the signature field '{name}' is already signed")));
+        }
+        if d.has(b"Kids") {
+            return Err(Error::Pdf(format!("the signature field '{name}' shows on more than one page, which can't be signed yet")));
+        }
+        let page = match d.get(b"P").and_then(|o| o.as_reference()) {
+            Ok(p) => p,
+            Err(_) => *doc
+                .get_pages()
+                .values()
+                .find(|p| {
+                    doc.get_dictionary(**p)
+                        .and_then(|pd| pd.get(b"Annots"))
+                        .and_then(|o| doc.dereference(o))
+                        .and_then(|(_, o)| o.as_array())
+                        .is_ok_and(|a| a.iter().any(|o| o.as_reference().ok() == Some(fid)))
+                })
+                .ok_or_else(|| Error::Pdf(format!("the signature field '{name}' is on no page")))?,
+        };
+        let r: Vec<f32> = d.get(b"Rect").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|o| o.as_float().ok()).collect()).unwrap_or_default();
+        let rect = if r.len() == 4 { [r[0].min(r[2]), r[1].min(r[3]), r[0].max(r[2]), r[1].max(r[3])] } else { [0.0; 4] };
+        return Ok((fid, d.clone(), page, rect));
+    }
+    Err(Error::Pdf(format!("the file has no signature field called '{name}'")))
+}
+
 /// Names of the fields at the top of the form, to pick a new one.
 fn field_names(doc: &Document, fields: &[Object]) -> Vec<Vec<u8>> {
     fields
@@ -184,11 +247,15 @@ pub fn sign(pdf: &[u8], id: &Identity, opts: &SignOptions) -> Result<Vec<u8>> {
     let size = doc.trailer.get(b"Size").and_then(|o| o.as_i64()).unwrap_or(0).max(doc.max_id as i64 + 1) as u32;
     let root_id = doc.trailer.get(b"Root").and_then(|o| o.as_reference()).map_err(|_| Error::Pdf("no document catalog".into()))?;
     let pages = doc.get_pages();
-    let page_index = match opts.placement {
-        Placement::Invisible => 0,
-        Placement::Corner { page, .. } | Placement::Rect { page, .. } => page,
+    let target = match &opts.placement {
+        Placement::Field { name } => Some(find_field(&doc, doc.get_dictionary(root_id)?, name)?),
+        _ => None,
     };
-    let page_id = *pages.get(&(page_index as u32 + 1)).ok_or_else(|| Error::Pdf(format!("no page {}", page_index + 1)))?;
+    let page_id = match (&target, &opts.placement) {
+        (Some(t), _) => t.2,
+        (None, Placement::Corner { page, .. } | Placement::Rect { page, .. }) => *pages.get(&(*page as u32 + 1)).ok_or_else(|| Error::Pdf(format!("no page {}", page + 1)))?,
+        (None, _) => *pages.get(&1).ok_or_else(|| Error::Pdf("no page 1".into()))?,
+    };
 
     let mut next = size;
     let mut alloc = || {
@@ -206,11 +273,15 @@ pub fn sign(pdf: &[u8], id: &Identity, opts: &SignOptions) -> Result<Vec<u8>> {
 
     let time = opts.time.unwrap_or_else(now_unix);
     let sig_id = alloc();
-    let field_id = alloc();
+    let field_id = match &target {
+        Some(t) => t.0,
+        None => alloc(),
+    };
 
     // The widget's rectangle and appearance.
     let rect = match opts.placement {
         Placement::Invisible => None,
+        Placement::Field { .. } => target.as_ref().map(|t| t.3).filter(|r| r[2] - r[0] >= 1.0 && r[3] - r[1] >= 1.0),
         Placement::Rect { rect, .. } => Some(rect),
         Placement::Corner { corner, .. } => {
             let [x0, y0, x1, y1] = page_box(&doc, page_id);
@@ -222,7 +293,11 @@ pub fn sign(pdf: &[u8], id: &Identity, opts: &SignOptions) -> Result<Vec<u8>> {
             Some([x, y, x + w, y + h])
         }
     };
-    let mut field = Dictionary::new();
+    let mut field = target.as_ref().map(|t| t.1.clone()).unwrap_or_default();
+    let keep = opts.keep_appearance && target.is_some();
+    if !keep {
+        field.remove(b"AP");
+    }
     field.set("Type", Object::Name(b"Annot".to_vec()));
     field.set("Subtype", Object::Name(b"Widget".to_vec()));
     field.set("FT", Object::Name(b"Sig".to_vec()));
@@ -230,6 +305,7 @@ pub fn sign(pdf: &[u8], id: &Identity, opts: &SignOptions) -> Result<Vec<u8>> {
     field.set("P", Object::Reference(page_id));
     field.set("V", Object::Reference(sig_id));
     match rect {
+        _ if keep => {}
         None => field.set("Rect", Object::Array(vec![0.into(), 0.into(), 0.into(), 0.into()])),
         Some(r) => {
             let (w, h) = ((r[2] - r[0]).abs().max(1.0), (r[3] - r[1]).abs().max(1.0));
@@ -279,15 +355,17 @@ pub fn sign(pdf: &[u8], id: &Identity, opts: &SignOptions) -> Result<Vec<u8>> {
         Some(Ok((_, Object::Array(a)))) => a.clone(),
         _ => Vec::new(),
     };
-    let taken = field_names(&doc, &fields);
-    let name = (1..).map(|n| format!("Signature{n}")).find(|n| !taken.iter().any(|t| t == n.as_bytes())).expect("a free name");
-    field.set("T", Object::String(name.into_bytes(), StringFormat::Literal));
-    put(&mut objects, field_id, &Object::Dictionary(field));
-    fields.push(Object::Reference(field_id));
-    match fields_ref {
-        Some(r) => put(&mut objects, r, &Object::Array(fields)),
-        None => form.set("Fields", Object::Array(fields)),
+    if target.is_none() {
+        let taken = field_names(&doc, &fields);
+        let name = (1..).map(|n| format!("Signature{n}")).find(|n| !taken.iter().any(|t| t == n.as_bytes())).expect("a free name");
+        field.set("T", Object::String(name.into_bytes(), StringFormat::Literal));
+        fields.push(Object::Reference(field_id));
+        match fields_ref {
+            Some(r) => put(&mut objects, r, &Object::Array(fields)),
+            None => form.set("Fields", Object::Array(fields)),
+        }
     }
+    put(&mut objects, field_id, &Object::Dictionary(field));
     form.set("SigFlags", Object::Integer(3));
     match form_ref {
         Some(r) => put(&mut objects, r, &Object::Dictionary(form)),
@@ -298,9 +376,11 @@ pub fn sign(pdf: &[u8], id: &Identity, opts: &SignOptions) -> Result<Vec<u8>> {
         }
     }
 
-    // The page: add the widget to its annotations.
+    // The page: add the widget to its annotations (a field that was in the
+    // file is there already).
     let mut page = doc.get_dictionary(page_id)?.clone();
     match page.get(b"Annots").ok().cloned() {
+        _ if target.is_some() => {}
         Some(Object::Reference(r)) => {
             let mut annots = doc.get_object(r).and_then(|o| o.as_array()).cloned().unwrap_or_default();
             annots.push(Object::Reference(field_id));

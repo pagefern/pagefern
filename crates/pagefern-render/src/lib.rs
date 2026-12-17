@@ -9,6 +9,7 @@ pub mod fonts;
 pub mod loader;
 pub mod net;
 pub mod schema;
+pub mod sign;
 
 use pe_template::Diag;
 use serde_json::{Value as J, json};

@@ -211,7 +211,7 @@ impl<'t> Cx<'t> {
         let ix = bx + p[3];
         let iw = (bw - p[1] - p[3]).max(0.0);
         let height = c.height.pt(0.0);
-        let self_sized = matches!(b.kind, Kind::Image(_) | Kind::Qr { .. } | Kind::Barcode { .. } | Kind::Spacer | Kind::Rule { .. } | Kind::Text { .. });
+        let self_sized = matches!(b.kind, Kind::Image(_) | Kind::Qr { .. } | Kind::Barcode { .. } | Kind::Signature { .. } | Kind::Spacer | Kind::Rule { .. } | Kind::Text { .. });
         let inner_h = height.map(|h| (h - p[0] - p[2]).max(0.0));
         let mut inner = self.content(b, ix, iw, &st, scope, if self_sized { inner_h } else { None })?;
         if inner.is_empty() && !matches!(b.kind, Kind::PageBreak) && height.is_none() && c.min_height.is_none() {
@@ -420,6 +420,26 @@ impl<'t> Cx<'t> {
                 };
                 let items = qr_items(&v, *error_correction, *quiet_zone, color, ox, size).map_err(|m| pe_template::model::Diag::new("E-DATA", at(path, "value"), m))?;
                 Ok(vec![Atom::boxed(h.unwrap_or(size), items)])
+            }
+            Kind::Signature { name, reason, location } => {
+                let name = self.text(name, scope, &at(path, "name"))?;
+                let name = if name.trim().is_empty() { "Signature".to_owned() } else { name };
+                let opt = |t: &Option<pe_template::Tpl>, key: &str| -> Result<Option<String>, pe_template::model::Diag> {
+                    Ok(match t {
+                        Some(t) => Some(self.text(t, scope, &at(path, key))?).filter(|s| !s.trim().is_empty()),
+                        None => None,
+                    })
+                };
+                let reason = opt(reason, "reason")?;
+                let location = opt(location, "location")?;
+                let bw = c.width.pt(w).unwrap_or(w.min(170.0)).min(w);
+                let bh = h.unwrap_or(50.0);
+                let ox = x + match c.align {
+                    HAlign::Left => 0.0,
+                    HAlign::Center => (w - bw) / 2.0,
+                    HAlign::Right => w - bw,
+                };
+                Ok(vec![Atom::boxed(bh, vec![Item::Signature { x: ox, y: 0.0, w: bw, h: bh, name, reason, location }])])
             }
             Kind::Barcode { value, symbology, show_text } => {
                 let v = self.text(value, scope, &at(path, "value"))?;

@@ -24,9 +24,13 @@ fn bodies() -> Vec<String> {
 
 /// A PDF with a classic cross-reference table.
 fn classic_pdf() -> Vec<u8> {
+    classic_of(&bodies())
+}
+
+fn classic_of(bodies: &[String]) -> Vec<u8> {
     let mut s = String::from("%PDF-1.7\n");
     let mut offsets = Vec::new();
-    for (i, b) in bodies().iter().enumerate() {
+    for (i, b) in bodies.iter().enumerate() {
         offsets.push(s.len());
         write!(s, "{} 0 obj\n{b}\nendobj\n", i + 1).unwrap();
     }
@@ -141,4 +145,41 @@ fn files_with_cross_reference_streams() {
 #[test]
 fn unsigned_files_have_no_signatures() {
     assert!(verify(&classic_pdf()).unwrap().is_empty());
+}
+
+#[test]
+fn fills_an_empty_field_in_the_file() {
+    let mut b = bodies();
+    b[0] = "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>".into();
+    b[3] = "<< /Type /Page /Parent 2 0 R /Annots [6 0 R] >>".into();
+    b.push("<< /Type /Annot /Subtype /Widget /FT /Sig /T (Approver) /Rect [300 80 500 140] /F 4 /P 4 0 R >>".into());
+    let pdf = classic_of(&b);
+    let signed = sign(&pdf, &identity("rsa.p12"), &options(Placement::Field { name: "Approver".into() })).unwrap();
+    let sigs = verify(&signed).unwrap();
+    assert_eq!(sigs.len(), 1);
+    assert_eq!(sigs[0].field, "Approver");
+    assert_eq!(sigs[0].status, Status::Intact, "{:?}", sigs[0]);
+    assert_eq!(sigs[0].page, Some(1));
+    let doc = lopdf::Document::load_mem(&signed).unwrap();
+    let fields = doc.get_dictionary((1, 0)).unwrap().get(b"AcroForm").unwrap().as_dict().unwrap().get(b"Fields").unwrap().as_array().unwrap().len();
+    assert_eq!(fields, 1, "no second field");
+    let widget = doc.get_dictionary((6, 0)).unwrap();
+    assert!(widget.has(b"AP"), "the box shows who signed");
+
+    let again = sign(&signed, &identity("ec256.p12"), &options(Placement::Field { name: "Approver".into() }));
+    assert!(matches!(again, Err(Error::Pdf(m)) if m.contains("already signed")));
+    let missing = sign(&pdf, &identity("rsa.p12"), &options(Placement::Field { name: "Nobody".into() }));
+    assert!(matches!(missing, Err(Error::Pdf(m)) if m.contains("no signature field")));
+}
+
+#[test]
+fn reads_a_key_and_certificate_from_pem() {
+    let text = std::fs::read_to_string(format!("{}/tests/data/ec256.pem", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let id = Identity::from_pem(&text).unwrap();
+    assert_eq!(id.kind(), KeyKind::P256);
+    assert_eq!(id.name, "Test Signer P-256");
+    let signed = sign(&classic_pdf(), &id, &options(Placement::Invisible)).unwrap();
+    assert_eq!(verify(&signed).unwrap()[0].status, Status::Intact);
+    let no_key: String = text.lines().take_while(|l| !l.contains("PRIVATE KEY")).collect::<Vec<_>>().join("\n");
+    assert!(matches!(Identity::from_pem(&no_key), Err(Error::NoKey)));
 }

@@ -1,0 +1,70 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Signature fields",
+  "description": "A goods received note with two signature fields: the quality check, signed by the renderer when it is given a certificate (pagefern-render --sign), and the stores receipt, left empty for the person who takes the goods to sign in a PDF reader.",
+  "locale": "en-IN",
+  "timezone": "Asia/Kolkata",
+  "styles": {
+    "base": { "font": "Sans", "size": 9, "color": "#111111", "line_height": 1.35 },
+    "label": { "size": 6.5, "color": "#57606a", "transform": "upper", "letter_spacing": 0.4 },
+    "title": { "size": 16, "weight": "bold" },
+    "num": { "font": "Mono", "size": 8.5 }
+  },
+  "data": { "samples": { "default": "input.json" } },
+  "page": { "size": "A4", "margin": "16mm" },
+  "body": [
+    { "type": "row", "gap": 16, "columns": [
+      { "width": "1fr", "blocks": [
+        { "type": "text", "text": "Goods received note", "style": "title" },
+        { "type": "text", "text": "{{ site.name }}", "style": { "color": "#57606a" } }
+      ]},
+      { "width": 170, "blocks": [
+        { "type": "text", "text": "GRN {{ grn.number }}", "style": { "weight": "bold", "align": "right" } },
+        { "type": "text", "text": "{{ grn.date | date('d MMM yyyy') }}", "style": { "align": "right" } },
+        { "type": "text", "text": "PO {{ grn.po }}", "style": { "align": "right" } }
+      ]}
+    ]},
+    { "type": "rule", "line": { "width": 0.8, "color": "#111111" }, "margin": [8, 0, 8, 0] },
+    { "type": "row", "gap": 16, "margin": [0, 0, 10, 0], "columns": [
+      { "width": "1fr", "blocks": [
+        { "type": "text", "text": "Supplier", "style": "label" },
+        { "type": "text", "text": "{{ supplier.name }}", "style": { "weight": "bold" } },
+        { "type": "text", "text": "Vehicle {{ grn.vehicle }}, seal {{ grn.seal }}" }
+      ]},
+      { "width": "1fr", "blocks": [
+        { "type": "text", "text": "Received at", "style": "label" },
+        { "type": "text", "text": "{{ site.dock }}" },
+        { "type": "text", "text": "Arrived {{ grn.arrived }}" }
+      ]}
+    ]},
+    {
+      "type": "table", "each": "lots", "as": "l", "grid": "rows",
+      "header": { "style": { "weight": "bold" }, "background": "#eaeef2" },
+      "rows": { "padding": [3, 4] },
+      "columns": [
+        { "header": "Lot", "cell": "{{ l.lot }}", "width": 70, "style": "num" },
+        { "header": "Item", "cell": "{{ l.item }}", "width": "1fr" },
+        { "header": "Cartons", "cell": "{{ l.cartons }}", "width": 46, "style": "num", "align": "right" },
+        { "header": "Net kg", "cell": "{{ l.kg | number(1) }}", "width": 56, "style": "num", "align": "right" },
+        { "header": "Core °C", "cell": "{{ l.core_temp | number(1) }}", "width": 50, "style": "num", "align": "right" },
+        { "header": "Check", "cell": "{{ l.core_temp <= -18 ? 'Pass' : 'Hold' }}", "width": 40, "align": "right" }
+      ]
+    },
+    { "type": "text", "text": "{{ count(lots) }} lots, {{ sum(lots, @.cartons) }} cartons, {{ sum(lots, @.kg) | number(1) }} kg net", "style": { "align": "right", "weight": "bold" }, "margin": [6, 0, 0, 0] },
+    { "type": "group", "label": "Signatures, at the bottom of the last page", "anchor": "bottom", "keep_together": true, "blocks": [
+      { "type": "row", "gap": 24, "columns": [
+        { "width": "1fr", "blocks": [
+          { "type": "text", "text": "Quality check", "style": "label" },
+          { "type": "signature", "label": "Quality signature", "name": "Quality", "reason": "Quality check of GRN {{ grn.number }}", "location": "{{ site.name }}", "width": "100%", "height": 56, "border": { "width": 0.5, "color": "#d0d7de", "style": "dashed" }, "margin": [3, 0, 3, 0] },
+          { "type": "text", "text": "{{ quality.name }}, {{ quality.role }}", "style": { "size": 8 } }
+        ]},
+        { "width": "1fr", "blocks": [
+          { "type": "text", "text": "Received into stores", "style": "label" },
+          { "type": "signature", "label": "Stores signature", "name": "Stores", "reason": "Goods received into stores", "width": "100%", "height": 56, "border": { "width": 0.5, "color": "#d0d7de", "style": "dashed" }, "margin": [3, 0, 3, 0] },
+          { "type": "text", "text": "Name and date", "style": { "size": 8, "color": "#57606a" } }
+        ]}
+      ]}
+    ]}
+  ]
+}

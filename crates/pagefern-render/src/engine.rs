@@ -24,11 +24,13 @@ pub struct Env {
     pub trace: bool,
     /// Write PDF/A (or not) whatever the template asks.
     pub standard: Option<pe_template::model::PdfStandard>,
+    /// Sign every PDF with this certificate.
+    pub signer: Option<std::sync::Arc<crate::sign::Signer>>,
 }
 
 impl Default for Env {
     fn default() -> Env {
-        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false, trace: false, standard: None }
+        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false, trace: false, standard: None, signer: None }
     }
 }
 
@@ -97,7 +99,11 @@ impl Engine {
 
     pub fn write(&self, doc: &Doc, env: &Env) -> Result<Vec<u8>, Vec<Diag>> {
         let opts = pe_pdfwrite::Options { date: Some(env.date.clone()), producer: format!("Pagefern {}", env!("CARGO_PKG_VERSION")) };
-        pe_pdfwrite::write(doc, &self.book, &opts).map_err(|e| vec![Diag::new("E-LIMIT", "", format!("the PDF could not be written: {e}"))])
+        let pdf = pe_pdfwrite::write(doc, &self.book, &opts).map_err(|e| vec![Diag::new("E-LIMIT", "", format!("the PDF could not be written: {e}"))])?;
+        match &env.signer {
+            Some(s) => s.sign(&pdf, doc).map_err(|m| vec![Diag::new("E-SIGN", "", m)]),
+            None => Ok(pdf),
+        }
     }
 
     pub fn render(&self, input: &serde_json::Value, env: &Env, policy: &Policy, cache: &Cache) -> Result<Rendered, Vec<Diag>> {

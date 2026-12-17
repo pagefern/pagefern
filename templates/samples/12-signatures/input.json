@@ -1,0 +1,13 @@
+{
+  "grn": { "number": "GRN-2026-0412", "date": "2026-12-16", "po": "PO-88213", "vehicle": "KL-07-CX-4412", "seal": "SL 551903", "arrived": "16 Dec 2026, 06:40" },
+  "site": { "name": "Kochi cold store", "dock": "Dock 3, frozen intake" },
+  "supplier": { "name": "Malabar Coast Seafoods" },
+  "quality": { "name": "Anitha R.", "role": "QA lead" },
+  "lots": [
+    { "lot": "MC-1201-A", "item": "Vannamei shrimp, HLSO 21/25, IQF", "cartons": 120, "kg": 1200, "core_temp": -19.4 },
+    { "lot": "MC-1201-B", "item": "Vannamei shrimp, PD 41/50, IQF", "cartons": 80, "kg": 800, "core_temp": -18.6 },
+    { "lot": "MC-1202-A", "item": "Squid rings, 2-4 cm, IQF", "cartons": 60, "kg": 600, "core_temp": -20.1 },
+    { "lot": "MC-1203-A", "item": "Seer fish steaks, skin on", "cartons": 40, "kg": 400, "core_temp": -17.2 },
+    { "lot": "MC-1204-A", "item": "Yellowfin tuna loins, CO treated", "cartons": 25, "kg": 512.5, "core_temp": -21.0 }
+  ]
+}

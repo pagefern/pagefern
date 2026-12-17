@@ -44,6 +44,33 @@ JSON next to the printed invoice (see sample 08-totals); PDF/A-2b refuses
 them. A letter that no packed font has shows as an empty box and is reported
 as a warning, because PDF/A doesn't allow it.
 
+## Signing
+
+A `signature` block in a template is an empty signature field. Give the
+renderer a certificate and it signs the PDF:
+
+    PAGEFERN_SIGN_PASSWORD=... pagefern-render render grn.pft --data grn.json --sign company.p12 -o grn.pdf
+    pagefern-render render grn.pft --data grn.json --sign key-and-cert.pem --sign-field Quality -o grn.pdf
+
+- The certificate is a .p12/.pfx file, or a PEM file holding an unencrypted
+  `PRIVATE KEY` and its `CERTIFICATE` blocks. It always comes from the
+  command line, never from the template.
+- The .p12 password is read from `PAGEFERN_SIGN_PASSWORD`, from the variable
+  named by `--sign-password-env`, or from the first line of
+  `--sign-password-file`. It is never taken on the command line.
+- The first signature field is signed, or the one named by `--sign-field`;
+  the others stay empty for the people who receive the file to sign. A
+  template without a signature field is signed invisibly.
+- The signature is PAdES (ETSI.CAdES.detached), added as an incremental
+  update. The field's `reason` and `location` are saved with it, or
+  `--sign-reason` and `--sign-location` when the field has none.
+- `batch` signs every file, and `serve` signs every response, when given
+  `--sign`. Set `SOURCE_DATE_EPOCH` to fix the signing time.
+- No timestamp authority, revocation data or trust list yet, the same as
+  the app's signing.
+
+See sample 12-signatures.
+
 ## Server
 
 `serve` loads every `.pft` file and template folder in the folder you give it.
@@ -119,7 +146,8 @@ loaded:
   line under the bars rather than split between the guard bars.
 - PDF/A files are checked by our own tests and by pikepdf, not yet by veraPDF.
   A letterhead PDF is copied as it is, so the result is only PDF/A if the
-  letterhead is.
+  letterhead is. A signed field in a PDF/A file keeps its own empty look,
+  because the signer's name would need a font that isn't embedded.
 - Hyphenation does nothing; long words break at the box edge.
 - Number and date formats are built in for en-IN, en-US, en-GB, de-DE, fr-FR,
   ar-AE and hi-IN rather than taken from a full locale library.

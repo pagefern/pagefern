@@ -137,7 +137,7 @@ impl Writer {
     }
 
     /// Content for items on a page `ph` tall.
-    fn items(&mut self, s: &mut String, items: &[Item], ph: f32, uses: &BTreeMap<FontId, FontUse>, book: &FontBook, annots: &mut Vec<(f32, f32, f32, f32, String)>) {
+    fn items(&mut self, s: &mut String, items: &[Item], ph: f32, uses: &BTreeMap<FontId, FontUse>, book: &FontBook, annots: &mut Vec<Annot>) {
         for it in items {
             match it {
                 Item::Text { font, size, color, glyphs } => {
@@ -245,7 +245,8 @@ impl Writer {
                     // The form is 1 × 1; its matrix maps the page into it.
                     let _ = writeln!(s, "q {} 0 0 {} {} {} cm /{name} Do Q", num(*w), num(*h), num(*x), num(ph - y - h));
                 }
-                Item::Link { x, y, w, h, uri } => annots.push((*x, ph - y - h, *x + w, ph - y, uri.clone())),
+                Item::Link { x, y, w, h, uri } => annots.push(Annot::Link([*x, ph - y - h, *x + w, ph - y], uri.clone())),
+                Item::Signature { x, y, w, h, name, reason, .. } => annots.push(Annot::Signature([*x, ph - y - h, *x + w, ph - y], name.clone(), reason.clone())),
                 Item::Outline { .. } => {}
                 Item::Group { items, rotate, center, opacity, clip } => {
                     s.push_str("q\n");
@@ -510,7 +511,10 @@ impl Writer {
         let pages_id = self.pdf.new_object_id();
         let mut kids = Vec::new();
         let mut page_ids = Vec::new();
+        let mut sig_fields = Vec::new();
+        let mut sig_names = BTreeSet::new();
         for p in &doc.pages {
+            let id = self.pdf.new_object_id();
             let mut s = String::new();
             let mut annots = Vec::new();
             self.items(&mut s, &p.items, p.height, &uses, book, &mut annots);
@@ -523,19 +527,53 @@ impl Writer {
             };
             if !annots.is_empty() {
                 let mut a = Vec::new();
-                for (x0, y0, x1, y1, uri) in annots {
-                    a.push(Object::Reference(self.pdf.add_object(dictionary! {
-                        "Type" => "Annot",
-                        "Subtype" => "Link",
-                        "Rect" => vec![Object::Real(x0), Object::Real(y0), Object::Real(x1), Object::Real(y1)],
-                        "Border" => vec![0.into(), 0.into(), 0.into()],
-                        "F" => 4,
-                        "A" => dictionary! { "S" => "URI", "URI" => Object::string_literal(uri.into_bytes()) },
-                    })));
+                for an in annots {
+                    let o = match an {
+                        Annot::Link(r, uri) => dictionary! {
+                            "Type" => "Annot",
+                            "Subtype" => "Link",
+                            "Rect" => r.iter().map(|v| Object::Real(*v)).collect::<Vec<_>>(),
+                            "Border" => vec![0.into(), 0.into(), 0.into()],
+                            "F" => 4,
+                            "A" => dictionary! { "S" => "URI", "URI" => Object::string_literal(uri.into_bytes()) },
+                        },
+                        Annot::Signature(r, name, tip) => {
+                            // Field names are unique in a form: a field in a
+                            // repeat gets _2, _3 and so on.
+                            let name = (1..).map(|n| if n == 1 { name.clone() } else { format!("{name}_{n}") }).find(|n| !sig_names.contains(n)).expect("a free name");
+                            sig_names.insert(name.clone());
+                            // An empty appearance, which PDF/A asks every
+                            // widget to have.
+                            let (w, h) = ((r[2] - r[0]).max(1.0), (r[3] - r[1]).max(1.0));
+                            let ap = self.add_stream(
+                                dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), Object::Real(w), Object::Real(h)] },
+                                Vec::new(),
+                                false,
+                            );
+                            let mut f = dictionary! {
+                                "Type" => "Annot",
+                                "Subtype" => "Widget",
+                                "FT" => "Sig",
+                                "T" => text_string(&name),
+                                "Rect" => r.iter().map(|v| Object::Real(*v)).collect::<Vec<_>>(),
+                                "F" => 4,
+                                "P" => id,
+                                "AP" => dictionary! { "N" => ap },
+                            };
+                            if let Some(t) = tip {
+                                f.set("TU", text_string(&t));
+                            }
+                            let fid = self.pdf.add_object(f);
+                            sig_fields.push(Object::Reference(fid));
+                            a.push(Object::Reference(fid));
+                            continue;
+                        }
+                    };
+                    a.push(Object::Reference(self.pdf.add_object(o)));
                 }
                 d.set("Annots", a);
             }
-            let id = self.pdf.add_object(d);
+            self.pdf.objects.insert(id, Object::Dictionary(d));
             kids.push(Object::Reference(id));
             page_ids.push(id);
         }
@@ -593,7 +631,7 @@ impl Writer {
                 // The writer escapes the / itself.
                 d.set("Subtype", Object::Name(mime.clone().into_bytes()));
                 let ef = self.add_stream(d, content.clone(), true);
-                let rel = match rel.as_str() {
+                let rel = match rel.to_ascii_lowercase().as_str() {
                     "source" => "Source",
                     "data" => "Data",
                     "alternative" => "Alternative",
@@ -651,6 +689,9 @@ impl Writer {
             // PDF/A wants the metadata readable without decoding.
             let meta = self.add_stream(dictionary! { "Type" => "Metadata", "Subtype" => "XML" }, x.into_bytes(), false);
             catalog.set("Metadata", meta);
+        }
+        if !sig_fields.is_empty() {
+            catalog.set("AcroForm", dictionary! { "Fields" => sig_fields });
         }
         let catalog = self.pdf.add_object(catalog);
         self.pdf.trailer.set("Root", catalog);
@@ -738,4 +779,12 @@ fn deflate(data: &[u8]) -> Option<Vec<u8>> {
     let mut z = flate2::write::ZlibEncoder::new(Vec::with_capacity(data.len() / 2), flate2::Compression::default());
     z.write_all(data).ok()?;
     z.finish().ok()
+}
+
+/// An annotation of a page: its rectangle in PDF points (left, bottom,
+/// right, top) and what it holds.
+enum Annot {
+    Link([f32; 4], String),
+    /// An empty signature field: its name and a tooltip.
+    Signature([f32; 4], String, Option<String>),
 }

@@ -28,6 +28,7 @@ pe-template = { path = "../pe-template" }
 pe-text = { path = "../pe-text" }
 pe-layout = { path = "../pe-layout" }
 pe-pdfwrite = { path = "../pe-pdfwrite" }
+pe-sign = { path = "../pe-sign" }
 serde_json.workspace = true
 zip.workspace = true
 tiny_http = { workspace = true, optional = true }
@@ -42,3 +43,6 @@ ureq = { workspace = true, features = ["native-tls-no-default"] }
 [target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
 ureq = { workspace = true, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 rustls.workspace = true
+
+[dev-dependencies]
+lopdf.workspace = true

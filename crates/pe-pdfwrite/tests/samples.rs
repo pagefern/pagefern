@@ -96,6 +96,9 @@ fn pdf_a_files_carry_metadata_colour_intent_and_attachments() {
         o => o.as_dict(),
     });
     assert!(names.is_ok_and(|n| n.has(b"EmbeddedFiles")), "the order JSON is attached");
+    let af = cat.get(b"AF").unwrap().as_array().unwrap();
+    let spec = pdf.get_dictionary(af[0].as_reference().unwrap()).unwrap();
+    assert_eq!(spec.get(b"AFRelationship").unwrap().as_name().unwrap(), b"Data");
 
     let mut doc2 = doc.clone();
     doc2.meta.standard = pe_layout::PdfStandard::PdfA2b;

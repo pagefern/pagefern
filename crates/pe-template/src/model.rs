@@ -662,6 +662,9 @@ pub enum Kind {
     PageBreak,
     Qr { value: Tpl, error_correction: char, quiet_zone: u32, color: Option<ColorSpec> },
     Barcode { value: Tpl, symbology: Symbology, show_text: bool },
+    /// An empty signature field: filled when the render is signed, or left
+    /// for the reader to sign.
+    Signature { name: Tpl, reason: Option<Tpl>, location: Option<Tpl> },
 }
 
 impl Block {
@@ -1149,7 +1152,7 @@ impl Rd {
             return None;
         };
         let Some(t) = m.get("type").and_then(J::as_str) else {
-            self.err("E-TPL", &at(path, "type"), "is required: text, paragraph, list, table, image, repeat, if, switch, row, group, summary, rule, spacer, page_break, qr or barcode");
+            self.err("E-TPL", &at(path, "type"), "is required: text, paragraph, list, table, image, repeat, if, switch, row, group, summary, rule, spacer, page_break, qr, barcode or signature");
             return None;
         };
         let own: &[&str] = match t {
@@ -1168,6 +1171,7 @@ impl Rd {
             "spacer" | "page_break" => &[],
             "qr" => &["value", "error_correction", "quiet_zone", "color"],
             "barcode" => &["value", "symbology", "show_text"],
+            "signature" => &["name", "reason", "location"],
             other => {
                 self.err("E-TPL", &at(path, "type"), format!("'{other}' is not a block type"));
                 return None;
@@ -1425,6 +1429,11 @@ impl Rd {
                     show_text: self.boolean(m, "show_text", path).unwrap_or(true),
                 }
             }
+            "signature" => Kind::Signature {
+                name: self.tpl(m, "name", path).unwrap_or_else(|| Tpl::parse("Signature").expect("plain text")),
+                reason: self.tpl(m, "reason", path),
+                location: self.tpl(m, "location", path),
+            },
             _ => unreachable!("checked above"),
         };
         Some(Block { path: path.to_owned(), common, kind })
@@ -2057,7 +2066,7 @@ mod tests {
     #[test]
     fn every_sample_parses() {
         let all = samples();
-        assert_eq!(all.len(), 11);
+        assert_eq!(all.len(), 12);
         for p in all {
             let j: J = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
             let (t, diags) = parse(&j);

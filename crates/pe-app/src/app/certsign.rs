@@ -375,6 +375,7 @@ impl PdfEditorApp {
                     Some(corner) => Placement::Corner { page, corner },
                 },
                 time: None,
+                keep_appearance: false,
             };
             match self.sign_and_save(&id, &opts) {
                 Ok(path) => {

@@ -52,6 +52,15 @@ Render options:
   --max-pages N          page limit (default 1000)
   --max-steps N          expression steps per render (default 50000000)
   --pdf-a 2b|3b|off      write PDF/A-2b or PDF/A-3b, or plain PDF, whatever the template says
+  --sign CERT            sign each PDF with a .p12/.pfx file, or a PEM file with the key
+                         and certificates; into the template's signature field if it
+                         has one, otherwise invisibly
+  --sign-password-env V  the .p12 password is in environment variable V
+                         (default PAGEFERN_SIGN_PASSWORD)
+  --sign-password-file F the .p12 password is the first line of file F
+  --sign-field NAME      the signature field to sign (default: the first)
+  --sign-reason TEXT     the reason, when the field doesn't give one
+  --sign-location TEXT   the place, when the field doesn't give one
 
 Bench options:
   --runs N               timed renders per template (default 20)
@@ -138,7 +147,10 @@ impl Args {
     }
 }
 
-const RENDER_OPTS: &[&str] = &["date", "strict", "assets-dir", "allow-net", "system-fonts", "max-pages", "max-steps", "pdf-a"];
+const RENDER_OPTS: &[&str] = &[
+    "date", "strict", "assets-dir", "allow-net", "system-fonts", "max-pages", "max-steps", "pdf-a", "sign", "sign-password-env", "sign-password-file", "sign-field", "sign-reason",
+    "sign-location",
+];
 
 fn env_of(a: &Args) -> Result<Env, String> {
     let mut env = Env::default();
@@ -157,7 +169,34 @@ fn env_of(a: &Args) -> Result<Env, String> {
             _ => return Err("--pdf-a should be 2b, 3b or off".into()),
         });
     }
+    env.signer = signer_of(a)?.map(Arc::new);
     Ok(env)
+}
+
+/// The certificate to sign with, from --sign. The password never goes on
+/// the command line: it comes from a file or an environment variable.
+fn signer_of(a: &Args) -> Result<Option<pagefern_render::sign::Signer>, String> {
+    let Some(path) = a.get("sign") else {
+        for k in ["sign-password-env", "sign-password-file", "sign-field", "sign-reason", "sign-location"] {
+            if a.get(k).is_some() {
+                return Err(format!("--{k} needs --sign CERTIFICATE"));
+            }
+        }
+        return Ok(None);
+    };
+    let data = std::fs::read(path).map_err(|e| format!("can't read the certificate {path}: {e}"))?;
+    let password = match (a.get("sign-password-file"), a.get("sign-password-env")) {
+        (Some(_), Some(_)) => return Err("give --sign-password-file or --sign-password-env, not both".into()),
+        (Some(f), None) => std::fs::read_to_string(f).map_err(|e| format!("can't read the password file {f}: {e}"))?.trim_end_matches(['\r', '\n']).to_owned(),
+        (None, Some(v)) => std::env::var(v).map_err(|_| format!("the environment variable {v} (from --sign-password-env) is not set"))?,
+        (None, None) => std::env::var("PAGEFERN_SIGN_PASSWORD").unwrap_or_default(),
+    };
+    let mut s = pagefern_render::sign::Signer::open(&data, &password).map_err(|e| format!("{path}: {e}"))?;
+    s.field = a.get("sign-field").map(str::to_owned);
+    s.reason = a.get("sign-reason").map(str::to_owned);
+    s.location = a.get("sign-location").map(str::to_owned);
+    s.time = std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|v| v.trim().parse().ok());
+    Ok(Some(s))
 }
 
 fn policy_of(a: &Args) -> Result<Policy, String> {

@@ -11,7 +11,7 @@
       "title": "Order {{ order.number }}",
       "standard": "pdf-a-3b",
       "attachments": [
-        { "name": "{{ order.number }}.json", "content": "{\"order\": {{ order | json }}, \"lines\": {{ lines | json }}}", "mime": "application/json", "relationship": "data" }
+        { "name": "{{ order.number }}.json", "content": "{\"order\": {{ order | json }}, \"lines\": {{ lines | json }}}", "mime": "application/json", "relationship": "Data" }
       ]
     }
   },

@@ -94,6 +94,36 @@ impl Identity {
         Self::from_parts(chain.key(), &certs)
     }
 
+    /// A key and its certificates from PEM text: one unencrypted
+    /// `PRIVATE KEY` block and one or more `CERTIFICATE` blocks, in one file
+    /// or in several joined together.
+    pub fn from_pem(text: &str) -> Result<Identity> {
+        let mut key = None;
+        let mut certs = Vec::new();
+        let mut rest = text;
+        while let Some(start) = rest.find("-----BEGIN ") {
+            let block = &rest[start..];
+            let Some(end_at) = block.find("-----END ") else { break };
+            let close = block[end_at + 9..].find("-----").map(|i| end_at + 9 + i + 5).unwrap_or(block.len());
+            let (label, der) = pem_rfc7468::decode_vec(&block.as_bytes()[..close]).map_err(|e| Error::Crypto(format!("a PEM block can't be read: {e}")))?;
+            match label {
+                "PRIVATE KEY" => key = Some(der),
+                "CERTIFICATE" => certs.push(der),
+                "ENCRYPTED PRIVATE KEY" => return Err(Error::UnsupportedKey("the PEM key is encrypted; use a .p12 file with a password instead".into())),
+                "RSA PRIVATE KEY" | "EC PRIVATE KEY" => {
+                    return Err(Error::UnsupportedKey(format!("{label} PEM; convert it with: openssl pkcs8 -topk8 -nocrypt -in key.pem -out key-pkcs8.pem")));
+                }
+                _ => {}
+            }
+            rest = &block[close..];
+        }
+        let key = key.ok_or(Error::NoKey)?;
+        if certs.is_empty() {
+            return Err(Error::Crypto("the PEM text has no CERTIFICATE block".into()));
+        }
+        Identity::from_parts(&key, &certs)
+    }
+
     /// A key (PKCS#8 DER) with its certificates (DER, the signer's among
     /// them).
     pub fn from_parts(pkcs8: &[u8], certs: &[Vec<u8>]) -> Result<Identity> {
