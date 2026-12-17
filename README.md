@@ -380,6 +380,11 @@ docs/        the Pagefern website (Jekyll); docs/_data/features.yml lists every 
 
 ## Releases and the website
 
+To release, run `scripts/release.sh patch` (or `minor`, `major`, or a version such as
+`0.5.0`) from a clean `main`. It sets the version in `Cargo.toml` and `Cargo.lock`, commits,
+tags and pushes. If a release run fails and you fix it, `scripts/release.sh 0.5.0 --retag`
+moves the tag to the new commit and pushes it again.
+
 Push a tag such as `v0.3.0` and `.github/workflows/release.yml` builds Pagefern for Windows,
 macOS and Linux (x86-64 and ARM) and attaches the installers to a GitHub release; the
 download page on the website points at the latest one. `packaging/README.md` explains each
