@@ -15,6 +15,8 @@ twice, checks the bytes match and checks the totals in expected.json.
 
 Templates > New template (or Start from an example) in `pdfeditor` opens the
 designer; opening a `.pft` file or a folder's `template.json` does the same.
+With a PDF open, Templates > Make a template from this PDF starts from it:
+its pages become the background and its form fields become data fields.
 
 - **Blocks** (left) lists every block in page order; drag rows to move them,
   or use the Add menu at the end of each list. Click a block on the page to
@@ -51,6 +53,7 @@ package), and the output with `cargo run -p pagefern-render -- test templates/sa
 | 10-invoice | the full GST tax invoice: 42 lines over about three pages, CGST and SGST or IGST by place of supply, HSN tax summary, UPI and e-invoice QR codes, terms, signature, PAID stamp, PDF/A-2b (input-short.json: one page, IGST, paid) |
 | 11-barcodes | shipping labels, one per carton: Code 128 tracking number, ITF-14 carton code, EAN-13 and UPC-A codes per item, Code 39 bin, QR link; check digits added when missing |
 | 12-signatures | a goods received note with two signature fields: the quality check, signed when rendered with `--sign`, and the stores receipt, left for the receiver to sign |
+| 13-from-pdf | a two-page supplier form made into a template by `pagefern-render import`: each PDF page as that page's background, its 15 fields filled from nested data, comb boxes for GSTIN, PAN and IFSC, check boxes, radio buttons and its signature field |
 
 Expression quick reference (the plan has the full grammar):
 

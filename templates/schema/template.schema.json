@@ -485,18 +485,47 @@
         }
       ]
     },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Letterhead or stationery: a page of a PDF, or a colour, drawn under everything.",
+      "properties": {
+        "pdf": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "on": {
+          "$ref": "#/$defs/pageOn"
+        }
+      }
+    },
     "pageOn": {
-      "enum": [
-        "all",
-        "first",
-        "rest",
-        "last",
-        "not_last",
-        "only",
-        "odd",
-        "even"
+      "oneOf": [
+        {
+          "enum": [
+            "all",
+            "first",
+            "rest",
+            "last",
+            "not_last",
+            "only",
+            "odd",
+            "even"
+          ]
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "description": "One page by its number."
+        }
       ],
-      "description": "Which pages: only means a document of one page."
+      "description": "Which pages: only means a document of one page; a number means that page alone."
     },
     "band": {
       "type": "object",
@@ -607,24 +636,18 @@
           "$ref": "#/$defs/edges"
         },
         "background": {
-          "type": "object",
-          "additionalProperties": false,
-          "description": "Letterhead or stationery: a page of a PDF, or a colour, drawn under everything.",
-          "properties": {
-            "pdf": {
-              "type": "string"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/background"
             },
-            "page": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "color": {
-              "$ref": "#/$defs/color"
-            },
-            "on": {
-              "$ref": "#/$defs/pageOn"
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/background"
+              },
+              "description": "One background for each set of pages; the first that matches a page is drawn."
             }
-          }
+          ]
         },
         "headers": {
           "type": "array",

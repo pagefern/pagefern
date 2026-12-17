@@ -177,6 +177,7 @@ fn on_label(v: &J) -> String {
             "last" => "last page".into(),
             other => other.into(),
         },
+        J::Number(n) => format!("page {n}"),
         J::Array(a) => format!("pages {}", a.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")),
         other => other.to_string(),
     }

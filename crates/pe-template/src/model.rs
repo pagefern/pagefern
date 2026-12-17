@@ -216,6 +216,8 @@ pub enum PageOn {
     Only,
     Odd,
     Even,
+    /// One page by its number, from 1.
+    Page(usize),
 }
 
 impl PageOn {
@@ -230,6 +232,7 @@ impl PageOn {
             PageOn::Only => pages == 1,
             PageOn::Odd => page % 2 == 1,
             PageOn::Even => page.is_multiple_of(2),
+            PageOn::Page(n) => page == n,
         }
     }
 }
@@ -352,7 +355,9 @@ pub struct Page {
     /// Width and height in points, after orientation.
     pub size: (f32, f32),
     pub margin: Edges,
-    pub background: Option<Background>,
+    /// Letterheads and colours behind each page; the first that matches
+    /// a page is drawn.
+    pub backgrounds: Vec<Background>,
     pub headers: Vec<Band>,
     pub footers: Vec<Band>,
     pub fixed: Vec<Fixed>,
@@ -1072,6 +1077,15 @@ impl Rd {
     }
 
     fn page_on(&mut self, m: Obj, path: &str) -> PageOn {
+        if let Some(J::Number(n)) = m.get("on") {
+            return match n.as_u64() {
+                Some(n) if (1..=100_000).contains(&n) => PageOn::Page(n as usize),
+                _ => {
+                    self.err("E-TPL", &at(path, "on"), "a page number should be a whole number from 1");
+                    PageOn::All
+                }
+            };
+        }
         self.pick(
             m,
             "on",
@@ -1947,7 +1961,7 @@ pub fn parse(json: &J) -> (Option<Template>, Vec<Diag>) {
 }
 
 fn read_page(rd: &mut Rd, v: Option<&J>) -> Page {
-    let mut page = Page { size: (595.28, 841.89), margin: [Length::Pt(36.0); 4], background: None, headers: Vec::new(), footers: Vec::new(), fixed: Vec::new() };
+    let mut page = Page { size: (595.28, 841.89), margin: [Length::Pt(36.0); 4], backgrounds: Vec::new(), headers: Vec::new(), footers: Vec::new(), fixed: Vec::new() };
     let Some(v) = v else { return page };
     let p = "page";
     let Some(m) = rd.obj(v, p, &[&["size", "orientation", "margin", "background", "headers", "footers", "fixed"]]) else { return page };
@@ -1974,14 +1988,24 @@ fn read_page(rd: &mut Rd, v: Option<&J>) -> Page {
         page.margin = e;
     }
     if let Some(b) = m.get("background") {
-        let bp = "page.background";
-        if let Some(o) = rd.obj(b, bp, &[&["pdf", "page", "color", "on"]]) {
-            page.background = Some(Background {
+        let one = |rd: &mut Rd, b: &J, bp: &str| -> Option<Background> {
+            let o = rd.obj(b, bp, &[&["pdf", "page", "color", "on"]])?;
+            Some(Background {
                 pdf: rd.string(o, "pdf", bp),
                 page: rd.integer(o, "page", bp, 1).unwrap_or(1) as u32,
                 color: rd.color(o, "color", bp),
                 on: rd.page_on(o, bp),
-            });
+            })
+        };
+        match b {
+            J::Array(a) => {
+                for (i, b) in a.iter().enumerate() {
+                    if let Some(bg) = one(rd, b, &idx("page.background", i)) {
+                        page.backgrounds.push(bg);
+                    }
+                }
+            }
+            b => page.backgrounds.extend(one(rd, b, "page.background")),
         }
     }
     for (key, list) in [("headers", &mut page.headers), ("footers", &mut page.footers)] {
@@ -2066,7 +2090,7 @@ mod tests {
     #[test]
     fn every_sample_parses() {
         let all = samples();
-        assert_eq!(all.len(), 12);
+        assert_eq!(all.len(), 13);
         for p in all {
             let j: J = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
             let (t, diags) = parse(&j);

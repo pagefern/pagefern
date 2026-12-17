@@ -29,6 +29,7 @@ The format is described in `templates/schema/template.schema.json`, and
     pagefern-render fonts invoice.pft
     pagefern-render serve --templates /srv/templates --token "$SECRET"
     pagefern-render bench templates/samples/* --runs 20 --scale 10 --jobs 8
+    pagefern-render import form.pdf -o form-template/
 
 Exit codes: 0 done, 1 warnings with `--strict`, 2 errors. `validate` and the
 server name each problem with a code (E-DATA, E-EXPR, W-OVERFLOW...) and the
@@ -70,6 +71,35 @@ renderer a certificate and it signs the PDF:
   the app's signing.
 
 See sample 12-signatures.
+
+## Templates from an existing PDF
+
+`import` turns a PDF you already use, such as a fillable form, into a
+template. In the app, open the PDF and choose Templates > Make a template
+from this PDF.
+
+    pagefern-render import supplier-form.pdf -o supplier-form/
+    pagefern-render render supplier-form/ --data filled.json -o filled.pdf
+
+- Each page of the PDF becomes the background of the same page of the
+  template (`page.background` takes a list, and `on` takes a page number).
+- Each form field becomes a data field in the same place. A field named
+  `supplier.name` is filled from `{"supplier": {"name": ...}}`.
+- Text and list fields keep their font size, colour and alignment and shrink
+  long values to fit; multi-line fields wrap; fields split into one cell a
+  letter (GSTIN, PAN, IFSC) use the Mono font so each letter sits in its
+  cell. Check boxes print an X when their value is true, and radio buttons a
+  dot on the button whose name is the value.
+- Signature fields stay signature fields of the same name, so `--sign` fills
+  them.
+- `input.json` holds the values the form had, as a sample, and the template's
+  data schema lists every field with its tooltip and length limit.
+- The background copy has no form, so the values that were in the PDF are
+  not kept in it. Push buttons are left out. A PDF with no fields gives a
+  template with its pages as the background and normal margins, to add text
+  to in the designer.
+
+See sample 13-from-pdf, made from `crates/pagefern-render/tests/data/form.pdf`.
 
 ## Server
 
@@ -148,6 +178,10 @@ loaded:
   A letterhead PDF is copied as it is, so the result is only PDF/A if the
   letterhead is. A signed field in a PDF/A file keeps its own empty look,
   because the signer's name would need a font that isn't embedded.
+- `import` reads form fields, not the text printed on the page, so a PDF
+  without fields gets no data fields. Pages turned for viewing are imported
+  upright, and pages of different sizes are stretched to the first page's
+  size. Comb boxes rely on the Mono font's even letter widths.
 - Hyphenation does nothing; long words break at the box edge.
 - Number and date formats are built in for en-IN, en-US, en-GB, de-DE, fr-FR,
   ar-AE and hi-IN rather than taken from a full locale library.

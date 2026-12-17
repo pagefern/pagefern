@@ -6,6 +6,7 @@
 pub mod bundle;
 pub mod engine;
 pub mod fonts;
+pub mod import;
 pub mod loader;
 pub mod net;
 pub mod schema;

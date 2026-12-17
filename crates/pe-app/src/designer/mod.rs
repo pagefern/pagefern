@@ -224,6 +224,26 @@ impl Designer {
         Ok(d)
     }
 
+    /// A template made from a PDF: its pages as the background and its
+    /// form fields as data fields (see pagefern_render::import).
+    pub fn from_pdf(path: &Path, svc: Option<RenderService>, ctx: &egui::Context) -> Result<Designer, String> {
+        let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let im = pagefern_render::import::from_pdf(&data, &file)?;
+        let b = im.bundle;
+        let mut d = Designer::with(b.template, b.files, b.name, Place::New, svc, ctx);
+        d.saved = None;
+        d.dirty = true;
+        let made = match im.fields {
+            0 => format!("Made a template from {file}: its pages are the background. It has no form fields, so add text where the data goes."),
+            1 => format!("Made a template from {file}: its pages are the background and its form field is filled from the data."),
+            n => format!("Made a template from {file}: its pages are the background and its {n} form fields are filled from the data."),
+        };
+        let notes: Vec<&str> = im.notes.iter().map(String::as_str).filter(|n| !n.contains("no form fields")).collect();
+        d.notice = Some(if notes.is_empty() { made } else { format!("{made} Note: {}.", notes.join("; ")) });
+        Ok(d)
+    }
+
     /// A `.pft` file, a folder with `template.json`, or a `template.json`.
     pub fn open(path: &Path, svc: Option<RenderService>, ctx: &egui::Context) -> Result<Designer, String> {
         let b = Bundle::load(path)?;

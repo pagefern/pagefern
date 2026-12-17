@@ -37,6 +37,19 @@ impl PdfEditorApp {
                     }
                 }
             });
+            let open_pdf = self.viewer.as_ref().and_then(|v| v.info.path.clone());
+            let dirty = self.is_dirty();
+            let tip = match (&open_pdf, dirty) {
+                (None, _) => "Open a PDF first: its pages become the background and its form fields become data fields",
+                (Some(_), true) => "Uses the PDF as last saved: its pages become the background and its form fields become data fields",
+                (Some(_), false) => "Its pages become the background and its form fields become data fields",
+            };
+            if ui.add_enabled(open_pdf.is_some(), egui::Button::new((icon::FILE_PDF, " Make a template from this PDF"))).on_hover_text(tip).on_disabled_hover_text(tip).clicked()
+                && let Some(p) = open_pdf
+            {
+                start = Some(DesignerStart::FromPdf(p));
+                ui.close();
+            }
             ui.separator();
             if ui.button((icon::FOLDER_OPEN, " Open template…")).on_hover_text("A .pft file or a template.json").clicked() {
                 start = Some(DesignerStart::Open);
