@@ -4,7 +4,7 @@
 use super::doc::{self, DataKind, DataNode};
 use super::{Designer, LeftTab, Payload};
 use crate::theme::{self, icon, space};
-use egui::{AtomExt, Color32, RichText, Sense, Stroke, Ui, Vec2};
+use egui::{Color32, RichText, Sense, Stroke, Ui, Vec2};
 use serde_json::{Value as J, json};
 
 /// What a click in the block tree asks for; applied after the tree is drawn.
@@ -16,6 +16,9 @@ enum TreeAct {
     Duplicate(String),
     Shift(String, isize),
     Delete(String),
+    FullWidth(String, bool),
+    Wrap(String, &'static str),
+    Unwrap(String),
 }
 
 pub fn kind_icon(t: &str) -> &'static str {
@@ -27,6 +30,7 @@ pub fn kind_icon(t: &str) -> &'static str {
         "repeat" => icon::REPEAT,
         "row" => icon::COLUMNS,
         "group" => icon::SQUARE,
+        "grid" => icon::GRID_FOUR,
         "image" => icon::IMAGE,
         "summary" => icon::CALCULATOR,
         "if" | "switch" => icon::GIT_BRANCH,
@@ -59,6 +63,33 @@ fn kind_menu(ui: &mut Ui) -> Option<&'static str> {
         }
     }
     picked
+}
+
+/// A colour swatch that opens a picker, and a button to go back to the
+/// default. Returns a change: `Some(None)` for the default, or the new
+/// colour as `#rrggbb`. A colour that is not `#rrggbb` (data, a name) is
+/// shown as text and can only be reset here.
+fn color_button(ui: &mut Ui, cur: Option<&str>) -> Option<Option<String>> {
+    let mut out = None;
+    let parsed = cur.and_then(|c| Color32::from_hex(c).ok());
+    match (cur, parsed) {
+        (Some(c), None) => {
+            ui.label(RichText::new(c).monospace().small());
+        }
+        _ => {
+            let mut c = parsed.unwrap_or(Color32::from_gray(0x1f));
+            if egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::Opaque).changed() {
+                out = Some(Some(format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())));
+            }
+            if cur.is_none() {
+                ui.label(RichText::new("default").small().weak());
+            }
+        }
+    }
+    if cur.is_some() && ui.small_button("Reset").on_hover_text("Use the default colour").clicked() {
+        out = Some(None);
+    }
+    out
 }
 
 fn accent(ui: &Ui) -> Color32 {
@@ -172,6 +203,7 @@ impl Designer {
     // ---- Left: blocks and data -------------------------------------------
 
     pub(super) fn left_panel(&mut self, ui: &mut Ui) {
+        self.tree_hover.replace(None);
         let tabs = [(LeftTab::Blocks, icon::TREE_STRUCTURE, "Blocks".to_owned()), (LeftTab::Data, icon::DATABASE, "Data".to_owned())];
         theme::tabs(ui, &mut self.left, &tabs);
         ui.add_space(space::S);
@@ -203,57 +235,69 @@ impl Designer {
             let Some(b) = doc::get(tpl, &path) else { continue };
             let t = b.get("type").and_then(J::as_str).unwrap_or("");
             let on = self.selected.as_deref() == Some(path.as_str());
-            let lit = on || self.hover.as_deref() == Some(path.as_str());
             let w = ui.available_width() - space::M;
-            let row = ui.dnd_drag_source(egui::Id::unique(("tree-row", &path)), Payload::Block(path.clone()), |ui| {
-                let title = doc::block_title(b);
-                ui.add(egui::Button::selectable(on, (RichText::new(kind_icon(t)).size(15.0), egui::Atom::from(RichText::new(title)).atom_shrink(true), egui::Atom::grow())).frame_when_inactive(lit).min_size(Vec2::new(w, 24.0)).truncate())
-            });
-            let resp = row.inner.clone();
+            // The row takes clicks (select), right clicks (menu) and drags
+            // (move); its buttons sit on top of it.
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 24.0), Sense::click_and_drag());
+            resp.dnd_set_drag_payload(Payload::Block(path.clone()));
+            let over = ui.rect_contains_pointer(rect) && !egui::DragAndDrop::has_any_payload(ui.ctx());
+            if over {
+                self.tree_hover.replace(Some(path.clone()));
+            }
+            let lit = on || over || self.hover.as_deref() == Some(path.as_str());
+            let vis = ui.visuals();
+            if on {
+                ui.painter().rect_filled(rect, 4.0, vis.selection.bg_fill);
+            } else if lit {
+                ui.painter().rect_filled(rect, 4.0, vis.widgets.hovered.weak_bg_fill);
+            }
+            let fg = if on { vis.selection.stroke.color } else { vis.text_color() };
+            let tools = if on || over { 52.0 } else { 0.0 };
+            let left = rect.left() + space::S;
+            ui.painter().text(egui::pos2(left, rect.center().y), egui::Align2::LEFT_CENTER, kind_icon(t), egui::FontId::proportional(15.0), fg);
+            let title = doc::block_title(b);
+            let room = (rect.right() - tools - left - 22.0).max(10.0);
+            let mut job = egui::text::LayoutJob::simple_singleline(title, egui::TextStyle::Body.resolve(ui.style()), fg);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+            let galley = ui.painter().layout_job(job);
+            ui.painter().galley(egui::pos2(left + 22.0, rect.center().y - galley.size().y / 2.0), galley, fg);
             if on && self.tree_scroll.get() {
                 resp.scroll_to_me(Some(egui::Align::Center));
                 self.tree_scroll.set(false);
             }
+            if tools > 0.0 {
+                let bar = egui::Rect::from_min_max(egui::pos2(rect.right() - tools, rect.top()), rect.max);
+                ui.scope_builder(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::right_to_left(egui::Align::Center)), |ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    let small = |icon: &str| egui::Button::new(RichText::new(icon).size(14.0)).frame_when_inactive(false).min_size(Vec2::splat(22.0));
+                    if ui.add(small(icon::TRASH)).on_hover_text("Delete").clicked() {
+                        acts.push(TreeAct::Delete(path.clone()));
+                    }
+                    let more = ui.menu_button(RichText::new(icon::DOTS_THREE).size(14.0), |ui| self.block_menu(ui, tpl, list, i, n, acts));
+                    let more = more.response.on_hover_text("More");
+                    if more.clicked() && !on {
+                        acts.push(TreeAct::Select(path.clone()));
+                    }
+                });
+            }
             if resp.clicked() {
                 acts.push(TreeAct::Select(path.clone()));
             }
-            let zone = row.response.union(resp.clone());
-            if let Some(p) = zone.dnd_hover_payload::<Payload>() {
-                let r = zone.rect;
-                let y = if matches!(&*p, Payload::Data(_)) { r.bottom() } else { r.top() };
-                ui.painter().hline(r.x_range(), y, Stroke::new(2.0, accent(ui)));
+            if resp.secondary_clicked() && !on {
+                acts.push(TreeAct::Select(path.clone()));
             }
-            if let Some(p) = zone.dnd_release_payload::<Payload>() {
+            if let Some(p) = resp.dnd_hover_payload::<Payload>() {
+                let y = if matches!(&*p, Payload::Data(_)) { rect.bottom() } else { rect.top() };
+                ui.painter().hline(rect.x_range(), y, Stroke::new(2.0, accent(ui)));
+            }
+            if let Some(p) = resp.dnd_release_payload::<Payload>() {
                 match &*p {
                     Payload::Block(from) if *from != path => acts.push(TreeAct::Move { from: from.clone(), list: list.to_owned(), index: i }),
                     Payload::Data(node) => acts.push(TreeAct::Data { node: node.clone(), at: Some(path.clone()), into: None }),
                     _ => {}
                 }
             }
-            resp.context_menu(|ui| {
-                ui.menu_button("Add after", |ui| {
-                    if let Some(k) = kind_menu(ui) {
-                        acts.push(TreeAct::Add { list: list.to_owned(), index: Some(i + 1), kind: k });
-                    }
-                });
-                if ui.button("Duplicate").clicked() {
-                    acts.push(TreeAct::Duplicate(path.clone()));
-                    ui.close();
-                }
-                if ui.add_enabled(i > 0, egui::Button::new("Move up")).clicked() {
-                    acts.push(TreeAct::Shift(path.clone(), -1));
-                    ui.close();
-                }
-                if ui.add_enabled(i + 1 < n, egui::Button::new("Move down")).clicked() {
-                    acts.push(TreeAct::Shift(path.clone(), 1));
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("Delete").clicked() {
-                    acts.push(TreeAct::Delete(path.clone()));
-                    ui.close();
-                }
-            });
+            resp.context_menu(|ui| self.block_menu(ui, tpl, list, i, n, acts));
             let kids = doc::child_lists(b, &path);
             if !kids.is_empty() {
                 ui.indent(("kids", &path), |ui| {
@@ -283,6 +327,60 @@ impl Designer {
                 Payload::Block(from) => acts.push(TreeAct::Move { from: from.clone(), list: list.to_owned(), index: n }),
                 Payload::Data(node) => acts.push(TreeAct::Data { node: node.clone(), at: None, into: Some(list.to_owned()) }),
             }
+        }
+    }
+
+    /// What can be done to one block, from its row's menu and right click.
+    fn block_menu(&self, ui: &mut Ui, tpl: &J, list: &str, i: usize, n: usize, acts: &mut Vec<TreeAct>) {
+        let path = format!("{list}[{i}]");
+        let Some(b) = doc::get(tpl, &path) else { return };
+        ui.menu_button((icon::PLUS, " Add after"), |ui| {
+            if let Some(k) = kind_menu(ui) {
+                acts.push(TreeAct::Add { list: list.to_owned(), index: Some(i + 1), kind: k });
+            }
+        });
+        if let Some(inner) = doc::inner_list(tpl, &path) {
+            ui.menu_button((icon::ARROW_LINE_RIGHT, " Add inside"), |ui| {
+                if let Some(k) = kind_menu(ui) {
+                    acts.push(TreeAct::Add { list: inner.clone(), index: None, kind: k });
+                }
+            });
+        }
+        if ui.button((icon::COPY, " Duplicate")).clicked() {
+            acts.push(TreeAct::Duplicate(path.clone()));
+            ui.close();
+        }
+        if ui.add_enabled(i > 0, egui::Button::new((icon::ARROW_UP, " Move up"))).clicked() {
+            acts.push(TreeAct::Shift(path.clone(), -1));
+            ui.close();
+        }
+        if ui.add_enabled(i + 1 < n, egui::Button::new((icon::ARROW_DOWN, " Move down"))).clicked() {
+            acts.push(TreeAct::Shift(path.clone(), 1));
+            ui.close();
+        }
+        ui.separator();
+        let full = b.get("width").and_then(J::as_str) == Some("100%");
+        let label = if full { " Natural width" } else { " Full width" };
+        if ui.button((icon::ARROWS_OUT_LINE_HORIZONTAL, label)).on_hover_text("Fit the block to the width of the page or the column it is in").clicked() {
+            acts.push(TreeAct::FullWidth(path.clone(), !full));
+            ui.close();
+        }
+        ui.menu_button((icon::BOUNDING_BOX, " Wrap in"), |ui| {
+            for (kind, name) in doc::WRAPS {
+                if ui.button((RichText::new(kind_icon(kind)).size(15.0), *name)).clicked() {
+                    acts.push(TreeAct::Wrap(path.clone(), kind));
+                    ui.close();
+                }
+            }
+        });
+        if doc::can_unwrap(b) && ui.button((icon::ARROW_SQUARE_OUT, " Take the blocks out")).on_hover_text("Put the blocks inside it in its place").clicked() {
+            acts.push(TreeAct::Unwrap(path.clone()));
+            ui.close();
+        }
+        ui.separator();
+        if ui.button((icon::TRASH, " Delete")).clicked() {
+            acts.push(TreeAct::Delete(path.clone()));
+            ui.close();
         }
     }
 
@@ -333,6 +431,22 @@ impl Designer {
             TreeAct::Delete(p) => {
                 self.select(Some(p));
                 self.delete_selected();
+            }
+            TreeAct::FullWidth(p, on) => {
+                self.act(|t| doc::set_key(t, &p, "width", on.then(|| json!("100%"))));
+                self.select(Some(p));
+            }
+            TreeAct::Wrap(p, kind) => {
+                if let Some(np) = self.act(|t| doc::wrap(t, &p, kind)) {
+                    self.select(Some(np));
+                }
+            }
+            TreeAct::Unwrap(p) => {
+                self.select(None);
+                if let Some(np) = self.act(|t| doc::unwrap(t, &p)) {
+                    let np = doc::get(&self.tpl, &np).is_some().then_some(np);
+                    self.select(np);
+                }
             }
         }
     }
@@ -457,6 +571,7 @@ impl Designer {
             }
             "row" => self.row_props(ui, path, &b),
             "group" => self.length(ui, path, "gap", "Gap", false),
+            "grid" => self.grid_props(ui, path, &b),
             "image" => {
                 self.text_field(ui, path, "src", "Picture", 1, true);
                 if ui.button("Choose a picture…").on_hover_text("Adds the file to the template").clicked()
@@ -508,18 +623,12 @@ impl Designer {
             _ => {}
         }
 
-        theme::group(ui, "designer-layout", "Layout", true, |ui| {
+        theme::group(ui, "designer-size", "Size and place", true, |ui| self.size_props(ui, path, &b));
+        theme::group(ui, "designer-style", "Text style", true, |ui| self.text_style_props(ui, path));
+        theme::group(ui, "designer-box", "Box", false, |ui| self.box_props(ui, path, &b));
+        theme::group(ui, "designer-flow", "Name, showing and pages", false, |ui| {
             self.text_field(ui, path, "label", "Name in the tree", 1, false);
             self.text_field(ui, path, "when", "Show only when", 1, false);
-            self.style_choice(ui, path);
-            ui.horizontal(|ui| {
-                self.length(ui, path, "width", "Width", false);
-                self.length(ui, path, "height", "Height", false);
-            });
-            self.length(ui, path, "margin", "Margin", true);
-            self.length(ui, path, "padding", "Padding", true);
-            self.choice(ui, path, "align", "Position", &[("left", "Left"), ("center", "Centre"), ("right", "Right")]);
-            self.text_field(ui, path, "background", "Background", 1, false);
             self.check(ui, path, "keep_together", "Keep on one page");
             self.check(ui, path, "keep_with_next", "Keep with the next block");
             let mut brk = b.get("break_before").and_then(J::as_str) == Some("page");
@@ -919,30 +1028,277 @@ impl Designer {
         }
     }
 
+    fn grid_props(&mut self, ui: &mut Ui, path: &str, b: &J) {
+        let mut n = b.get("columns").and_then(J::as_u64).unwrap_or(2) as u32;
+        ui.horizontal(|ui| {
+            ui.label("Cells to a line");
+            if ui.add(egui::DragValue::new(&mut n).range(1..=12)).changed() {
+                self.typing(|t| {
+                    doc::set_key(t, path, "columns", Some(json!(n)));
+                });
+            }
+        });
+        ui.horizontal(|ui| {
+            self.length(ui, path, "gap", "Gap across", false);
+            self.length(ui, path, "row_gap", "Gap down", false);
+        });
+        ui.label(RichText::new("Blocks fill the cells left to right, then the next line. Add blocks inside it from the tree.").small().weak());
+    }
+
+    /// Width, height, where it sits across, and the room around it.
+    fn size_props(&mut self, ui: &mut Ui, path: &str, b: &J) {
+        let width = b.get("width");
+        let full = width.and_then(J::as_str) == Some("100%");
+        let custom = width.is_some() && !full;
+        ui.label(RichText::new("Width").small());
+        ui.horizontal(|ui| {
+            let mut pick = None;
+            if ui.selectable_label(width.is_none(), "Auto").on_hover_text("As wide as it needs, up to the room it has").clicked() {
+                pick = Some(None);
+            }
+            if ui.selectable_label(full, "Full width").on_hover_text("The whole width of the page or the column it is in").clicked() {
+                pick = Some(Some(json!("100%")));
+            }
+            if ui.selectable_label(custom, "Set").on_hover_text("Points, mm or a share like 50%").clicked() && !custom {
+                pick = Some(Some(json!("50%")));
+            }
+            if let Some(v) = pick {
+                self.act(|t| doc::set_key(t, path, "width", v));
+            }
+        });
+        if custom {
+            ui.horizontal(|ui| {
+                self.length(ui, path, "width", "Width (120, 40mm or 50%)", false);
+                for pct in ["25%", "33%", "50%", "75%"] {
+                    if ui.small_button(pct).clicked() {
+                        self.act(|t| doc::set_key(t, path, "width", Some(json!(pct))));
+                    }
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            self.length(ui, path, "height", "Height", false);
+            self.length(ui, path, "min_height", "At least", false);
+        });
+        ui.label(RichText::new("Place across").small());
+        ui.horizontal(|ui| {
+            let cur = b.get("align").and_then(J::as_str).unwrap_or("left");
+            for (v, ic, tip) in [("left", icon::TEXT_ALIGN_LEFT, "Left"), ("center", icon::TEXT_ALIGN_CENTER, "Centre"), ("right", icon::TEXT_ALIGN_RIGHT, "Right")] {
+                if ui.selectable_label(cur == v, RichText::new(ic).size(15.0)).on_hover_text(tip).clicked() {
+                    self.act(|t| doc::set_key(t, path, "align", (v != "left").then(|| json!(v))));
+                }
+            }
+        });
+        ui.label(RichText::new("Place across matters when the block is narrower than the room it has.").small().weak());
+        self.length(ui, path, "margin", "Space outside (margin)", true);
+        self.length(ui, path, "padding", "Space inside (padding)", true);
+        ui.label(RichText::new("One number for all sides, or top right bottom left.").small().weak());
+    }
+
+    /// The block's own font settings, on top of a named style.
+    fn text_style_props(&mut self, ui: &mut Ui, path: &str) {
+        self.style_choice(ui, path);
+        let (name, own) = doc::style_parts(doc::get(&self.tpl, path).and_then(|o| o.get("style")));
+        let mut own2 = own.clone();
+        let mut typed = false;
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Font").small());
+                let cur = own.get("font").and_then(J::as_str).unwrap_or("").to_owned();
+                egui::ComboBox::from_id_salt(("designer-font", path)).width(90.0).selected_text(if cur.is_empty() { "Default".to_owned() } else { cur.clone() }).show_ui(ui, |ui| {
+                    for (v, label) in [("", "Default"), ("Sans", "Sans"), ("Serif", "Serif"), ("Mono", "Mono")] {
+                        if ui.selectable_label(cur == v, label).clicked() {
+                            if v.is_empty() {
+                                own2.remove("font");
+                            } else {
+                                own2.insert("font".into(), json!(v));
+                            }
+                        }
+                    }
+                });
+            });
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Size").small());
+                let id = format!("{path}#style.size");
+                let cur = own.get("size").map(|v| doc::show_value(Some(v))).unwrap_or_default();
+                let mut text = self.bufs.get(&id).cloned().unwrap_or(cur);
+                let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(64.0).hint_text("default"));
+                if r.changed() {
+                    self.bufs.insert(id.clone(), text.clone());
+                    match text.trim().parse::<f64>() {
+                        Ok(n) if n > 0.0 && n <= 400.0 => {
+                            own2.insert("size".into(), json!(n));
+                            typed = true;
+                        }
+                        _ if text.trim().is_empty() => {
+                            own2.remove("size");
+                            typed = true;
+                        }
+                        _ => {}
+                    }
+                }
+                if r.lost_focus() {
+                    self.bufs.remove(&id);
+                }
+            });
+        });
+        ui.horizontal_wrapped(|ui| {
+            let bold = matches!(own.get("weight"), Some(J::String(w)) if w == "bold") || own.get("weight").and_then(J::as_u64).is_some_and(|w| w >= 600);
+            if ui.selectable_label(bold, RichText::new(icon::TEXT_B).size(15.0)).on_hover_text("Bold").clicked() {
+                if bold {
+                    own2.remove("weight");
+                } else {
+                    own2.insert("weight".into(), json!("bold"));
+                }
+            }
+            for (key, ic, tip) in [("italic", icon::TEXT_ITALIC, "Italic"), ("underline", icon::TEXT_UNDERLINE, "Underline")] {
+                let on = own.get(key).and_then(J::as_bool).unwrap_or(false);
+                if ui.selectable_label(on, RichText::new(ic).size(15.0)).on_hover_text(tip).clicked() {
+                    if on {
+                        own2.remove(key);
+                    } else {
+                        own2.insert(key.into(), json!(true));
+                    }
+                }
+            }
+            ui.separator();
+            let cur = own.get("align").and_then(J::as_str).unwrap_or("");
+            for (v, ic, tip) in [("left", icon::TEXT_ALIGN_LEFT, "Text left"), ("center", icon::TEXT_ALIGN_CENTER, "Text centred"), ("right", icon::TEXT_ALIGN_RIGHT, "Text right"), ("justify", icon::TEXT_ALIGN_JUSTIFY, "Text justified")] {
+                if ui.selectable_label(cur == v, RichText::new(ic).size(15.0)).on_hover_text(tip).clicked() {
+                    if cur == v {
+                        own2.remove("align");
+                    } else {
+                        own2.insert("align".into(), json!(v));
+                    }
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Colour");
+            if let Some(c) = color_button(ui, own.get("color").and_then(J::as_str)) {
+                match c {
+                    Some(hex) => own2.insert("color".into(), json!(hex)),
+                    None => own2.remove("color"),
+                };
+                typed = true;
+            }
+        });
+        if own2 != own {
+            let v = doc::style_value(name, own2);
+            if typed {
+                self.typing(|t| {
+                    doc::set_key(t, path, "style", v);
+                });
+            } else {
+                self.act(|t| doc::set_key(t, path, "style", v));
+            }
+        }
+    }
+
+    /// Background and border.
+    fn box_props(&mut self, ui: &mut Ui, path: &str, b: &J) {
+        ui.horizontal(|ui| {
+            ui.label("Background");
+            if let Some(c) = color_button(ui, b.get("background").and_then(J::as_str)) {
+                self.typing(|t| {
+                    doc::set_key(t, path, "background", c.map(J::String));
+                });
+            }
+        });
+        let border = b.get("border").and_then(J::as_object).cloned();
+        let mut on = border.is_some();
+        if ui.checkbox(&mut on, "Border").changed() {
+            self.act(|t| doc::set_key(t, path, "border", on.then(|| json!({ "width": 0.6, "color": "#d0d7de" }))));
+            return;
+        }
+        let Some(mut br) = border else { return };
+        let before = br.clone();
+        ui.horizontal(|ui| {
+            let mut w = br.get("width").and_then(J::as_f64).unwrap_or(1.0);
+            ui.label("Width");
+            if ui.add(egui::DragValue::new(&mut w).range(0.0..=20.0).speed(0.1).max_decimals(2)).changed() {
+                br.insert("width".into(), json!(w));
+            }
+            let mut r = br.get("radius").and_then(J::as_f64).unwrap_or(0.0);
+            ui.label("Corners");
+            if ui.add(egui::DragValue::new(&mut r).range(0.0..=60.0).speed(0.2).max_decimals(1)).changed() {
+                if r > 0.0 {
+                    br.insert("radius".into(), json!(r));
+                } else {
+                    br.remove("radius");
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Colour");
+            if let Some(c) = color_button(ui, br.get("color").and_then(J::as_str)) {
+                match c {
+                    Some(hex) => br.insert("color".into(), json!(hex)),
+                    None => br.remove("color"),
+                };
+            }
+            let cur = br.get("style").and_then(J::as_str).unwrap_or("solid").to_owned();
+            egui::ComboBox::from_id_salt(("designer-border-style", path)).width(80.0).selected_text(&cur).show_ui(ui, |ui| {
+                for v in ["solid", "dashed", "dotted"] {
+                    if ui.selectable_label(cur == v, v).clicked() {
+                        if v == "solid" {
+                            br.remove("style");
+                        } else {
+                            br.insert("style".into(), json!(v));
+                        }
+                    }
+                }
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.label("Sides");
+            let sides = br.get("sides").and_then(J::as_str).unwrap_or("all").to_owned();
+            let has = |c: char| sides == "all" || sides.contains(c);
+            let mut set = String::new();
+            let mut changed = false;
+            for (c, name) in [('t', "Top"), ('r', "Right"), ('b', "Bottom"), ('l', "Left")] {
+                let mut on = has(c);
+                if ui.checkbox(&mut on, name).changed() {
+                    changed = true;
+                }
+                if on {
+                    set.push(c);
+                }
+            }
+            if changed {
+                match set.as_str() {
+                    "trbl" => br.remove("sides"),
+                    "" => br.insert("sides".into(), json!("none")),
+                    s => br.insert("sides".into(), json!(s)),
+                };
+            }
+        });
+        if br != before {
+            self.typing(|t| {
+                doc::set_key(t, path, "border", Some(J::Object(br)));
+            });
+        }
+    }
+
     fn style_choice(&mut self, ui: &mut Ui, path: &str) {
         let names: Vec<String> = self.tpl.get("styles").and_then(J::as_object).map(|m| m.keys().filter(|k| *k != "base").cloned().collect()).unwrap_or_default();
-        let cur = doc::get(&self.tpl, path).and_then(|o| o.get("style")).cloned();
-        let shown = match &cur {
-            None => "None".to_owned(),
-            Some(J::String(s)) => s.clone(),
-            Some(_) => "Custom (see JSON)".to_owned(),
-        };
+        let (cur, own) = doc::style_parts(doc::get(&self.tpl, path).and_then(|o| o.get("style")));
         let mut pick: Option<Option<String>> = None;
-        ui.vertical(|ui| {
-            ui.label(RichText::new("Style").small());
-            egui::ComboBox::from_id_salt(("designer-style", path)).selected_text(shown).show_ui(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label("Named style");
+            egui::ComboBox::from_id_salt(("designer-style", path)).selected_text(cur.clone().unwrap_or_else(|| "None".to_owned())).show_ui(ui, |ui| {
                 if ui.selectable_label(cur.is_none(), "None").clicked() {
                     pick = Some(None);
                 }
                 for n in &names {
-                    if ui.selectable_label(cur.as_ref().and_then(J::as_str) == Some(n), n).clicked() {
+                    if ui.selectable_label(cur.as_deref() == Some(n.as_str()), n).clicked() {
                         pick = Some(Some(n.clone()));
                     }
                 }
             });
         });
         if let Some(p) = pick {
-            self.act(|t| doc::set_key(t, path, "style", p.map(J::String)));
+            self.act(|t| doc::set_key(t, path, "style", doc::style_value(p, own)));
         }
     }
 
@@ -1003,7 +1359,8 @@ impl Designer {
                             }
                         }
                     }
-                    let lit = under.as_ref().or(self.hover.as_ref());
+                    let tree_hover = self.tree_hover.borrow().clone();
+                    let lit = under.as_ref().or(tree_hover.as_ref());
                     if let Some(h) = lit
                         && let Some(rs) = page.boxes.get(h)
                     {

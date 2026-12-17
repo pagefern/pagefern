@@ -66,3 +66,43 @@ fn every_sample_lays_out() {
         assert!(texts > 0, "{name}/{input} has no text");
     }
 }
+
+#[test]
+fn a_grid_sets_blocks_in_equal_cells() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/samples/14-layout");
+    let doc = render(&dir, "input.json");
+    // The six number cards: rounded boxes narrower than the page.
+    let cards: Vec<(f32, f32, f32)> = doc.pages[0]
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Rect { x, y, w, radius, stroke: Some(_), .. } if *radius == 4.0 && *w < 300.0 => Some((*x, *y, *w)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(cards.len(), 6, "{cards:?}");
+    let cell = (595.276 - 64.0 - 2.0 * 8.0) / 3.0;
+    for (i, (x, y, w)) in cards.iter().enumerate() {
+        assert!((w - cell).abs() < 0.5, "card {i} is {w} wide");
+        assert!((x - (32.0 + (i % 3) as f32 * (cell + 8.0))).abs() < 0.5, "card {i} at x {x}");
+        assert!((y - cards[(i / 3) * 3].1).abs() < 0.01, "card {i} is not on its line");
+    }
+    assert!(cards[3].1 > cards[0].1 + 30.0, "the second line is below the first");
+}
+
+#[test]
+fn full_width_and_percent_columns() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/samples/14-layout");
+    let doc = render(&dir, "input.json");
+    let fills: Vec<(f32, f32)> = doc.pages[0]
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Rect { x, w, fill: Some(_), .. } => Some((*x, *w)),
+            _ => None,
+        })
+        .collect();
+    // The title band spans the page; the week box is 30% of the row less its share of the gap.
+    assert!(fills.iter().any(|(x, w)| (*x - 32.0).abs() < 0.5 && (*w - 531.276).abs() < 0.5), "{fills:?}");
+    assert!(fills.iter().any(|(x, w)| (*x - 32.0).abs() < 0.5 && (*w - (531.276 - 12.0) * 0.3).abs() < 1.0), "{fills:?}");
+}

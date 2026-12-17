@@ -75,6 +75,9 @@ pub struct Designer {
     saved: Option<(J, Files)>,
     selected: Option<String>,
     hover: Option<String>,
+    /// The block whose row in the tree is under the pointer, to light it
+    /// on the page.
+    tree_hover: std::cell::RefCell<Option<String>>,
     left: LeftTab,
     sample: usize,
     stress: bool,
@@ -162,6 +165,7 @@ impl Designer {
             dirty: false,
             selected: None,
             hover: None,
+            tree_hover: Default::default(),
             left: LeftTab::Blocks,
             sample: 0,
             stress: false,

@@ -122,7 +122,7 @@ pub fn child_lists(block: &J, path: &str) -> Vec<(String, String)> {
                 }
             }
         }
-        "group" | "repeat" => list(String::new(), "blocks"),
+        "group" | "repeat" | "grid" => list(String::new(), "blocks"),
         "list" => {
             if block.get("blocks").is_some() {
                 list(String::new(), "blocks");
@@ -221,6 +221,7 @@ pub const KINDS: &[(&str, &str, &str)] = &[
     ("repeat", "Repeat", "Any blocks, once for each item of a list"),
     ("row", "Columns", "Blocks side by side"),
     ("group", "Group", "Blocks kept together, with a shared frame"),
+    ("grid", "Grid", "Blocks in equal cells, a set number to a line"),
     ("image", "Picture", "A logo, photo or signature"),
     ("summary", "Totals", "Label and amount lines, aligned right"),
     ("if", "Show if", "Blocks shown only when a test is true"),
@@ -259,6 +260,7 @@ pub fn new_block(kind: &str, list: Option<&str>) -> J {
         "repeat" => json!({ "type": "repeat", "each": each, "as": "item", "blocks": [ { "type": "text", "text": "{{ $number }}" } ] }),
         "row" => json!({ "type": "row", "gap": 12, "columns": [ { "blocks": [ { "type": "text", "text": "Left" } ] }, { "blocks": [ { "type": "text", "text": "Right" } ] } ] }),
         "group" => json!({ "type": "group", "padding": 8, "border": { "width": 0.6, "color": "#d0d7de" }, "blocks": [ { "type": "text", "text": "Grouped text" } ] }),
+        "grid" => json!({ "type": "grid", "columns": 3, "gap": 8, "blocks": [ { "type": "text", "text": "Cell 1" }, { "type": "text", "text": "Cell 2" }, { "type": "text", "text": "Cell 3" } ] }),
         "image" => json!({ "type": "image", "src": "", "width": 120, "height": 60, "fit": "contain", "missing": "placeholder", "alt": "Picture" }),
         "summary" => json!({ "type": "summary", "lines": [ { "label": "Total", "value": "0" } ] }),
         "if" => json!({ "type": "if", "test": "true", "then": [ { "type": "text", "text": "Shown when the test is true" } ] }),
@@ -422,6 +424,87 @@ fn rebase_after_remove(p: &str, list: &str, i: usize) -> String {
         return format!("{list}[{}]{}", k - 1, &rest[end + 1..]);
     }
     p.to_owned()
+}
+
+/// Where blocks added "inside" a block go: its first list of blocks.
+pub fn inner_list(root: &J, path: &str) -> Option<String> {
+    let b = get(root, path)?;
+    child_lists(b, path).into_iter().next().map(|(_, l)| l)
+}
+
+/// What a block can be wrapped in: (kind, menu name).
+pub const WRAPS: &[(&str, &str)] = &[("group", "A group"), ("row", "Columns (it on the left)"), ("grid", "A grid")];
+
+/// Puts the block at `path` inside a new block of `kind` (group, row or
+/// grid) in its place. Returns the new block's path, which is the old one.
+pub fn wrap(root: &mut J, path: &str, kind: &str) -> Option<String> {
+    let b = get(root, path)?.clone();
+    let outer = match kind {
+        "group" => json!({ "type": "group", "blocks": [b] }),
+        "row" => json!({ "type": "row", "gap": 12, "columns": [ { "blocks": [b] }, { "blocks": [] } ] }),
+        "grid" => json!({ "type": "grid", "columns": 2, "gap": 8, "blocks": [b] }),
+        _ => return None,
+    };
+    *get_mut(root, path)? = outer;
+    Some(path.to_owned())
+}
+
+/// Whether a block holds blocks that can stand on their own in its place:
+/// a group, grid or columns.
+pub fn can_unwrap(b: &J) -> bool {
+    matches!(b.get("type").and_then(J::as_str), Some("group" | "grid" | "row"))
+}
+
+/// Replaces a group, grid or columns with the blocks inside it (columns
+/// one after the other). Returns the path of the first of them, or of the
+/// place it was when it held none.
+pub fn unwrap(root: &mut J, path: &str) -> Option<String> {
+    let b = get(root, path)?.clone();
+    if !can_unwrap(&b) {
+        return None;
+    }
+    let inner: Vec<J> = match b.get("type").and_then(J::as_str) {
+        Some("row") => b.get("columns").and_then(J::as_array).into_iter().flatten().flat_map(|c| c.get("blocks").and_then(J::as_array).cloned().unwrap_or_default()).collect(),
+        _ => b.get("blocks").and_then(J::as_array).cloned().unwrap_or_default(),
+    };
+    let (list, i) = split_last(path)?;
+    let a = get_mut(root, &list)?.as_array_mut()?;
+    if i >= a.len() {
+        return None;
+    }
+    a.splice(i..=i, inner);
+    Some(path.to_owned())
+}
+
+/// A block's own text style, apart from a named style: the object in
+/// `style` (or the object after a name, in `["name", {...}]`).
+pub fn style_parts(v: Option<&J>) -> (Option<String>, Map<String, J>) {
+    match v {
+        Some(J::String(n)) => (Some(n.clone()), Map::new()),
+        Some(J::Object(o)) => (None, o.clone()),
+        Some(J::Array(a)) => {
+            let name = a.iter().find_map(|x| x.as_str().map(str::to_owned));
+            let mut own = Map::new();
+            for x in a {
+                if let Some(o) = x.as_object() {
+                    own.extend(o.clone());
+                }
+            }
+            (name, own)
+        }
+        _ => (None, Map::new()),
+    }
+}
+
+/// The `style` value for a named style and own settings: nothing, the
+/// name, the object, or both as `["name", {...}]`.
+pub fn style_value(name: Option<String>, own: Map<String, J>) -> Option<J> {
+    match (name, own.is_empty()) {
+        (None, true) => None,
+        (Some(n), true) => Some(J::String(n)),
+        (None, false) => Some(J::Object(own)),
+        (Some(n), false) => Some(json!([n, own])),
+    }
 }
 
 /// Sets `key` of the object at `path`; `None` removes it.
@@ -814,5 +897,33 @@ mod tests {
         assert_eq!(child_lists(row, "body[0]").len(), 3);
         assert_eq!(block_title(row), "Seller and title");
         assert_eq!(loops_around(&t, "body[0]"), Vec::<(String, String)>::new());
+    }
+
+    #[test]
+    fn wrap_and_unwrap() {
+        let mut t = json!({ "body": [ { "type": "text", "text": "a" }, { "type": "text", "text": "b" } ] });
+        assert_eq!(wrap(&mut t, "body[1]", "grid").as_deref(), Some("body[1]"));
+        assert_eq!(t["body"][1]["type"], "grid");
+        assert_eq!(t["body"][1]["blocks"][0]["text"], "b");
+        assert_eq!(inner_list(&t, "body[1]").as_deref(), Some("body[1].blocks"));
+        wrap(&mut t, "body[0]", "row");
+        assert_eq!(t["body"][0]["columns"][0]["blocks"][0]["text"], "a");
+        assert_eq!(unwrap(&mut t, "body[0]").as_deref(), Some("body[0]"));
+        assert_eq!(unwrap(&mut t, "body[1]").as_deref(), Some("body[1]"));
+        assert_eq!(t, json!({ "body": [ { "type": "text", "text": "a" }, { "type": "text", "text": "b" } ] }));
+        assert!(unwrap(&mut t, "body[0]").is_none(), "a text holds no blocks");
+        assert!(wrap(&mut t, "body[0]", "table").is_none());
+    }
+
+    #[test]
+    fn styles_by_name_and_own() {
+        assert_eq!(style_parts(None), (None, Map::new()));
+        let (n, own) = style_parts(Some(&json!(["label", { "weight": "bold" }])));
+        assert_eq!(n.as_deref(), Some("label"));
+        assert_eq!(own.get("weight"), Some(&json!("bold")));
+        assert_eq!(style_value(n.clone(), Map::new()), Some(json!("label")));
+        assert_eq!(style_value(None, own.clone()), Some(json!({ "weight": "bold" })));
+        assert_eq!(style_value(n, own), Some(json!(["label", { "weight": "bold" }])));
+        assert_eq!(style_value(None, Map::new()), None);
     }
 }

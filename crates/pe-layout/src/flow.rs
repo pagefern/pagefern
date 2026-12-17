@@ -395,6 +395,7 @@ impl<'t> Cx<'t> {
                 let g = gap.pt_or_zero(w);
                 self.flow_blocks(blocks, x, w, st, scope, g)
             }
+            Kind::Grid { columns, gap, row_gap, blocks } => self.flow_grid(blocks, *columns, gap, row_gap, x, w, st, scope),
             Kind::Summary(s) => self.flow_summary(s, x, w, st, scope, path),
             Kind::Rule { line } => {
                 let Some(stroke) = self.stroke(line, scope, &at(path, "line"))? else { return Ok(vec![Atom::boxed(line.width, Vec::new())]) };
@@ -696,6 +697,34 @@ impl<'t> Cx<'t> {
                 }
             };
             out.push((i, v));
+        }
+        Ok(out)
+    }
+
+    /// A grid: each line of cells is one box, so a page can end between
+    /// lines but not inside one.
+    #[allow(clippy::too_many_arguments)]
+    fn flow_grid(&mut self, blocks: &'t [Block], columns: usize, gap: &Length, row_gap: &Length, x: f32, w: f32, st: &TStyle, scope: &Scope) -> R<Vec<Atom>> {
+        let n = columns.max(1);
+        let g = gap.pt_or_zero(w);
+        let rg = row_gap.pt_or_zero(w);
+        let cw = ((w - g * (n - 1) as f32) / n as f32).max(0.0);
+        let mut out = Vec::new();
+        for line in blocks.chunks(n) {
+            let mut h: f32 = 0.0;
+            let mut items = Vec::new();
+            for (i, b) in line.iter().enumerate() {
+                let (bh, its) = self.boxed(std::slice::from_ref(b), x + i as f32 * (cw + g), cw, st, scope)?;
+                h = h.max(bh);
+                items.extend(its);
+            }
+            if h <= 0.0 && items.is_empty() {
+                continue;
+            }
+            if !out.is_empty() && rg > 0.0 {
+                out.push(Atom::Gap(rg));
+            }
+            out.push(Atom::boxed(h, items));
         }
         Ok(out)
     }

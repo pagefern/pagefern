@@ -1,0 +1,387 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Layout blocks",
+  "description": "A weekly report laid out with full-width bands, columns sized by percentage, grids of cards and each block's own style: background, border, rounded corners, font, size, colour and alignment.",
+  "locale": "en-IN",
+  "currency": "INR",
+  "timezone": "Asia/Kolkata",
+  "styles": {
+    "base": {
+      "font": "Sans",
+      "size": 9.5,
+      "color": "#1f2328",
+      "line_height": 1.35
+    },
+    "card_label": {
+      "size": 7,
+      "color": "#59636e",
+      "transform": "upper",
+      "letter_spacing": 0.4
+    },
+    "heading": {
+      "size": 12,
+      "weight": "bold"
+    }
+  },
+  "data": {
+    "samples": {
+      "sample": "input.json"
+    }
+  },
+  "page": {
+    "size": "A4",
+    "margin": [
+      32,
+      32,
+      32,
+      32
+    ]
+  },
+  "body": [
+    {
+      "type": "text",
+      "label": "Title band",
+      "text": "{{ report.title }}",
+      "width": "100%",
+      "padding": [
+        10,
+        12
+      ],
+      "background": "#0b6e74",
+      "border": {
+        "width": 0,
+        "radius": 4
+      },
+      "style": {
+        "size": 18,
+        "weight": "bold",
+        "color": "#ffffff"
+      }
+    },
+    {
+      "type": "row",
+      "label": "Week and note",
+      "gap": 12,
+      "margin": [
+        12,
+        0,
+        0,
+        0
+      ],
+      "columns": [
+        {
+          "width": "30%",
+          "padding": 8,
+          "background": "#f6f8fa",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Week",
+              "style": "card_label"
+            },
+            {
+              "type": "text",
+              "text": "{{ report.week }}",
+              "style": {
+                "size": 12,
+                "weight": "bold"
+              }
+            },
+            {
+              "type": "text",
+              "text": "{{ report.from | date('d MMM') }} to {{ report.to | date('d MMM yyyy') }}",
+              "style": {
+                "color": "#59636e"
+              }
+            }
+          ]
+        },
+        {
+          "width": "70%",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "From the desk",
+              "style": "card_label"
+            },
+            {
+              "type": "paragraph",
+              "text": "{{ report.note }}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "This week in numbers",
+      "style": "heading",
+      "margin": [
+        16,
+        0,
+        6,
+        0
+      ]
+    },
+    {
+      "type": "grid",
+      "label": "Numbers",
+      "columns": 3,
+      "gap": 8,
+      "blocks": [
+        {
+          "type": "group",
+          "padding": 8,
+          "border": {
+            "width": 0.6,
+            "color": "#d0d7de",
+            "radius": 4
+          },
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Orders",
+              "style": "card_label"
+            },
+            {
+              "type": "text",
+              "text": "{{ totals.orders | number }}",
+              "style": {
+                "size": 15,
+                "weight": "bold",
+                "color": "#1f2328"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "padding": 8,
+          "border": {
+            "width": 0.6,
+            "color": "#d0d7de",
+            "radius": 4
+          },
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Shipped",
+              "style": "card_label"
+            },
+            {
+              "type": "text",
+              "text": "{{ totals.kg | number }} kg",
+              "style": {
+                "size": 15,
+                "weight": "bold",
+                "color": "#1f2328"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "padding": 8,
+          "border": {
+            "width": 0.6,
+            "color": "#d0d7de",
+            "radius": 4
+          },
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Sales",
+              "style": "card_label"
+            },
+            {
+              "type": "text",
+              "text": "{{ totals.sales | currency }}",
+              "style": {
+                "size": 15,
+                "weight": "bold",
+                "color": "#0b6e74"
+              }
+            }
+          ],
+          "background": "#e6f4f4"
+        },
+        {
+          "type": "group",
+          "padding": 8,
+          "border": {
+            "width": 0.6,
+            "color": "#d0d7de",
+            "radius": 4
+          },
+          "blocks": [
+            {
+              "type": "text",
+              "text": "On time",
+              "style": "card_label"
+            },
+            {
+              "type": "text",
+              "text": "{{ totals.on_time | percent }}",
+              "style": {
+                "size": 15,
+                "weight": "bold",
+                "color": "#1f2328"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "padding": 8,
+          "border": {
+            "width": 0.6,
+            "color": "#d0d7de",
+            "radius": 4
+          },
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Returns",
+              "style": "card_label"
+            },
+            {
+              "type": "text",
+              "text": "{{ totals.returns | number }}",
+              "style": {
+                "size": 15,
+                "weight": "bold",
+                "color": "#1f2328"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "padding": 8,
+          "border": {
+            "width": 0.6,
+            "color": "#d0d7de",
+            "radius": 4
+          },
+          "blocks": [
+            {
+              "type": "text",
+              "text": "New buyers",
+              "style": "card_label"
+            },
+            {
+              "type": "text",
+              "text": "{{ totals.new_buyers | number }}",
+              "style": {
+                "size": 15,
+                "weight": "bold",
+                "color": "#1f2328"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "Best sellers",
+      "style": "heading",
+      "margin": [
+        16,
+        0,
+        6,
+        0
+      ]
+    },
+    {
+      "type": "repeat",
+      "label": "Product cards",
+      "each": "products",
+      "as": "p",
+      "columns": 2,
+      "gap": 8,
+      "blocks": [
+        {
+          "type": "group",
+          "padding": [
+            8,
+            10
+          ],
+          "border": {
+            "width": 0.6,
+            "color": "#d0d7de",
+            "sides": "l"
+          },
+          "blocks": [
+            {
+              "type": "row",
+              "gap": 6,
+              "columns": [
+                {
+                  "blocks": [
+                    {
+                      "type": "text",
+                      "text": "{{ p.name }}",
+                      "style": {
+                        "weight": "bold"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "width": "35%",
+                  "blocks": [
+                    {
+                      "type": "text",
+                      "text": "{{ p.sales | currency }}",
+                      "style": {
+                        "align": "right"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{{ p.kg | number }} kg · {{ p.buyers }} buyers",
+              "style": {
+                "size": 8,
+                "color": "#59636e"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "Checked by {{ report.checked_by }}",
+      "width": "50%",
+      "align": "center",
+      "margin": [
+        24,
+        0,
+        0,
+        0
+      ],
+      "padding": [
+        6,
+        0,
+        0,
+        0
+      ],
+      "border": {
+        "width": 0.6,
+        "color": "#8c959f",
+        "sides": "t"
+      },
+      "style": {
+        "align": "center",
+        "italic": true,
+        "color": "#59636e"
+      }
+    }
+  ]
+}

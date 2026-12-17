@@ -661,6 +661,8 @@ pub enum Kind {
     Switch { value: Expr, cases: Vec<(String, Vec<Block>)>, default: Vec<Block> },
     Row(Box<Row>),
     Group { blocks: Vec<Block>, gap: Length },
+    /// Blocks set out in cells, `columns` to a line, left to right.
+    Grid { columns: usize, gap: Length, row_gap: Length, blocks: Vec<Block> },
     Summary(Box<Summary>),
     Rule { line: Line },
     Spacer,
@@ -683,7 +685,7 @@ impl Block {
             Kind::If { then, otherwise, .. } => out.extend(then.iter().chain(otherwise)),
             Kind::Switch { cases, default, .. } => out.extend(cases.iter().flat_map(|(_, b)| b.iter()).chain(default)),
             Kind::Row(r) => out.extend(r.columns.iter().flat_map(|c| c.blocks.iter())),
-            Kind::Group { blocks, .. } => out.extend(blocks),
+            Kind::Group { blocks, .. } | Kind::Grid { blocks, .. } => out.extend(blocks),
             _ => {}
         }
         out
@@ -1166,7 +1168,7 @@ impl Rd {
             return None;
         };
         let Some(t) = m.get("type").and_then(J::as_str) else {
-            self.err("E-TPL", &at(path, "type"), "is required: text, paragraph, list, table, image, repeat, if, switch, row, group, summary, rule, spacer, page_break, qr, barcode or signature");
+            self.err("E-TPL", &at(path, "type"), "is required: text, paragraph, list, table, image, repeat, if, switch, row, group, grid, summary, rule, spacer, page_break, qr, barcode or signature");
             return None;
         };
         let own: &[&str] = match t {
@@ -1180,6 +1182,7 @@ impl Rd {
             "switch" => &["value", "cases", "default"],
             "row" => &["columns", "gap", "split"],
             "group" => &["blocks", "gap"],
+            "grid" => &["blocks", "columns", "gap", "row_gap"],
             "summary" => &["lines", "label_width", "value_width"],
             "rule" => &["line"],
             "spacer" | "page_break" => &[],
@@ -1387,6 +1390,16 @@ impl Rd {
             "group" => {
                 self.require(m, "blocks", path);
                 Kind::Group { blocks: self.blocks(m, "blocks", path), gap: self.length(m, "gap", path).unwrap_or(Length::Pt(0.0)) }
+            }
+            "grid" => {
+                self.require(m, "blocks", path);
+                let gap = self.length(m, "gap", path).unwrap_or(Length::Pt(8.0));
+                Kind::Grid {
+                    columns: self.integer(m, "columns", path, 1).unwrap_or(2).min(24) as usize,
+                    gap,
+                    row_gap: self.length(m, "row_gap", path).unwrap_or(gap),
+                    blocks: self.blocks(m, "blocks", path),
+                }
             }
             "summary" => {
                 let mut lines = Vec::new();
@@ -2090,7 +2103,7 @@ mod tests {
     #[test]
     fn every_sample_parses() {
         let all = samples();
-        assert_eq!(all.len(), 13);
+        assert_eq!(all.len(), 14);
         for p in all {
             let j: J = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
             let (t, diags) = parse(&j);

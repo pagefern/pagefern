@@ -788,6 +788,7 @@
             "switch",
             "row",
             "group",
+            "grid",
             "summary",
             "rule",
             "spacer",
@@ -833,6 +834,9 @@
         },
         {
           "$ref": "#/$defs/group"
+        },
+        {
+          "$ref": "#/$defs/grid"
         },
         {
           "$ref": "#/$defs/summary"
@@ -1495,6 +1499,36 @@
         },
         "gap": {
           "$ref": "#/$defs/length"
+        }
+      },
+      "required": [
+        "type",
+        "blocks"
+      ]
+    },
+    "grid": {
+      "description": "Blocks set out in a grid of equal cells, `columns` to a line, left to right. A page can end between lines, not inside one.",
+      "properties": {
+        "type": {
+          "const": "grid"
+        },
+        "blocks": {
+          "$ref": "#/$defs/blocks"
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24,
+          "default": 2,
+          "description": "Cells to a line."
+        },
+        "gap": {
+          "$ref": "#/$defs/length",
+          "description": "Room between cells side by side (default 8)."
+        },
+        "row_gap": {
+          "$ref": "#/$defs/length",
+          "description": "Room between lines (default: the gap)."
         }
       },
       "required": [
