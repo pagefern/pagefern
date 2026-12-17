@@ -16,6 +16,9 @@ lede: >-
   words in the picture on your own computer and lays them under the page as invisible
   text, so search, selection and copying work while the page looks exactly the same.
 summary: Read the words in scanned pages offline and make them searchable and copyable.
+screenshot:
+  image: ocr-find
+  alt: "A scanned lease agreement in Pagefern with the word Bangalore found and highlighted after the scan was made searchable."
 keywords: OCR PDF, make scanned PDF searchable, searchable PDF, OCR PDF offline, free OCR software, open source OCR PDF, text recognition PDF, copy text from scanned PDF, OCR without upload
 covers:
   - Searchable scans (OCR)

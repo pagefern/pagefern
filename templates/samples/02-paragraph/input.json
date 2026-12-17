@@ -1,0 +1,27 @@
+{
+  "customer": {
+    "contact": "Ms. Anjali Rao"
+  },
+  "order": {
+    "number": "SO-88213",
+    "date": "2026-12-12",
+    "boxes": 3,
+    "tracking_url": "https://example.com/track/SO-88213",
+    "signature_required": true
+  },
+  "terms": [
+    "Prices are in Indian rupees and **include packing** but not freight unless the invoice says so. Freight is billed at the carrier's published rate on the day of dispatch, and any fuel surcharge the carrier adds is passed on at cost.",
+    "Goods stay our property until paid for in full. Until then you hold them for us, keep them insured and stored apart from other stock, and let us collect them if payment is more than 30 days late.",
+    "Chilled and frozen goods must be checked **within 4 hours of delivery**. Write any shortage or damage on the delivery note and send photos to the address in [our returns policy](https://example.com/returns); claims made later cannot be accepted, because the cold chain can no longer be shown to have held.",
+    "Payment is due within the days shown on the invoice. Late payments carry interest at 1.5% a month from the due date, worked out daily, and we may hold further deliveries until the account is up to date.",
+    "Either side may end a standing order with 14 days' notice in writing. Orders already confirmed before notice is given are still delivered and paid for on these terms.",
+    "These terms are governed by the laws of India, and the courts at Mumbai have sole jurisdiction over any dispute that arises from them, from an order, or from a delivery made under them.",
+    "If any part of these terms cannot be enforced, the rest still applies. A delay in using a right is not a waiver of it, and no change to these terms counts unless both sides agree to it in writing.",
+    "We may use a carrier or warehouse of our choice. Delivery dates are our best estimate; we tell you as soon as we know of a delay, and you may cancel without charge any part of an order more than 7 days late.",
+    "Personal details you give us are used only to deliver your orders, keep accounts and meet our legal duties, and are kept no longer than the law requires."
+  ],
+  "greeting": {
+    "hi": "आपके ऑर्डर के लिए धन्यवाद। आपका सामान तीन बक्सों में भेजा जा रहा है और डिलीवरी के समय हस्ताक्षर ज़रूरी होगा।",
+    "ta": "உங்கள் ஆர்டருக்கு நன்றி. உங்கள் பொருட்கள் மூன்று பெட்டிகளில் அனுப்பப்படுகின்றன."
+  }
+}

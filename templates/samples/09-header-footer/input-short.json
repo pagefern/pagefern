@@ -1,0 +1,58 @@
+{
+ "customer": {
+  "id": "C-00912",
+  "name": "Konkan Coast Hospitality"
+ },
+ "period": {
+  "from": "2026-11-01",
+  "to": "2026-11-30"
+ },
+ "contact": {
+  "email": "accounts@coralbay.example"
+ },
+ "entries": [
+  {
+   "date": "2026-11-01",
+   "ref": "INV-2026-00300",
+   "details": "Tax invoice",
+   "debit": "77370.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-01",
+   "ref": "UTR7294919105",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "122395.00"
+  },
+  {
+   "date": "2026-11-01",
+   "ref": "INV-2026-00302",
+   "details": "Tax invoice",
+   "debit": "80989.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-02",
+   "ref": "INV-2026-00303",
+   "details": "Tax invoice",
+   "debit": "71096.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-02",
+   "ref": "INV-2026-00304",
+   "details": "Tax invoice",
+   "debit": "84472.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-03",
+   "ref": "UTR7213070278",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "32336.00"
+  }
+ ],
+ "closing_balance": "159196.00"
+}

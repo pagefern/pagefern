@@ -1,0 +1,450 @@
+{
+ "invoice": {
+  "number": "CBT/26-27/0418",
+  "date": "2026-12-16",
+  "due_date": "2027-01-15",
+  "status": "issued",
+  "copy": "Original for recipient",
+  "po_number": "KCH-PO-7781",
+  "eway_bill": "3412 9087 6655",
+  "irn": "a3f9c2d17be84e0c9a51d6f7e2b40c18d9e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3",
+  "ack_no": "112620000418377",
+  "ack_date": "2026-12-16",
+  "signed_qr": "SAMPLE-ONLY.eyJTZWxsZXJHc3RpbiI6IjI3QUFDQ0MxMjM0RDFaOSIsIkRvY05vIjoiQ0JUL1JLLTAwNDE4In0",
+  "amount_paid": "0"
+ },
+ "seller": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "logo": "assets/logo.png",
+  "address": [
+   "Unit 4, Sea Breeze Industrial Estate",
+   "Wagle Estate",
+   "Thane, Maharashtra 400604"
+  ],
+  "gstin": "27AACCC1234D1Z9",
+  "pan": "AACCC1234D",
+  "state": "Maharashtra",
+  "state_code": "27",
+  "website": "coralbay.example"
+ },
+ "buyer": {
+  "name": "Konkan Coast Hospitality Pvt. Ltd.",
+  "address": [
+   "Plot 14, Sector 19D",
+   "Vashi, Navi Mumbai",
+   "Maharashtra 400703"
+  ],
+  "gstin": "27AABCK1234M1Z5"
+ },
+ "ship_to": {
+  "name": "Konkan Coast, Juhu kitchen",
+  "address": [
+   "Ground floor, 6 Gulmohar Road",
+   "Juhu, Mumbai 400049"
+  ]
+ },
+ "place_of_supply": {
+  "state": "Maharashtra",
+  "state_code": "27"
+ },
+ "lines": [
+  {
+   "name": "Seer fish (surmai) steaks",
+   "hsn": "0303",
+   "qty": 5,
+   "unit": "kg",
+   "rate": "880.00",
+   "gst_pct": 5,
+   "description": "Skin-on steaks, 1.5 cm, vacuum packed in 1 kg trays."
+  },
+  {
+   "name": "Rawas (रावस) fillets",
+   "hsn": "0304",
+   "qty": 5,
+   "unit": "kg",
+   "rate": "760.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Pomfret, whole cleaned",
+   "hsn": "0303",
+   "qty": 20,
+   "unit": "kg",
+   "rate": "640.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Tiger prawns, 16/20",
+   "hsn": "0306",
+   "qty": 25,
+   "unit": "kg",
+   "rate": "860.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Prawns, medium, peeled",
+   "hsn": "0306",
+   "qty": 5,
+   "unit": "kg",
+   "rate": "520.00",
+   "gst_pct": 5,
+   "batch": "B26112",
+   "best_before": "2027-04-10"
+  },
+  {
+   "name": "Crab meat, lump",
+   "hsn": "1605",
+   "qty": 25,
+   "unit": "kg",
+   "rate": "2760.00",
+   "gst_pct": 12,
+   "batch": "B26132",
+   "best_before": "2027-03-21"
+  },
+  {
+   "name": "Squid rings",
+   "hsn": "0307",
+   "qty": 5,
+   "unit": "kg",
+   "rate": "390.00",
+   "gst_pct": 5,
+   "discount_pct": 10
+  },
+  {
+   "name": "Baby octopus, cleaned",
+   "hsn": "0307",
+   "qty": 12.5,
+   "unit": "kg",
+   "rate": "610.00",
+   "gst_pct": 5,
+   "batch": "B26118",
+   "best_before": "2027-06-28"
+  },
+  {
+   "name": "Basa fillets",
+   "hsn": "0304",
+   "qty": 15,
+   "unit": "kg",
+   "rate": "310.00",
+   "gst_pct": 5,
+   "description": "Imported, IQF, 170-220 g pieces.",
+   "batch": "B26151",
+   "best_before": "2027-05-27"
+  },
+  {
+   "name": "Fish fingers, breaded",
+   "hsn": "1604",
+   "qty": 4,
+   "unit": "pack",
+   "rate": "180.00",
+   "gst_pct": 12,
+   "description": "Ready to fry, 500 g pack."
+  },
+  {
+   "name": "Prawn tempura",
+   "hsn": "1605",
+   "qty": 25,
+   "unit": "pack",
+   "rate": "320.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Fish tikka, marinated",
+   "hsn": "1604",
+   "qty": 12.5,
+   "unit": "kg",
+   "rate": "410.50",
+   "gst_pct": 12
+  },
+  {
+   "name": "Insulated shipping box, 25 l",
+   "hsn": "3923",
+   "qty": 15,
+   "unit": "pcs",
+   "rate": "145.00",
+   "gst_pct": 18,
+   "description": "Returnable; credited on return in good condition."
+  },
+  {
+   "name": "Gel ice packs",
+   "hsn": "3824",
+   "qty": 25,
+   "unit": "pcs",
+   "rate": "22.00",
+   "gst_pct": 18
+  },
+  {
+   "name": "Pomfret, whole cleaned",
+   "hsn": "0303",
+   "qty": 2.5,
+   "unit": "kg",
+   "rate": "640.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Prawn tempura",
+   "hsn": "1605",
+   "qty": 4,
+   "unit": "pack",
+   "rate": "320.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Pomfret, whole cleaned",
+   "hsn": "0303",
+   "qty": 25,
+   "unit": "kg",
+   "rate": "640.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Rawas (रावस) fillets",
+   "hsn": "0304",
+   "qty": 25,
+   "unit": "kg",
+   "rate": "760.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Basa fillets",
+   "hsn": "0304",
+   "qty": 12.5,
+   "unit": "kg",
+   "rate": "310.00",
+   "gst_pct": 5,
+   "description": "Imported, IQF, 170-220 g pieces."
+  },
+  {
+   "name": "Insulated shipping box, 25 l",
+   "hsn": "3923",
+   "qty": 20,
+   "unit": "pcs",
+   "rate": "145.00",
+   "gst_pct": 18
+  },
+  {
+   "name": "Squid rings",
+   "hsn": "0307",
+   "qty": 20,
+   "unit": "kg",
+   "rate": "390.00",
+   "gst_pct": 5,
+   "batch": "B26134",
+   "best_before": "2027-01-11",
+   "discount_pct": 10
+  },
+  {
+   "name": "Baby octopus, cleaned",
+   "hsn": "0307",
+   "qty": 25,
+   "unit": "kg",
+   "rate": "610.00",
+   "gst_pct": 5,
+   "batch": "B26125",
+   "best_before": "2027-03-25"
+  },
+  {
+   "name": "Insulated shipping box, 25 l",
+   "hsn": "3923",
+   "qty": 15,
+   "unit": "pcs",
+   "rate": "145.00",
+   "gst_pct": 18
+  },
+  {
+   "name": "Seer fish (surmai) steaks",
+   "hsn": "0303",
+   "qty": 12.5,
+   "unit": "kg",
+   "rate": "880.00",
+   "gst_pct": 5,
+   "description": "Skin-on steaks, 1.5 cm, vacuum packed in 1 kg trays.",
+   "discount_pct": 10
+  },
+  {
+   "name": "Fish tikka, marinated",
+   "hsn": "1604",
+   "qty": 12.5,
+   "unit": "kg",
+   "rate": "410.50",
+   "gst_pct": 12,
+   "batch": "B26123",
+   "best_before": "2027-04-25"
+  },
+  {
+   "name": "Prawn tempura",
+   "hsn": "1605",
+   "qty": 8,
+   "unit": "pack",
+   "rate": "320.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Tiger prawns, 16/20",
+   "hsn": "0306",
+   "qty": 20,
+   "unit": "kg",
+   "rate": "860.00",
+   "gst_pct": 5,
+   "description": "Head-off, shell-on, deveined. Glazed 10%.",
+   "discount_pct": 5
+  },
+  {
+   "name": "Fish fingers, breaded",
+   "hsn": "1604",
+   "qty": 20,
+   "unit": "pack",
+   "rate": "180.00",
+   "gst_pct": 12,
+   "discount_pct": 2.5
+  },
+  {
+   "name": "Tiger prawns, 16/20",
+   "hsn": "0306",
+   "qty": 5,
+   "unit": "kg",
+   "rate": "860.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Prawn tempura",
+   "hsn": "1605",
+   "qty": 10,
+   "unit": "pack",
+   "rate": "320.00",
+   "gst_pct": 12,
+   "description": "12 pieces per pack."
+  },
+  {
+   "name": "Fish fingers, breaded",
+   "hsn": "1604",
+   "qty": 25,
+   "unit": "pack",
+   "rate": "180.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Baby octopus, cleaned",
+   "hsn": "0307",
+   "qty": 7.5,
+   "unit": "kg",
+   "rate": "610.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Pomfret, whole cleaned",
+   "hsn": "0303",
+   "qty": 12.5,
+   "unit": "kg",
+   "rate": "640.00",
+   "gst_pct": 5,
+   "batch": "B26185",
+   "best_before": "2027-02-14"
+  },
+  {
+   "name": "Fish fingers, breaded",
+   "hsn": "1604",
+   "qty": 8,
+   "unit": "pack",
+   "rate": "180.00",
+   "gst_pct": 12,
+   "description": "Ready to fry, 500 g pack."
+  },
+  {
+   "name": "Pomfret, whole cleaned",
+   "hsn": "0303",
+   "qty": 10,
+   "unit": "kg",
+   "rate": "640.00",
+   "gst_pct": 5,
+   "batch": "B26113",
+   "best_before": "2027-04-12",
+   "discount_pct": 5
+  },
+  {
+   "name": "Prawn tempura",
+   "hsn": "1605",
+   "qty": 10,
+   "unit": "pack",
+   "rate": "320.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Seer fish (surmai) steaks",
+   "hsn": "0303",
+   "qty": 25,
+   "unit": "kg",
+   "rate": "880.00",
+   "gst_pct": 5,
+   "description": "Skin-on steaks, 1.5 cm, vacuum packed in 1 kg trays.",
+   "batch": "B26141",
+   "best_before": "2027-01-25"
+  },
+  {
+   "name": "Fish fingers, breaded",
+   "hsn": "1604",
+   "qty": 25,
+   "unit": "pack",
+   "rate": "180.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Basa fillets",
+   "hsn": "0304",
+   "qty": 10,
+   "unit": "kg",
+   "rate": "310.00",
+   "gst_pct": 5,
+   "description": "Imported, IQF, 170-220 g pieces.",
+   "batch": "B26176",
+   "best_before": "2027-02-12"
+  },
+  {
+   "name": "Seer fish (surmai) steaks",
+   "hsn": "0303",
+   "qty": 10,
+   "unit": "kg",
+   "rate": "880.00",
+   "gst_pct": 5,
+   "batch": "B26182",
+   "best_before": "2027-05-11"
+  },
+  {
+   "name": "Insulated shipping box, 25 l",
+   "hsn": "3923",
+   "qty": 6,
+   "unit": "pcs",
+   "rate": "145.00",
+   "gst_pct": 18,
+   "description": "Returnable; credited on return in good condition."
+  },
+  {
+   "name": "Seer fish (surmai) steaks",
+   "hsn": "0303",
+   "qty": 7.5,
+   "unit": "kg",
+   "rate": "880.00",
+   "gst_pct": 5,
+   "batch": "B26166",
+   "best_before": "2027-02-15"
+  }
+ ],
+ "payment": {
+  "bank": "HDFC Bank",
+  "branch": "Thane West",
+  "account": "50200012345678",
+  "ifsc": "HDFC0000123",
+  "upi_id": "coralbay@hdfcbank"
+ },
+ "terms": [
+  "Payment is due within 30 days of the invoice date.",
+  "Interest at 18% a year is charged on overdue amounts.",
+  "Chilled and frozen goods must be checked on delivery; claims after 4 hours are not accepted.",
+  "Subject to Mumbai jurisdiction."
+ ],
+ "notes": "Deliveries on **Sundays** need a day's notice. Returnable boxes are collected on the next delivery.",
+ "signatory": {
+  "name": "Priya Menon",
+  "signature": "assets/signature.png"
+ }
+}

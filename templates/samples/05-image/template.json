@@ -1,0 +1,42 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Images",
+  "description": "Pictures from the template bundle, from data as data: URIs, and from URLs when the renderer allows that host; contain and cover fitting; what happens when a picture is missing; a signature with a clear background.",
+  "styles": {
+    "base": { "font": "Sans", "size": 9.5, "color": "#1f2328", "line_height": 1.35 },
+    "h1": { "size": 18, "weight": "bold" },
+    "small": { "size": 8, "color": "#6b7280" }
+  },
+  "data": { "samples": { "default": "input.json" } },
+  "page": { "size": "A4", "margin": "18mm" },
+  "body": [
+    { "type": "row", "gap": 12, "columns": [
+      { "width": 56, "blocks": [ { "type": "image", "label": "Logo from the bundle", "src": "{{ company.logo }}", "width": 56, "height": 56, "fit": "contain", "alt": "{{ company.name }} logo" } ] },
+      { "width": "1fr", "valign": "middle", "blocks": [
+        { "type": "text", "text": "{{ company.name }}", "style": "h1" },
+        { "type": "text", "text": "Product sheet", "style": "small" }
+      ]}
+    ]},
+    { "type": "rule", "line": { "width": 0.5, "color": "#d0d7de" }, "margin": [10, 0] },
+    {
+      "type": "repeat", "label": "Product cards, three to a row", "each": "products", "as": "p", "columns": 3, "gap": 12,
+      "blocks": [
+        { "type": "group", "border": { "width": 0.5, "color": "#d0d7de", "radius": 6 }, "padding": 8, "keep_together": true, "blocks": [
+          { "type": "image", "label": "Cover-fit photo, placeholder when it cannot load", "when": "p.photo != null",
+            "src": "{{ p.photo }}", "width": "100%", "height": 110, "fit": "cover", "missing": "placeholder", "alt": "{{ p.name }}" },
+          { "type": "text", "text": "No photo", "when": "p.photo == null", "height": 110, "style": ["small", { "align": "center" }], "background": "#f6f8fa", "padding": [48, 0, 0, 0] },
+          { "type": "text", "text": "{{ p.name }}", "style": { "weight": "bold" }, "margin": [6, 0, 2, 0] },
+          { "type": "paragraph", "text": "{{ p.note }}", "style": "small" }
+        ]}
+      ]
+    },
+    { "type": "spacer", "height": 24 },
+    { "type": "group", "label": "Signature block", "width": 200, "align": "right", "keep_together": true, "blocks": [
+      { "type": "image", "src": "{{ signed_by.signature }}", "width": 150, "height": 45, "fit": "contain", "position": "bottom-left", "missing": "hide" },
+      { "type": "rule", "line": { "width": 0.5, "color": "#1f2328" } },
+      { "type": "text", "text": "{{ signed_by.name }}", "style": { "weight": "bold" } },
+      { "type": "text", "text": "{{ signed_by.title }}", "style": "small" }
+    ]}
+  ]
+}

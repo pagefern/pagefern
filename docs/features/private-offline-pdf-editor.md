@@ -25,7 +25,7 @@ faq:
   - q: Does the app upload my files?
     a: No. Your documents are opened, edited and saved on your computer and are never sent anywhere. A web link in a PDF opens in your browser only after you confirm it.
   - q: Does the app send any data?
-    a: Yes. The desktop app sends anonymous usage counts to Google Analytics, which are part of using it and can't be turned off: a random install number, that it started, its version, your operating system and processor type, and the names of the tools you use. It never sends file names, paths, document contents or anything you type. The command-line tool sends nothing.
+    a: 'Yes. The desktop app sends anonymous usage counts to Google Analytics, which are part of using it and can''t be turned off: a random install number, that it started, its version, your operating system and processor type, and the names of the tools you use. It never sends file names, paths, document contents or anything you type. The command-line tool sends nothing.'
   - q: Do I need an account or a subscription?
     a: No. There is no sign-in, no subscription and no paid tier. It is free.
   - q: Does it add a watermark to saved files?

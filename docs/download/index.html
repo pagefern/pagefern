@@ -6,29 +6,47 @@ description: >-
   and tar.gz packages for x86_64 and ARM64.
 permalink: /download/
 ---
-<section class="page-head">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
   <div class="wrap">
+    <p class="eyebrow">Free · Open source · No sign-up</p>
     <h1>Download {{ site.product_name }}</h1>
     <p class="lede" data-latest-version>Every release is built on GitHub Actions for every platform.
       The links below always point at the latest release.</p>
+    <nav class="os-switch" aria-label="Systems">
+      {%- for p in site.data.downloads %}
+      <a href="#{{ p.os }}" data-os="{{ p.os }}">{{ p.name }}</a>
+      {%- endfor %}
+      <a href="#source">Source</a>
+    </nav>
     <p class="small"><a href="{{ site.repository_url }}/releases/latest">Release notes and checksums</a> ·
       <a href="{{ site.repository_url }}/releases">Older releases</a></p>
   </div>
 </section>
 
+<div class="wrap downloads">
 {%- for p in site.data.downloads %}
 <section class="platform-section" id="{{ p.os }}" data-os="{{ p.os }}">
-  <div class="wrap">
-    <h2>{{ p.name }}</h2>
-    {%- assign os_page = site.pages | where: "platform_page", true | where: "os", p.os | first %}
-    <p class="small">{{ p.note }}{% if os_page %} · <a href="{{ os_page.url | relative_url }}">About {{ site.product_name }} on {{ p.name }}</a>{% endif %}</p>
-    <ul class="files">
-      {%- for f in p.files %}
-      <li><a class="button{% if f.primary %} primary{% endif %}" data-asset-suffix="{{ f.suffix }}"
-             href="{{ site.repository_url }}/releases/latest">{{ f.label }}</a>
-          <span class="size small" data-size-for="{{ f.suffix }}"></span></li>
-      {%- endfor %}
-    </ul>
+  <div class="platform-head">
+    <span class="feature-icon">{% include icon.html name="monitor" %}</span>
+    <div>
+      <h2>{{ p.name }} <span class="recommended">{% include icon.html name="star" %}Your system</span></h2>
+      {%- assign os_page = site.pages | where: "platform_page", true | where: "os", p.os | first %}
+      <p class="small">{{ p.note }}{% if os_page %} · <a href="{{ os_page.url | relative_url }}">About {{ site.product_name }} on {{ p.name }}</a>{% endif %}</p>
+    </div>
+  </div>
+  <ul class="files" role="list">
+    {%- for f in p.files %}
+    <li class="file{% if f.primary %} primary-file{% endif %}">
+      <span class="file-name">{{ f.label }}{% if f.primary %} <span class="badge">Recommended</span>{% endif %}
+        <span class="size small" data-size-for="{{ f.suffix }}"></span></span>
+      <a class="button{% if f.primary %} primary{% endif %} small-button" data-asset-suffix="{{ f.suffix }}"
+         href="{{ site.repository_url }}/releases/latest" aria-label="Download {{ f.label }}">{% include icon.html name="download" %}<span>Download</span></a>
+    </li>
+    {%- endfor %}
+  </ul>
+  <details class="install" open data-install-help>
+    <summary>How to install on {{ p.name }}</summary>
     {%- if p.os == "windows" %}
     <p>Run the installer, or unzip the portable version anywhere and start <code>pdfeditor.exe</code>.
       While releases are not yet code-signed, Windows may show "Windows protected your PC": choose
@@ -51,18 +69,22 @@ chmod +x {{ site.product_name }}-*.AppImage && ./{{ site.product_name }}-*.AppIm
     <p>The packages install the <code>{{ site.product_name | downcase }}</code> command and a
       <code>{{ site.product_name | downcase }}-cli</code> command-line tool.</p>
     {%- endif %}
-  </div>
+  </details>
 </section>
 {%- endfor %}
 
-<section class="platform-section">
-  <div class="wrap">
-    <h2>Build from source</h2>
-    <p>You need Rust 1.95 or later. The build script downloads the PDFium library.</p>
-    <pre><code>git clone {{ site.repository_url }}.git
+<section class="platform-section" id="source">
+  <div class="platform-head">
+    <span class="feature-icon">{% include icon.html name="code" %}</span>
+    <div>
+      <h2>Build from source</h2>
+      <p class="small">You need Rust 1.95 or later. The build script downloads the PDFium library.</p>
+    </div>
+  </div>
+  <pre><code>git clone {{ site.repository_url }}.git
 cd {{ site.github_repo | split: '/' | last }}
 bash scripts/fetch-pdfium.sh
 cargo run --release -p pe-app</code></pre>
-    <p class="small">See the <a href="{{ site.repository_url }}#readme">README</a> for Windows steps and details.</p>
-  </div>
+  <p class="small">See the <a href="{{ site.repository_url }}#readme">README</a> for Windows steps and details.</p>
 </section>
+</div>

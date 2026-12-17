@@ -1,0 +1,35 @@
+{
+ "number": "INV-2026-00419",
+ "status": "overdue",
+ "due_date": "2026-11-30",
+ "paid_on": null,
+ "paid_by": null,
+ "receipt_no": null,
+ "bank": {
+  "account": "00012345678901",
+  "ifsc": "HDFC0000123"
+ },
+ "customer": {
+  "country": "IN"
+ },
+ "lines": [
+  {
+   "name": "Seer fish steaks",
+   "qty": 12,
+   "rate": "880.00",
+   "discount_pct": 0
+  },
+  {
+   "name": "Prawns, tiger",
+   "qty": 8,
+   "rate": "860.00",
+   "discount_pct": 0
+  },
+  {
+   "name": "Squid rings",
+   "qty": 20,
+   "rate": "390.00",
+   "discount_pct": 0
+  }
+ ]
+}

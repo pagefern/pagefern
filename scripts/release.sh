@@ -19,8 +19,11 @@ if [ -z "$arg" ]; then
   exit 1
 fi
 
-if [ -n "$(git status --porcelain)" ]; then
-  echo "Error: you have uncommitted changes. Commit or stash them first." >&2
+# Only tracked files count; untracked ones (like a downloaded PDFium) never go in the release commit.
+dirty="$(git status --porcelain --untracked-files=no)"
+if [ -n "$dirty" ]; then
+  echo "Error: these files have uncommitted changes. Commit or stash them first:" >&2
+  echo "$dirty" >&2
   exit 1
 fi
 

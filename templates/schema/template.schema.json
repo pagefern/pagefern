@@ -1,0 +1,1621 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagefern.github.io/pagefern/schema/template-1.json",
+  "title": "Pagefern template, format 1",
+  "description": "A PDF template that pagefern-render fills from JSON data. Lengths are points (1/72 inch) unless written as a string with a unit: \"12mm\", \"0.5in\", \"50%\", \"1fr\". Fields named text, label, cell, header, footer, src, link and title are text templates with {{ expr }} parts; fields named each, when, value, sort_by, where and the values of vars and accumulators are bare expressions.",
+  "type": "object",
+  "required": [
+    "format",
+    "page",
+    "body"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "pagefern-template/1"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "locale": {
+      "type": "string",
+      "description": "BCP 47 locale for numbers, dates and amount in words, e.g. en-IN, en-US, de-DE.",
+      "default": "en-US"
+    },
+    "timezone": {
+      "type": "string",
+      "description": "IANA time zone used to show dates and times.",
+      "default": "UTC"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "Default ISO 4217 code for the currency filter."
+    },
+    "options": {
+      "$ref": "#/$defs/options"
+    },
+    "fonts": {
+      "type": "object",
+      "description": "Font families bundled with the template, by family name. Built-in families Sans, Serif and Mono need no entry.",
+      "additionalProperties": {
+        "$ref": "#/$defs/fontFamily"
+      }
+    },
+    "fallback_fonts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Families tried in order for letters the chosen font lacks (e.g. Devanagari, Tamil, Arabic)."
+    },
+    "styles": {
+      "type": "object",
+      "description": "Named text styles. \"base\" applies to everything.",
+      "additionalProperties": {
+        "$ref": "#/$defs/style"
+      }
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    },
+    "vars": {
+      "type": "object",
+      "description": "Values computed once from the data, used as $name. May refer to each other; cycles are an error.",
+      "additionalProperties": {
+        "$ref": "#/$defs/expr"
+      }
+    },
+    "derive": {
+      "type": "object",
+      "description": "Fields added to each item of a list before layout, e.g. \"lines[]\": {\"taxable\": \"round(@.qty * @.rate, 2)\"}. Fields are worked out in order, so a later one may use an earlier one. The input file is not changed.",
+      "propertyNames": {
+        "pattern": "^[a-z_][a-z0-9_]*(\\[\\])?(\\.[a-z_][a-z0-9_]*(\\[\\])?)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/expr"
+        }
+      }
+    },
+    "accumulators": {
+      "type": "object",
+      "description": "Sums kept while a table or repeat is laid out, for page totals and carried totals. Read as $acc.NAME.page (rows on this page), $acc.NAME.before (all rows on earlier pages), $acc.NAME.to_date (before + page) and $acc.NAME.total (all rows).",
+      "additionalProperties": {
+        "$ref": "#/$defs/accumulator"
+      }
+    },
+    "page": {
+      "$ref": "#/$defs/page"
+    },
+    "body": {
+      "$ref": "#/$defs/blocks"
+    }
+  },
+  "$defs": {
+    "expr": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A bare Fern expression, e.g. items, @.qty * @.rate, status == 'paid'."
+    },
+    "tpl": {
+      "type": "string",
+      "description": "A text template; {{ expr | filter }} parts are replaced."
+    },
+    "length": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?(pt|mm|cm|in|%|fr)$"
+        },
+        {
+          "const": "auto"
+        }
+      ]
+    },
+    "signedLength": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?(pt|mm|cm|in|%)$"
+        }
+      ]
+    },
+    "edges": {
+      "description": "One length for all sides, [vertical, horizontal], or [top, right, bottom, left].",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/length"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/length"
+          },
+          "minItems": 2,
+          "maxItems": 4
+        }
+      ]
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|none|\\{\\{.*\\}\\})$"
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "style": {
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted"
+          ]
+        }
+      }
+    },
+    "border": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "style": {
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted"
+          ]
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sides": {
+          "type": "string",
+          "pattern": "^(all|none|[trbl]{1,4})$",
+          "description": "Which sides: all, none, or letters t r b l."
+        }
+      }
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rounding": {
+          "enum": [
+            "half_up",
+            "half_even",
+            "down",
+            "up"
+          ],
+          "default": "half_up",
+          "description": "How round() and currency/number filters round decimals."
+        },
+        "missing": {
+          "enum": [
+            "empty",
+            "error"
+          ],
+          "default": "empty",
+          "description": "A data path that does not exist gives null (shown as empty_text), or is an error."
+        },
+        "empty_text": {
+          "type": "string",
+          "default": ""
+        },
+        "max_pages": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1000
+        },
+        "pdf": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/tpl"
+            },
+            "author": {
+              "$ref": "#/$defs/tpl"
+            },
+            "subject": {
+              "$ref": "#/$defs/tpl"
+            },
+            "keywords": {
+              "$ref": "#/$defs/tpl"
+            },
+            "standard": {
+              "enum": [
+                "none",
+                "pdf-a-2b",
+                "pdf-a-3b"
+              ],
+              "default": "none"
+            },
+            "bookmarks": {
+              "type": "boolean",
+              "default": false,
+              "description": "Make the outline from blocks that have a bookmark."
+            },
+            "attachments": {
+              "type": "array",
+              "description": "Files embedded in the PDF, e.g. an e-invoice XML (PDF/A-3).",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "content"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "$ref": "#/$defs/tpl"
+                  },
+                  "content": {
+                    "$ref": "#/$defs/tpl"
+                  },
+                  "mime": {
+                    "type": "string"
+                  },
+                  "relationship": {
+                    "enum": [
+                      "Data",
+                      "Source",
+                      "Alternative",
+                      "Supplement",
+                      "Unspecified"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "fontFamily": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "regular"
+      ],
+      "properties": {
+        "regular": {
+          "type": "string"
+        },
+        "bold": {
+          "type": "string"
+        },
+        "italic": {
+          "type": "string"
+        },
+        "bold_italic": {
+          "type": "string"
+        }
+      }
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "extends": {
+          "type": "string"
+        },
+        "font": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "weight": {
+          "oneOf": [
+            {
+              "enum": [
+                "normal",
+                "bold"
+              ]
+            },
+            {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 900
+            }
+          ]
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "line_height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Multiple of size."
+        },
+        "letter_spacing": {
+          "type": "number"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify",
+            "start",
+            "end"
+          ]
+        },
+        "underline": {
+          "type": "boolean"
+        },
+        "strike": {
+          "type": "boolean"
+        },
+        "transform": {
+          "enum": [
+            "none",
+            "upper",
+            "lower",
+            "title"
+          ]
+        },
+        "tabular_numbers": {
+          "type": "boolean",
+          "description": "Use the font's equal-width digits so amounts line up."
+        }
+      }
+    },
+    "styleRef": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/style"
+        },
+        {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/style"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "type": "object",
+          "description": "JSON Schema (draft 2020-12) of the input. Checked before rendering."
+        },
+        "samples": {
+          "type": "object",
+          "description": "Sample input files by name, used by the designer preview and by pagefern-render test.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "accumulator": {
+      "type": "object",
+      "required": [
+        "over",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "over": {
+          "type": "string",
+          "description": "id of the table or repeat block whose rows are summed."
+        },
+        "value": {
+          "$ref": "#/$defs/expr"
+        },
+        "op": {
+          "enum": [
+            "sum",
+            "count",
+            "min",
+            "max"
+          ],
+          "default": "sum"
+        }
+      }
+    },
+    "pageSize": {
+      "oneOf": [
+        {
+          "enum": [
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "Letter",
+            "Legal",
+            "Tabloid",
+            "B5",
+            "Executive"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/length"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ]
+    },
+    "pageOn": {
+      "enum": [
+        "all",
+        "first",
+        "rest",
+        "last",
+        "not_last",
+        "only",
+        "odd",
+        "even"
+      ],
+      "description": "Which pages: only means a document of one page."
+    },
+    "band": {
+      "type": "object",
+      "required": [
+        "height",
+        "blocks"
+      ],
+      "additionalProperties": false,
+      "description": "A header or footer: a fixed-height band laid out after the body is paginated, so it can show $page and $pages.",
+      "properties": {
+        "on": {
+          "$ref": "#/$defs/pageOn"
+        },
+        "height": {
+          "$ref": "#/$defs/length"
+        },
+        "gap": {
+          "$ref": "#/$defs/length",
+          "description": "Space between the band and the body."
+        },
+        "blocks": {
+          "$ref": "#/$defs/blocks"
+        }
+      }
+    },
+    "fixed": {
+      "type": "object",
+      "required": [
+        "at",
+        "blocks"
+      ],
+      "additionalProperties": false,
+      "description": "Content at a fixed place on the page, over or under the body. Does not move the body.",
+      "properties": {
+        "on": {
+          "$ref": "#/$defs/pageOn"
+        },
+        "when": {
+          "$ref": "#/$defs/expr"
+        },
+        "at": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "w",
+            "h"
+          ],
+          "description": "From the page's top-left corner.",
+          "properties": {
+            "x": {
+              "$ref": "#/$defs/signedLength"
+            },
+            "y": {
+              "$ref": "#/$defs/signedLength"
+            },
+            "w": {
+              "$ref": "#/$defs/length"
+            },
+            "h": {
+              "$ref": "#/$defs/length"
+            }
+          }
+        },
+        "layer": {
+          "enum": [
+            "over",
+            "under"
+          ],
+          "default": "over"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "overflow": {
+          "enum": [
+            "shrink",
+            "clip",
+            "error"
+          ],
+          "default": "shrink"
+        },
+        "blocks": {
+          "$ref": "#/$defs/blocks"
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "$ref": "#/$defs/pageSize"
+        },
+        "orientation": {
+          "enum": [
+            "portrait",
+            "landscape"
+          ]
+        },
+        "margin": {
+          "$ref": "#/$defs/edges"
+        },
+        "background": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Letterhead or stationery: a page of a PDF, or a colour, drawn under everything.",
+          "properties": {
+            "pdf": {
+              "type": "string"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "on": {
+              "$ref": "#/$defs/pageOn"
+            }
+          }
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/band"
+          },
+          "description": "The first whose on matches a page is used on it."
+        },
+        "footers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/band"
+          }
+        },
+        "fixed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fixed"
+          }
+        }
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/block"
+      }
+    },
+    "common": {
+      "description": "Properties every block takes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Name shown in the designer's structure tree."
+        },
+        "when": {
+          "$ref": "#/$defs/expr",
+          "description": "Leave the block out when this is false."
+        },
+        "style": {
+          "$ref": "#/$defs/styleRef"
+        },
+        "width": {
+          "$ref": "#/$defs/length"
+        },
+        "height": {
+          "$ref": "#/$defs/length"
+        },
+        "min_height": {
+          "$ref": "#/$defs/length"
+        },
+        "max_height": {
+          "$ref": "#/$defs/length"
+        },
+        "margin": {
+          "$ref": "#/$defs/edges"
+        },
+        "padding": {
+          "$ref": "#/$defs/edges"
+        },
+        "border": {
+          "$ref": "#/$defs/border"
+        },
+        "background": {
+          "$ref": "#/$defs/color"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "description": "Where a block narrower than its parent sits."
+        },
+        "keep_together": {
+          "type": "boolean",
+          "description": "Do not split this block across pages unless it is taller than a page."
+        },
+        "keep_with_next": {
+          "type": "boolean",
+          "description": "Move to the next page together with the start of the next block."
+        },
+        "break_before": {
+          "enum": [
+            "auto",
+            "page"
+          ]
+        },
+        "break_after": {
+          "enum": [
+            "auto",
+            "page"
+          ]
+        },
+        "needs": {
+          "$ref": "#/$defs/length",
+          "description": "Start on a new page unless at least this much room is left."
+        },
+        "anchor": {
+          "enum": [
+            "flow",
+            "bottom"
+          ],
+          "description": "bottom: push this block, and what follows it, to the bottom of the page it lands on."
+        },
+        "fill": {
+          "type": "boolean",
+          "description": "Stretch to the bottom of the page on its last page (e.g. ruled table to the foot)."
+        },
+        "bookmark": {
+          "$ref": "#/$defs/tpl"
+        },
+        "link": {
+          "$ref": "#/$defs/tpl"
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "text",
+            "paragraph",
+            "list",
+            "table",
+            "image",
+            "repeat",
+            "if",
+            "switch",
+            "row",
+            "group",
+            "summary",
+            "rule",
+            "spacer",
+            "page_break",
+            "qr",
+            "barcode"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        }
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "$ref": "#/$defs/paragraph"
+        },
+        {
+          "$ref": "#/$defs/list"
+        },
+        {
+          "$ref": "#/$defs/table"
+        },
+        {
+          "$ref": "#/$defs/image"
+        },
+        {
+          "$ref": "#/$defs/repeat"
+        },
+        {
+          "$ref": "#/$defs/if"
+        },
+        {
+          "$ref": "#/$defs/switch"
+        },
+        {
+          "$ref": "#/$defs/row"
+        },
+        {
+          "$ref": "#/$defs/group"
+        },
+        {
+          "$ref": "#/$defs/summary"
+        },
+        {
+          "$ref": "#/$defs/rule"
+        },
+        {
+          "$ref": "#/$defs/spacer"
+        },
+        {
+          "$ref": "#/$defs/page_break"
+        },
+        {
+          "$ref": "#/$defs/qr"
+        },
+        {
+          "$ref": "#/$defs/barcode"
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "text": {
+      "description": "One line (or a few) of text: a field, a label, a number.",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "$ref": "#/$defs/tpl"
+        },
+        "overflow": {
+          "enum": [
+            "wrap",
+            "shrink",
+            "ellipsis",
+            "clip",
+            "error"
+          ],
+          "default": "wrap"
+        },
+        "min_size": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Smallest size shrink may use."
+        },
+        "max_lines": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ]
+    },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/tpl"
+        },
+        "style": {
+          "$ref": "#/$defs/styleRef"
+        },
+        "link": {
+          "$ref": "#/$defs/tpl"
+        },
+        "when": {
+          "$ref": "#/$defs/expr"
+        }
+      }
+    },
+    "paragraph": {
+      "description": "Flowing text that wraps, splits across pages by line, and may mix styles.",
+      "properties": {
+        "type": {
+          "const": "paragraph"
+        },
+        "text": {
+          "$ref": "#/$defs/tpl"
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/span"
+          }
+        },
+        "markup": {
+          "enum": [
+            "none",
+            "inline"
+          ],
+          "default": "none",
+          "description": "inline: **bold**, *italic* and [text](url) in the text, also in data."
+        },
+        "first_line_indent": {
+          "$ref": "#/$defs/length"
+        },
+        "widows": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 2
+        },
+        "orphans": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 2
+        },
+        "hyphenate": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "spans"
+          ]
+        }
+      ]
+    },
+    "list": {
+      "description": "Items with bullets or numbers, from data or written in.",
+      "properties": {
+        "type": {
+          "const": "list"
+        },
+        "each": {
+          "$ref": "#/$defs/expr"
+        },
+        "as": {
+          "type": "string"
+        },
+        "where": {
+          "$ref": "#/$defs/expr"
+        },
+        "sort_by": {
+          "$ref": "#/$defs/expr"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tpl"
+          },
+          "description": "Fixed items, when there is no each."
+        },
+        "text": {
+          "$ref": "#/$defs/tpl",
+          "description": "Each item's text (with each)."
+        },
+        "blocks": {
+          "$ref": "#/$defs/blocks",
+          "description": "Each item's content, instead of text; may hold a nested list."
+        },
+        "marker": {
+          "default": "bullet",
+          "anyOf": [
+            {
+              "enum": [
+                "bullet",
+                "dash",
+                "number",
+                "letter",
+                "roman",
+                "check",
+                "none"
+              ]
+            },
+            {
+              "$ref": "#/$defs/tpl"
+            }
+          ]
+        },
+        "start": {
+          "type": "integer"
+        },
+        "indent": {
+          "$ref": "#/$defs/length"
+        },
+        "gap": {
+          "$ref": "#/$defs/length"
+        },
+        "empty": {
+          "$ref": "#/$defs/blocks"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "header": {
+          "$ref": "#/$defs/tpl"
+        },
+        "cell": {
+          "$ref": "#/$defs/tpl"
+        },
+        "blocks": {
+          "$ref": "#/$defs/blocks",
+          "description": "Cell content as blocks, instead of cell text."
+        },
+        "footer": {
+          "$ref": "#/$defs/tpl"
+        },
+        "width": {
+          "$ref": "#/$defs/length"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "valign": {
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "style": {
+          "$ref": "#/$defs/styleRef"
+        },
+        "header_style": {
+          "$ref": "#/$defs/styleRef"
+        },
+        "when": {
+          "$ref": "#/$defs/expr",
+          "description": "Leave the whole column out (decided once, from the data)."
+        }
+      }
+    },
+    "table": {
+      "description": "Rows from a list in the data. Splits between rows, repeats its header, can carry totals.",
+      "properties": {
+        "type": {
+          "const": "table"
+        },
+        "each": {
+          "$ref": "#/$defs/expr"
+        },
+        "as": {
+          "type": "string"
+        },
+        "where": {
+          "$ref": "#/$defs/expr"
+        },
+        "sort_by": {
+          "$ref": "#/$defs/expr"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/column"
+          },
+          "minItems": 1
+        },
+        "header": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show": {
+              "type": "boolean",
+              "default": true
+            },
+            "repeat": {
+              "type": "boolean",
+              "default": true,
+              "description": "Repeat the header on every page the table reaches."
+            },
+            "style": {
+              "$ref": "#/$defs/styleRef"
+            },
+            "background": {
+              "$ref": "#/$defs/color"
+            }
+          }
+        },
+        "rows": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "style": {
+              "$ref": "#/$defs/styleRef"
+            },
+            "stripe": {
+              "$ref": "#/$defs/color",
+              "description": "Background of every second row."
+            },
+            "min_height": {
+              "$ref": "#/$defs/length"
+            },
+            "padding": {
+              "$ref": "#/$defs/edges"
+            },
+            "split": {
+              "type": "boolean",
+              "default": false,
+              "description": "Let one tall row split across pages."
+            },
+            "orphans": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Fewest rows left at a page's foot."
+            },
+            "widows": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Fewest rows carried to the next page."
+            }
+          }
+        },
+        "group_by": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key"
+          ],
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/expr"
+            },
+            "header": {
+              "$ref": "#/$defs/tpl",
+              "description": "A full-width row before each group; $group.key and $group.items are in scope."
+            },
+            "footer": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tpl"
+              },
+              "description": "A row after each group, one cell per column."
+            },
+            "keep_header_with_rows": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 2
+            }
+          }
+        },
+        "footer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/tpl"
+                }
+              },
+              "description": "Rows after the last data row; one cell per column, \"\" for blank."
+            },
+            "style": {
+              "$ref": "#/$defs/styleRef"
+            },
+            "keep_with_rows": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 1,
+              "description": "Data rows that must stay on the same page as the footer."
+            }
+          }
+        },
+        "continued": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Rows shown where the table breaks: carried forward at the foot, brought forward at the top of the next page.",
+          "properties": {
+            "foot": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tpl"
+              }
+            },
+            "head": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tpl"
+              }
+            },
+            "style": {
+              "$ref": "#/$defs/styleRef"
+            }
+          }
+        },
+        "grid": {
+          "enum": [
+            "none",
+            "rows",
+            "all",
+            "outer",
+            "header"
+          ],
+          "default": "rows"
+        },
+        "grid_line": {
+          "$ref": "#/$defs/line"
+        },
+        "empty": {
+          "$ref": "#/$defs/blocks",
+          "description": "Shown instead of the table when there are no rows."
+        }
+      },
+      "required": [
+        "type",
+        "each",
+        "columns"
+      ]
+    },
+    "image": {
+      "description": "A picture from the template bundle, an allowed folder, a data: URI or (only when allowed) a URL.",
+      "properties": {
+        "type": {
+          "const": "image"
+        },
+        "src": {
+          "$ref": "#/$defs/tpl"
+        },
+        "fit": {
+          "enum": [
+            "contain",
+            "cover",
+            "fill",
+            "none"
+          ],
+          "default": "contain"
+        },
+        "position": {
+          "enum": [
+            "center",
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right"
+          ],
+          "default": "center"
+        },
+        "missing": {
+          "enum": [
+            "hide",
+            "placeholder",
+            "error"
+          ],
+          "default": "error"
+        },
+        "alt": {
+          "$ref": "#/$defs/tpl"
+        },
+        "dpi": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Natural size when width and height are auto."
+        }
+      },
+      "required": [
+        "type",
+        "src"
+      ]
+    },
+    "repeat": {
+      "description": "Its blocks once for each item in a list: cards, sections, line items laid out freely.",
+      "properties": {
+        "type": {
+          "const": "repeat"
+        },
+        "each": {
+          "$ref": "#/$defs/expr"
+        },
+        "as": {
+          "type": "string"
+        },
+        "where": {
+          "$ref": "#/$defs/expr"
+        },
+        "sort_by": {
+          "$ref": "#/$defs/expr"
+        },
+        "blocks": {
+          "$ref": "#/$defs/blocks"
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "Items side by side in a grid."
+        },
+        "gap": {
+          "$ref": "#/$defs/length"
+        },
+        "separator": {
+          "enum": [
+            "none",
+            "rule",
+            "space"
+          ],
+          "default": "none"
+        },
+        "item_keep_together": {
+          "type": "boolean",
+          "default": true
+        },
+        "break_between": {
+          "enum": [
+            "auto",
+            "page"
+          ],
+          "default": "auto"
+        },
+        "empty": {
+          "$ref": "#/$defs/blocks"
+        }
+      },
+      "required": [
+        "type",
+        "each",
+        "blocks"
+      ]
+    },
+    "if": {
+      "description": "One set of blocks or another, by a condition.",
+      "properties": {
+        "type": {
+          "const": "if"
+        },
+        "test": {
+          "$ref": "#/$defs/expr"
+        },
+        "then": {
+          "$ref": "#/$defs/blocks"
+        },
+        "else": {
+          "$ref": "#/$defs/blocks"
+        }
+      },
+      "required": [
+        "type",
+        "test",
+        "then"
+      ]
+    },
+    "switch": {
+      "description": "Blocks chosen by a value.",
+      "properties": {
+        "type": {
+          "const": "switch"
+        },
+        "value": {
+          "$ref": "#/$defs/expr"
+        },
+        "cases": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/blocks"
+          }
+        },
+        "default": {
+          "$ref": "#/$defs/blocks"
+        }
+      },
+      "required": [
+        "type",
+        "value",
+        "cases"
+      ]
+    },
+    "row": {
+      "description": "Columns side by side. Each column stacks its blocks; the row is as tall as its tallest column.",
+      "properties": {
+        "type": {
+          "const": "row"
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "blocks"
+            ],
+            "properties": {
+              "width": {
+                "$ref": "#/$defs/length"
+              },
+              "valign": {
+                "enum": [
+                  "top",
+                  "middle",
+                  "bottom"
+                ]
+              },
+              "when": {
+                "$ref": "#/$defs/expr"
+              },
+              "padding": {
+                "$ref": "#/$defs/edges"
+              },
+              "border": {
+                "$ref": "#/$defs/border"
+              },
+              "background": {
+                "$ref": "#/$defs/color"
+              },
+              "blocks": {
+                "$ref": "#/$defs/blocks"
+              }
+            }
+          }
+        },
+        "gap": {
+          "$ref": "#/$defs/length"
+        },
+        "split": {
+          "type": "boolean",
+          "default": false,
+          "description": "Let the row split across pages, each column on its own."
+        }
+      },
+      "required": [
+        "type",
+        "columns"
+      ]
+    },
+    "group": {
+      "description": "A box around blocks: border, background, padding. Splits across pages unless keep_together.",
+      "properties": {
+        "type": {
+          "const": "group"
+        },
+        "blocks": {
+          "$ref": "#/$defs/blocks"
+        },
+        "gap": {
+          "$ref": "#/$defs/length"
+        }
+      },
+      "required": [
+        "type",
+        "blocks"
+      ]
+    },
+    "summary": {
+      "description": "Label and value lines for totals, aligned on the right.",
+      "properties": {
+        "type": {
+          "const": "summary"
+        },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "value"
+            ],
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/tpl"
+              },
+              "value": {
+                "$ref": "#/$defs/tpl"
+              },
+              "style": {
+                "$ref": "#/$defs/styleRef"
+              },
+              "when": {
+                "$ref": "#/$defs/expr"
+              },
+              "rule_above": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "label_width": {
+          "$ref": "#/$defs/length"
+        },
+        "value_width": {
+          "$ref": "#/$defs/length"
+        }
+      },
+      "required": [
+        "type",
+        "lines"
+      ]
+    },
+    "rule": {
+      "description": "A horizontal line.",
+      "properties": {
+        "type": {
+          "const": "rule"
+        },
+        "line": {
+          "$ref": "#/$defs/line"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "spacer": {
+      "properties": {
+        "type": {
+          "const": "spacer"
+        }
+      },
+      "required": [
+        "type",
+        "height"
+      ]
+    },
+    "page_break": {
+      "properties": {
+        "type": {
+          "const": "page_break"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "qr": {
+      "description": "A QR code, e.g. a UPI or e-invoice payload.",
+      "properties": {
+        "type": {
+          "const": "qr"
+        },
+        "value": {
+          "$ref": "#/$defs/tpl"
+        },
+        "error_correction": {
+          "enum": [
+            "L",
+            "M",
+            "Q",
+            "H"
+          ],
+          "default": "M"
+        },
+        "quiet_zone": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 4
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "barcode": {
+      "properties": {
+        "type": {
+          "const": "barcode"
+        },
+        "value": {
+          "$ref": "#/$defs/tpl"
+        },
+        "symbology": {
+          "enum": [
+            "code128",
+            "code39",
+            "ean13",
+            "upca",
+            "itf14"
+          ]
+        },
+        "show_text": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "required": [
+        "type",
+        "value",
+        "symbology"
+      ]
+    }
+  }
+}

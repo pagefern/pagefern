@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Lists",
+  "description": "Bulleted, numbered, nested and check lists from data, a fixed list written in the template, and what shows when a list is empty.",
+  "styles": {
+    "base": { "font": "Sans", "size": 10, "color": "#1f2328", "line_height": 1.4 },
+    "h2": { "size": 12.5, "weight": "bold" },
+    "muted": { "color": "#6b7280", "italic": true }
+  },
+  "data": { "samples": { "default": "input.json", "empty": "input-empty.json" } },
+  "page": { "size": "A5", "margin": "15mm" },
+  "body": [
+    { "type": "text", "text": "Before you sign", "style": "h2", "keep_with_next": true, "margin": [0, 0, 4, 0] },
+    { "type": "list", "label": "Fixed bullets", "marker": "bullet",
+      "items": ["Count every box against the delivery note.", "Check the seals on chilled boxes.", "Keep the driver's copy of the note."] },
+
+    { "type": "text", "text": "Notes from {{ shipment.packer }}", "style": "h2", "keep_with_next": true, "margin": [12, 0, 4, 0] },
+    { "type": "list", "label": "Bullets from data", "each": "shipment.notes", "as": "note", "text": "{{ note }}", "marker": "dash",
+      "empty": [ { "type": "text", "text": "No notes for this shipment.", "style": "muted" } ] },
+
+    { "type": "text", "text": "Unpacking steps", "style": "h2", "keep_with_next": true, "margin": [12, 0, 4, 0] },
+    { "type": "list", "label": "Numbered, from objects", "each": "steps", "as": "step", "marker": "number", "gap": 3,
+      "blocks": [
+        { "type": "paragraph", "spans": [
+          { "text": "{{ step.title }}", "style": { "weight": "bold" } },
+          { "text": " ({{ step.minutes }} min)", "style": "muted", "when": "step.minutes != null" },
+          { "text": ". {{ step.detail }}" }
+        ]}
+      ]
+    },
+
+    { "type": "text", "text": "Contents by zone", "style": "h2", "keep_with_next": true, "margin": [12, 0, 4, 0] },
+    { "type": "list", "label": "Nested: zone, then items", "each": "zones", "as": "zone", "marker": "letter",
+      "blocks": [
+        { "type": "text", "text": "{{ zone.name }} ({{ count(zone.items) }} items, {{ sum(zone.items, @.kg) | number(1) }} kg)", "style": { "weight": "bold" } },
+        { "type": "list", "each": "zone.items", "as": "item", "marker": "bullet", "indent": 12,
+          "sort_by": "item.name",
+          "text": "{{ item.name }}: {{ item.kg | number(1) }} kg{{ item.frozen ? ', frozen' : '' }}" }
+      ]
+    },
+
+    { "type": "text", "text": "Checks done", "style": "h2", "keep_with_next": true, "margin": [12, 0, 4, 0] },
+    { "type": "list", "label": "Check marks for done items only", "each": "checks", "where": "@.done", "marker": "check", "text": "{{ @.name }} by {{ @.by }}",
+      "empty": [ { "type": "text", "text": "No checks recorded yet.", "style": "muted" } ] }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "shipment": {
+    "packer": "Ravi",
+    "notes": [
+      "Two boxes repacked after a seal tore.",
+      "Ice packs added to boxes 4 and 5.",
+      "Customer asked for a delivery before 9 am."
+    ]
+  },
+  "steps": [
+    {
+      "title": "Open the outer carton",
+      "minutes": 2,
+      "detail": "Cut along the taped edge only; the liner sits close to the top."
+    },
+    {
+      "title": "Check the temperature strip",
+      "minutes": null,
+      "detail": "It should still be blue. If it is red, stop and call us."
+    },
+    {
+      "title": "Move to cold storage",
+      "minutes": 10,
+      "detail": "Frozen items first, then chilled."
+    }
+  ],
+  "zones": [
+    {
+      "name": "Chiller",
+      "items": [
+        {
+          "name": "Seer fish steaks",
+          "kg": 12.5,
+          "frozen": false
+        },
+        {
+          "name": "Prawns, medium",
+          "kg": 8,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "name": "Freezer",
+      "items": [
+        {
+          "name": "Squid rings",
+          "kg": 10,
+          "frozen": true
+        },
+        {
+          "name": "Basa fillets",
+          "kg": 20,
+          "frozen": true
+        },
+        {
+          "name": "Crab meat",
+          "kg": 4.25,
+          "frozen": true
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "Seals",
+      "by": "Ravi",
+      "done": true
+    },
+    {
+      "name": "Weights",
+      "by": "Meena",
+      "done": true
+    },
+    {
+      "name": "Labels",
+      "by": "Meena",
+      "done": false
+    }
+  ]
+}

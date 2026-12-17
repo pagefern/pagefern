@@ -16,6 +16,9 @@ lede: >-
   it was never there. The area is covered with background from a clean part of the same
   page, and what was underneath is removed from the file.
 summary: Hide a stamp, smudge or word with matching background and remove what was under it.
+screenshot:
+  image: cover-area
+  alt: "Pagefern covering an area of a scanned page with a patch of clean background taken from elsewhere on the page."
 keywords: remove text from PDF, white out PDF, erase part of PDF, remove stamp from PDF, clean scanned PDF, hide text in PDF, cover content in PDF
 covers:
   - Cover and remove content

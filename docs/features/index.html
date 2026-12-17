@@ -5,13 +5,23 @@ description: >-
   annotate, add pictures, organise and merge pages, cover content, and what comes next.
 permalink: /features/
 ---
-<section class="page-head">
+{%- assign feature_count = 0 -%}
+{%- for group in site.data.features -%}{%- for f in group.items -%}{%- if f.status == "available" -%}{%- assign feature_count = feature_count | plus: 1 -%}{%- endif -%}{%- endfor -%}{%- endfor %}
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
   <div class="wrap">
+    <p class="eyebrow">{{ feature_count }} features, all free</p>
     <h1>Features</h1>
     <p class="lede">What {{ site.product_name }} does today. Every feature listed as available works
       in the current code; anything planned is marked coming soon.</p>
+    <div class="filter" data-filter hidden>
+      {% include icon.html name="search" %}
+      <label class="visually-hidden" for="feature-filter">Filter features and guides</label>
+      <input type="search" id="feature-filter" placeholder="Filter: try “signature”, “scan” or “Hindi”" autocomplete="off">
+      <span class="filter-count small" aria-live="polite" data-filter-count></span>
+    </div>
     <nav class="toc" aria-label="Feature groups">
-      <a href="#what-you-can-do">What you can do</a>
+      <a href="#guides">Guides</a>
       {%- for group in site.data.features %}
       <a href="#{{ group.id }}">{{ group.group }}</a>
       {%- endfor %}
@@ -19,19 +29,13 @@ permalink: /features/
   </div>
 </section>
 
-{%- assign guide_pages = site.pages | where: "feature_page", true | sort: "order" %}
-<section class="feature-group guides" id="what-you-can-do">
+<section class="feature-group guides" id="guides">
+  {%- comment -%} Kept for old links to /features/#what-you-can-do {%- endcomment -%}
+  <span id="what-you-can-do" class="anchor-alias"></span>
   <div class="wrap">
     <h2>What you can do</h2>
     <p class="small">Each guide explains a task step by step, with what works today and what doesn't yet.</p>
-    <div class="grid three">
-      {%- for p in guide_pages %}
-      <a class="card link-card" href="{{ p.url | relative_url }}">
-        <h3>{{ p.h1 }}</h3>
-        <p>{{ p.summary }}</p>
-      </a>
-      {%- endfor %}
-    </div>
+    {% include task-grid.html searchable=true %}
     {%- assign platform_pages = site.pages | where: "platform_page", true | sort: "order" %}
     <p class="platforms small">On your system:
       {%- for p in platform_pages %}
@@ -45,7 +49,7 @@ permalink: /features/
 <section class="feature-group" id="{{ group.id }}">
   <div class="wrap">
     <h2>{{ group.group }}</h2>
-    <div class="grid three">
+    <div class="card-grid">
       {%- for f in group.items -%}
         {% include feature-card.html f=f %}
       {%- endfor %}
@@ -54,9 +58,17 @@ permalink: /features/
 </section>
 {%- endfor %}
 
-<section class="download-teaser">
-  <div class="wrap center">
-    <a class="button primary" href="{{ '/download/' | relative_url }}">Download {{ site.product_name }}</a>
-    <p class="small">Have an idea or found a problem? <a href="{{ site.repository_url }}/issues">Open an issue on GitHub</a>.</p>
+<p class="wrap filter-empty" data-filter-empty hidden>Nothing matches that yet. <a href="{{ site.repository_url }}/issues">Suggest it on GitHub</a>.</p>
+
+<section class="final-cta">
+  <div class="wrap">
+    <div class="cta-band">
+      <h2>Ready when you are</h2>
+      <p>Free for Windows, macOS and Linux. No account, works offline.</p>
+      <div class="cta center-row">
+        <a class="button primary large" href="{{ '/download/' | relative_url }}" data-os-download>{% include icon.html name="download" %}<span>Download {{ site.product_name }}</span></a>
+      </div>
+      <p class="small">Have an idea or found a problem? <a href="{{ site.repository_url }}/issues">Open an issue on GitHub</a>.</p>
+    </div>
   </div>
 </section>

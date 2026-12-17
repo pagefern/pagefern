@@ -4,13 +4,16 @@
 {% include head.html %}
 </head>
 <body>
+{% include icons.html %}
 <a class="skip" href="#main">Skip to content</a>
 {% include header.html %}
 <main id="main">
 {{ content }}
 </main>
 {% include footer.html %}
+{% include search.html %}
 <script src="{{ '/assets/js/downloads.js' | relative_url }}" defer></script>
+<script src="{{ '/assets/js/site.js' | relative_url }}" defer></script>
 {% include bmc-widget.html %}
 </body>
 </html>

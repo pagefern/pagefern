@@ -5,8 +5,10 @@ description: >-
   protected or checked, no forged documents, and the anonymous usage counts the app sends.
 permalink: /terms/
 ---
-<section class="page-head">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
   <div class="wrap">
+    <p class="eyebrow">Legal</p>
     <h1>Terms of Use</h1>
     <p class="lede">The desktop app shows these terms the first time it starts and can't be used until
       you agree. They are also in the source code as
@@ -14,8 +16,8 @@ permalink: /terms/
   </div>
 </section>
 
-<section>
-  <div class="wrap prose">
+<section class="terms-body">
+  <div class="wrap prose prose-card">
 {%- capture terms %}{% include terms.md %}{% endcapture %}
 {{ terms | remove_first: "# Pagefern Terms of Use" | markdownify }}
 

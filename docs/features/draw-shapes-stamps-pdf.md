@@ -16,6 +16,9 @@ lede: >-
   quick scribble, or stamp an invoice PAID with today's date. What you draw becomes part of
   the page, so every PDF reader shows it exactly as you drew it.
 summary: Draw freehand, highlight, add lines, arrows, boxes and ovals, and stamp pages.
+screenshot:
+  image: markup-stamps
+  alt: "An invoice in Pagefern with arrows, circles, check marks, freehand ink and a green PAID stamp, with the stamp options in the edit pane."
 keywords: draw on PDF, PDF drawing tool, add shapes to PDF, add arrow to PDF, draw rectangle on PDF, circle text in PDF, PDF stamp, approved stamp PDF, paid stamp PDF, add check mark to PDF, freehand PDF, free PDF markup tool
 covers:
   - Drawing, shapes and stamps

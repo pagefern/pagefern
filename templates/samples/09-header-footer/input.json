@@ -1,0 +1,506 @@
+{
+ "customer": {
+  "id": "C-00912",
+  "name": "Konkan Coast Hospitality"
+ },
+ "period": {
+  "from": "2026-11-01",
+  "to": "2026-11-30"
+ },
+ "contact": {
+  "email": "accounts@coralbay.example"
+ },
+ "entries": [
+  {
+   "date": "2026-11-01",
+   "ref": "INV-2026-00300",
+   "details": "Tax invoice",
+   "debit": "77370.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-01",
+   "ref": "UTR7294919105",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "122395.00"
+  },
+  {
+   "date": "2026-11-01",
+   "ref": "INV-2026-00302",
+   "details": "Tax invoice",
+   "debit": "80989.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-02",
+   "ref": "INV-2026-00303",
+   "details": "Tax invoice",
+   "debit": "71096.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-02",
+   "ref": "INV-2026-00304",
+   "details": "Tax invoice",
+   "debit": "84472.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-03",
+   "ref": "UTR7213070278",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "32336.00"
+  },
+  {
+   "date": "2026-11-03",
+   "ref": "INV-2026-00306",
+   "details": "Tax invoice",
+   "debit": "74607.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-04",
+   "ref": "UTR3724953954",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "110890.00"
+  },
+  {
+   "date": "2026-11-04",
+   "ref": "INV-2026-00308",
+   "details": "Tax invoice",
+   "debit": "55925.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-04",
+   "ref": "UTR3792033592",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "105710.00"
+  },
+  {
+   "date": "2026-11-05",
+   "ref": "INV-2026-00310",
+   "details": "Tax invoice",
+   "debit": "73255.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-05",
+   "ref": "INV-2026-00311",
+   "details": "Tax invoice",
+   "debit": "8673.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-06",
+   "ref": "INV-2026-00312",
+   "details": "Tax invoice",
+   "debit": "35711.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-06",
+   "ref": "INV-2026-00313",
+   "details": "Tax invoice",
+   "debit": "64808.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-07",
+   "ref": "INV-2026-00314",
+   "details": "Tax invoice",
+   "debit": "81458.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-07",
+   "ref": "UTR6558338676",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "88042.00"
+  },
+  {
+   "date": "2026-11-07",
+   "ref": "INV-2026-00316",
+   "details": "Tax invoice",
+   "debit": "15139.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-08",
+   "ref": "INV-2026-00317",
+   "details": "Tax invoice",
+   "debit": "40459.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-08",
+   "ref": "INV-2026-00318",
+   "details": "Tax invoice",
+   "debit": "76255.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-09",
+   "ref": "UTR9947290794",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "130128.00"
+  },
+  {
+   "date": "2026-11-09",
+   "ref": "INV-2026-00320",
+   "details": "Tax invoice",
+   "debit": "34102.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-10",
+   "ref": "INV-2026-00321",
+   "details": "Tax invoice",
+   "debit": "7899.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-10",
+   "ref": "INV-2026-00322",
+   "details": "Tax invoice",
+   "debit": "18146.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-10",
+   "ref": "INV-2026-00323",
+   "details": "Tax invoice",
+   "debit": "42129.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-11",
+   "ref": "INV-2026-00324",
+   "details": "Tax invoice",
+   "debit": "6213.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-11",
+   "ref": "UTR1916982751",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "20071.00"
+  },
+  {
+   "date": "2026-11-12",
+   "ref": "UTR7313547272",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "26858.00"
+  },
+  {
+   "date": "2026-11-12",
+   "ref": "UTR2802990351",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "72091.00"
+  },
+  {
+   "date": "2026-11-13",
+   "ref": "INV-2026-00328",
+   "details": "Tax invoice",
+   "debit": "30016.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-13",
+   "ref": "UTR2446943725",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "55360.00"
+  },
+  {
+   "date": "2026-11-13",
+   "ref": "INV-2026-00330",
+   "details": "Tax invoice",
+   "debit": "5985.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-14",
+   "ref": "UTR4963600717",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "119357.00"
+  },
+  {
+   "date": "2026-11-14",
+   "ref": "INV-2026-00332",
+   "details": "Tax invoice",
+   "debit": "17244.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-15",
+   "ref": "INV-2026-00333",
+   "details": "Tax invoice",
+   "debit": "64940.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-15",
+   "ref": "UTR6104076722",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "43288.00"
+  },
+  {
+   "date": "2026-11-16",
+   "ref": "INV-2026-00335",
+   "details": "Tax invoice",
+   "debit": "21166.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-16",
+   "ref": "INV-2026-00336",
+   "details": "Tax invoice",
+   "debit": "54299.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-16",
+   "ref": "INV-2026-00337",
+   "details": "Tax invoice",
+   "debit": "59149.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-17",
+   "ref": "UTR4800466732",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "20061.00"
+  },
+  {
+   "date": "2026-11-17",
+   "ref": "INV-2026-00339",
+   "details": "Tax invoice",
+   "debit": "55678.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-18",
+   "ref": "UTR1430925917",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "98907.00"
+  },
+  {
+   "date": "2026-11-18",
+   "ref": "UTR7191374370",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "47950.00"
+  },
+  {
+   "date": "2026-11-19",
+   "ref": "INV-2026-00342",
+   "details": "Tax invoice",
+   "debit": "83997.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-19",
+   "ref": "INV-2026-00343",
+   "details": "Tax invoice",
+   "debit": "42839.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-19",
+   "ref": "INV-2026-00344",
+   "details": "Tax invoice",
+   "debit": "13736.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-20",
+   "ref": "INV-2026-00345",
+   "details": "Tax invoice",
+   "debit": "80380.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-20",
+   "ref": "INV-2026-00346",
+   "details": "Tax invoice",
+   "debit": "6032.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-21",
+   "ref": "INV-2026-00347",
+   "details": "Tax invoice",
+   "debit": "52719.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-21",
+   "ref": "INV-2026-00348",
+   "details": "Tax invoice",
+   "debit": "20675.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-22",
+   "ref": "UTR2658274117",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "83402.00"
+  },
+  {
+   "date": "2026-11-22",
+   "ref": "INV-2026-00350",
+   "details": "Tax invoice",
+   "debit": "44738.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-22",
+   "ref": "UTR3621840565",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "127190.00"
+  },
+  {
+   "date": "2026-11-23",
+   "ref": "UTR9375769727",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "40771.00"
+  },
+  {
+   "date": "2026-11-23",
+   "ref": "UTR5632112831",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "99106.00"
+  },
+  {
+   "date": "2026-11-24",
+   "ref": "INV-2026-00354",
+   "details": "Tax invoice",
+   "debit": "18293.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-24",
+   "ref": "INV-2026-00355",
+   "details": "Tax invoice",
+   "debit": "37446.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-25",
+   "ref": "INV-2026-00356",
+   "details": "Tax invoice",
+   "debit": "55329.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-25",
+   "ref": "INV-2026-00357",
+   "details": "Tax invoice",
+   "debit": "82180.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-25",
+   "ref": "INV-2026-00358",
+   "details": "Tax invoice",
+   "debit": "72167.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-26",
+   "ref": "INV-2026-00359",
+   "details": "Tax invoice",
+   "debit": "13014.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-26",
+   "ref": "INV-2026-00360",
+   "details": "Tax invoice",
+   "debit": "66822.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-27",
+   "ref": "INV-2026-00361",
+   "details": "Tax invoice",
+   "debit": "84723.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-27",
+   "ref": "INV-2026-00362",
+   "details": "Tax invoice",
+   "debit": "40728.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-28",
+   "ref": "INV-2026-00363",
+   "details": "Tax invoice",
+   "debit": "30735.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-28",
+   "ref": "UTR6451146405",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "29064.00"
+  },
+  {
+   "date": "2026-11-28",
+   "ref": "INV-2026-00365",
+   "details": "Tax invoice",
+   "debit": "11924.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-29",
+   "ref": "INV-2026-00366",
+   "details": "Tax invoice",
+   "debit": "40957.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-29",
+   "ref": "INV-2026-00367",
+   "details": "Tax invoice",
+   "debit": "78995.00",
+   "credit": null
+  },
+  {
+   "date": "2026-11-30",
+   "ref": "UTR2555401614",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "32083.00"
+  },
+  {
+   "date": "2026-11-30",
+   "ref": "UTR5066708337",
+   "details": "Payment received, thank you",
+   "debit": null,
+   "credit": "148515.00"
+  }
+ ],
+ "closing_balance": "582037.00"
+}

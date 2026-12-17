@@ -1,0 +1,46 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Paragraphs",
+  "description": "Wrapping text: data with inline bold and links, mixed styles in one paragraph, justified text across a page break with widow and orphan control, and text in several scripts.",
+  "locale": "en-IN",
+  "fallback_fonts": ["Noto Sans Devanagari", "Noto Sans Tamil"],
+  "styles": {
+    "base": { "font": "Serif", "size": 10.5, "color": "#1f2328", "line_height": 1.45 },
+    "h2": { "font": "Sans", "size": 13, "weight": "bold" },
+    "em": { "italic": true },
+    "strong": { "weight": "bold" }
+  },
+  "data": { "samples": { "default": "input.json" } },
+  "page": { "size": "A5", "margin": "16mm",
+    "footers": [ { "height": 16, "blocks": [ { "type": "text", "text": "{{ $page }} / {{ $pages }}", "style": { "font": "Sans", "size": 8, "align": "center", "color": "#6b7280" } } ] } ]
+  },
+  "body": [
+    { "type": "text", "text": "Dear {{ customer.contact }},", "margin": [0, 0, 8, 0] },
+    {
+      "type": "paragraph", "label": "Mixed styles with spans",
+      "spans": [
+        { "text": "Thank you for your order " },
+        { "text": "{{ order.number }}", "style": "strong" },
+        { "text": " placed on {{ order.date | date('d MMMM yyyy') }}. " },
+        { "text": "It ships in {{ order.boxes }} {{ order.boxes == 1 ? 'box' : 'boxes' }}", "style": "em" },
+        { "text": " and you can follow it " },
+        { "text": "on the carrier's page", "link": "{{ order.tracking_url }}", "style": { "color": "#0969da", "underline": true } },
+        { "text": "." },
+        { "text": " A signature is needed on delivery.", "when": "order.signature_required" }
+      ],
+      "margin": [0, 0, 10, 0]
+    },
+    { "type": "text", "text": "Terms of sale", "style": "h2", "keep_with_next": true, "margin": [6, 0, 4, 0] },
+    {
+      "type": "repeat", "each": "terms", "as": "term", "item_keep_together": false, "gap": 6,
+      "blocks": [
+        { "type": "paragraph", "label": "Inline markup from data, justified", "text": "{{ $number }}. {{ term }}", "markup": "inline",
+          "style": { "align": "justify" }, "widows": 2, "orphans": 2, "hyphenate": true }
+      ]
+    },
+    { "type": "text", "text": "In your language", "style": "h2", "keep_with_next": true, "margin": [10, 0, 4, 0] },
+    { "type": "paragraph", "label": "Several scripts, fonts picked per letter", "text": "{{ greeting.hi }}" },
+    { "type": "paragraph", "text": "{{ greeting.ta }}", "margin": [4, 0, 0, 0] }
+  ]
+}

@@ -1,0 +1,51 @@
+{%- comment -%}
+  The "What do you need to do?" launcher: every guide page, grouped as in
+  _data/tasks.yml, as tiles with an icon, the page's short name (`crumb`)
+  and its one-line `summary`. Guide pages missing from tasks.yml are shown
+  under "More", so a new page never disappears.
+  Use: {% include task-grid.html %}   (add heading="h3" to change the
+  group heading level; `searchable=true` adds the text the features page
+  filter looks at)
+{%- endcomment -%}
+{%- assign tg_heading = include.heading | default: "h3" -%}
+{%- capture tg_listed %}{% for g in site.data.tasks %}{% for i in g.items %}|{{ i.url }}|{% endfor %}{% endfor %}{% endcapture -%}
+<div class="task-groups">
+{%- for g in site.data.tasks %}
+  <div class="task-group" id="do-{{ g.id }}">
+    <{{ tg_heading }} class="task-group-title">{{ g.group }}</{{ tg_heading }}>
+    <ul class="task-grid" role="list">
+      {%- for i in g.items %}
+        {%- assign tp = site.pages | where: "url", i.url | first %}
+        {%- if tp %}
+      <li><a class="task" href="{{ tp.url | relative_url }}"{% if include.searchable %} data-filter-text="{{ tp.crumb | append: ' ' | append: tp.h1 | append: ' ' | append: tp.summary | append: ' ' | append: tp.keywords | escape }}"{% endif %}>
+        <span class="task-icon">{% include icon.html name=i.icon %}</span>
+        <span class="task-text"><strong>{{ tp.crumb | default: tp.h1 }}</strong><span>{{ tp.summary }}</span></span>
+      </a></li>
+        {%- endif %}
+      {%- endfor %}
+    </ul>
+  </div>
+{%- endfor %}
+{%- assign tg_pages = site.pages | where: "feature_page", true | sort: "order" -%}
+{%- assign tg_more = "" -%}
+{%- for tp in tg_pages -%}
+  {%- assign tg_needle = "|" | append: tp.url | append: "|" -%}
+  {%- unless tg_listed contains tg_needle -%}{%- assign tg_more = tg_more | append: "x" -%}{%- endunless -%}
+{%- endfor -%}
+{%- if tg_more != "" %}
+  <div class="task-group" id="do-more">
+    <{{ tg_heading }} class="task-group-title">More</{{ tg_heading }}>
+    <ul class="task-grid" role="list">
+      {%- for tp in tg_pages %}
+        {%- assign tg_needle = "|" | append: tp.url | append: "|" -%}
+        {%- unless tg_listed contains tg_needle %}
+      <li><a class="task" href="{{ tp.url | relative_url }}"{% if include.searchable %} data-filter-text="{{ tp.crumb | append: ' ' | append: tp.h1 | append: ' ' | append: tp.summary | append: ' ' | append: tp.keywords | escape }}"{% endif %}>
+        <span class="task-icon">{% include icon.html name="arrow" %}</span>
+        <span class="task-text"><strong>{{ tp.crumb | default: tp.h1 }}</strong><span>{{ tp.summary }}</span></span>
+      </a></li>
+        {%- endunless %}
+      {%- endfor %}
+    </ul>
+  </div>
+{%- endif %}
+</div>

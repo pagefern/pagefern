@@ -1,0 +1,68 @@
+# The "What do you need to do?" launcher on the home page and the features
+# page. Each item is the permalink of a guide page in features/ (front matter
+# `feature_page: true`) and the name of its icon in _includes/icons.html.
+# The guide's own h1 and summary are shown, so only the link and icon live
+# here. A guide page that isn't listed still appears, under "More".
+- group: Edit and write
+  id: edit
+  items:
+    - url: /features/edit-pdf-text/
+      icon: edit
+    - url: /features/add-text-to-pdf/
+      icon: type
+    - url: /features/indian-scripts-fonts-pdf/
+      icon: languages
+    - url: /features/fill-pdf-forms/
+      icon: form
+    - url: /features/add-image-to-pdf/
+      icon: image
+    - url: /features/annotate-pdf/
+      icon: highlight
+    - url: /features/draw-shapes-stamps-pdf/
+      icon: stamp
+
+- group: Sign and protect
+  id: sign
+  items:
+    - url: /features/sign-pdf/
+      icon: signature
+    - url: /features/digital-signature-pdf/
+      icon: certificate
+    - url: /features/redact-pdf/
+      icon: redact
+    - url: /features/cover-remove-pdf-content/
+      icon: eraser
+    - url: /features/save-signed-pdf/
+      icon: file-check
+
+- group: Pages and files
+  id: pages
+  items:
+    - url: /features/organize-pdf-pages/
+      icon: pages
+    - url: /features/merge-split-pdf/
+      icon: merge
+    - url: /features/compress-scanned-pdf/
+      icon: compress
+    - url: /features/undo-edit-history/
+      icon: history
+
+- group: Scanned pages
+  id: scans
+  items:
+    - url: /features/ocr-searchable-pdf/
+      icon: scan-text
+    - url: /features/edit-scanned-pdf/
+      icon: sparkles
+
+- group: Read, search and automate
+  id: read
+  items:
+    - url: /features/pdf-viewer/
+      icon: book
+    - url: /features/search-copy-pdf-text/
+      icon: search
+    - url: /features/private-offline-pdf-editor/
+      icon: lock
+    - url: /features/pdf-command-line-tool/
+      icon: terminal

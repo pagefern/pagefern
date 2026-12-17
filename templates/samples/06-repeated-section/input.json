@@ -1,0 +1,267 @@
+{
+ "route": {
+  "code": "MUM-W2",
+  "date": "2026-12-17",
+  "driver": "Suresh K."
+ },
+ "stops": [
+  {
+   "customer": "Harbour Kitchen",
+   "address": [
+    "12 Marine Drive",
+    "Fort, Mumbai 400001"
+   ],
+   "window_from": "06:30",
+   "window_to": "08:00",
+   "note": "Use the service lane behind the building.",
+   "boxes": [
+    {
+     "id": "HK-01",
+     "contents": "Basa fillets",
+     "temp": "Chilled",
+     "kg": 10.7
+    },
+    {
+     "id": "HK-02",
+     "contents": "Tuna loin",
+     "temp": "Chilled",
+     "kg": 14.9
+    },
+    {
+     "id": "HK-03",
+     "contents": "Tuna loin",
+     "temp": "Frozen",
+     "kg": 13.9
+    },
+    {
+     "id": "HK-04",
+     "contents": "Basa fillets",
+     "temp": "Frozen",
+     "kg": 13.7
+    },
+    {
+     "id": "HK-05",
+     "contents": "Tuna loin",
+     "temp": "Frozen",
+     "kg": 15.5
+    },
+    {
+     "id": "HK-06",
+     "contents": "Squid rings",
+     "temp": "Chilled",
+     "kg": 15.4
+    }
+   ]
+  },
+  {
+   "customer": "Konkan Coast Hospitality",
+   "address": [
+    "Plot 14, Sector 19D",
+    "Vashi, Navi Mumbai 400703"
+   ],
+   "window_from": "08:30",
+   "window_to": "10:00",
+   "note": null,
+   "boxes": [
+    {
+     "id": "KC-01",
+     "contents": "Pomfret, whole",
+     "temp": "Chilled",
+     "kg": 16.1
+    },
+    {
+     "id": "KC-02",
+     "contents": "Prawns, medium",
+     "temp": "Chilled",
+     "kg": 17.6
+    },
+    {
+     "id": "KC-03",
+     "contents": "Seer fish steaks",
+     "temp": "Frozen",
+     "kg": 18.0
+    },
+    {
+     "id": "KC-04",
+     "contents": "Crab meat",
+     "temp": "Frozen",
+     "kg": 14.7
+    },
+    {
+     "id": "KC-05",
+     "contents": "Pomfret, whole",
+     "temp": "Frozen",
+     "kg": 11.1
+    },
+    {
+     "id": "KC-06",
+     "contents": "Tuna loin",
+     "temp": "Chilled",
+     "kg": 19.8
+    },
+    {
+     "id": "KC-07",
+     "contents": "Prawns, medium",
+     "temp": "Chilled",
+     "kg": 6.4
+    },
+    {
+     "id": "KC-08",
+     "contents": "Basa fillets",
+     "temp": "Frozen",
+     "kg": 21.4
+    },
+    {
+     "id": "KC-09",
+     "contents": "Pomfret, whole",
+     "temp": "Frozen",
+     "kg": 11.6
+    },
+    {
+     "id": "KC-10",
+     "contents": "Pomfret, whole",
+     "temp": "Frozen",
+     "kg": 13.6
+    },
+    {
+     "id": "KC-11",
+     "contents": "Pomfret, whole",
+     "temp": "Chilled",
+     "kg": 20.3
+    },
+    {
+     "id": "KC-12",
+     "contents": "Seer fish steaks",
+     "temp": "Frozen",
+     "kg": 21.8
+    },
+    {
+     "id": "KC-13",
+     "contents": "Squid rings",
+     "temp": "Frozen",
+     "kg": 21.4
+    },
+    {
+     "id": "KC-14",
+     "contents": "Prawns, medium",
+     "temp": "Chilled",
+     "kg": 15.4
+    },
+    {
+     "id": "KC-15",
+     "contents": "Crab meat",
+     "temp": "Frozen",
+     "kg": 6.2
+    },
+    {
+     "id": "KC-16",
+     "contents": "Tuna loin",
+     "temp": "Frozen",
+     "kg": 5.6
+    },
+    {
+     "id": "KC-17",
+     "contents": "Prawns, medium",
+     "temp": "Frozen",
+     "kg": 20.1
+    },
+    {
+     "id": "KC-18",
+     "contents": "Seer fish steaks",
+     "temp": "Frozen",
+     "kg": 11.7
+    },
+    {
+     "id": "KC-19",
+     "contents": "Pomfret, whole",
+     "temp": "Chilled",
+     "kg": 4.8
+    },
+    {
+     "id": "KC-20",
+     "contents": "Seer fish steaks",
+     "temp": "Frozen",
+     "kg": 16.9
+    },
+    {
+     "id": "KC-21",
+     "contents": "Fish fingers",
+     "temp": "Frozen",
+     "kg": 13.1
+    },
+    {
+     "id": "KC-22",
+     "contents": "Seer fish steaks",
+     "temp": "Frozen",
+     "kg": 4.1
+    },
+    {
+     "id": "KC-23",
+     "contents": "Prawns, medium",
+     "temp": "Chilled",
+     "kg": 21.1
+    },
+    {
+     "id": "KC-24",
+     "contents": "Pomfret, whole",
+     "temp": "Frozen",
+     "kg": 15.0
+    },
+    {
+     "id": "KC-25",
+     "contents": "Squid rings",
+     "temp": "Chilled",
+     "kg": 21.6
+    },
+    {
+     "id": "KC-26",
+     "contents": "Fish fingers",
+     "temp": "Frozen",
+     "kg": 10.5
+    },
+    {
+     "id": "KC-27",
+     "contents": "Squid rings",
+     "temp": "Frozen",
+     "kg": 10.8
+    },
+    {
+     "id": "KC-28",
+     "contents": "Pomfret, whole",
+     "temp": "Chilled",
+     "kg": 15.2
+    }
+   ]
+  },
+  {
+   "customer": "Bandra Fish Market Stall 7",
+   "address": [
+    "Hill Road",
+    "Bandra West, Mumbai 400050"
+   ],
+   "window_from": "10:30",
+   "window_to": "11:00",
+   "note": "Cash customer: collect the signed note only.",
+   "boxes": [
+    {
+     "id": "BF-01",
+     "contents": "Crab meat",
+     "temp": "Frozen",
+     "kg": 15.4
+    },
+    {
+     "id": "BF-02",
+     "contents": "Basa fillets",
+     "temp": "Frozen",
+     "kg": 11.9
+    },
+    {
+     "id": "BF-03",
+     "contents": "Crab meat",
+     "temp": "Frozen",
+     "kg": 13.9
+    }
+   ]
+  }
+ ]
+}

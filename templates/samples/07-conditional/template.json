@@ -1,0 +1,69 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Conditional content",
+  "description": "Content shown or left out by the data: a block with when, an if/else, a switch on status, a column only when some line has a discount, a span inside a paragraph, and a stamp fixed on the first page when the invoice is paid or a draft.",
+  "locale": "en-IN",
+  "currency": "INR",
+  "styles": {
+    "base": { "font": "Sans", "size": 9.5, "color": "#1f2328", "line_height": 1.35 },
+    "h1": { "size": 18, "weight": "bold" },
+    "notice": { "size": 9.5 },
+    "num": { "align": "right", "tabular_numbers": true }
+  },
+  "data": { "samples": { "paid": "input.json", "overdue": "input-overdue.json", "draft": "input-draft.json" } },
+  "vars": {
+    "has_discount": "any(lines, @.discount_pct > 0)",
+    "total": "sum(lines, round(@.qty * @.rate * (1 - @.discount_pct / 100), 2))",
+    "days_late": "days_between(due_date, $render.date)"
+  },
+  "page": {
+    "size": "A5", "orientation": "landscape", "margin": "14mm",
+    "fixed": [
+      { "on": "first", "when": "status == 'paid'", "at": { "x": "60%", "y": 40, "w": 150, "h": 54 }, "rotate": -12, "opacity": 0.85,
+        "blocks": [ { "type": "text", "text": "PAID {{ paid_on | date('d MMM yyyy') }}", "border": { "width": 2.5, "color": "#1a7f37", "radius": 6 }, "padding": [8, 10],
+          "style": { "size": 14, "weight": "bold", "color": "#1a7f37", "align": "center" }, "overflow": "shrink" } ] },
+      { "on": "all", "when": "status == 'draft'", "layer": "under", "at": { "x": 60, "y": 120, "w": 480, "h": 120 }, "rotate": -20, "opacity": 0.08,
+        "blocks": [ { "type": "text", "text": "DRAFT", "style": { "size": 110, "weight": "bold", "align": "center" } } ] }
+    ]
+  },
+  "body": [
+    { "type": "text", "text": "Invoice {{ number }}", "style": "h1" },
+    {
+      "type": "switch", "label": "Status notice", "value": "status",
+      "cases": {
+        "paid": [ { "type": "text", "text": "Paid in full on {{ paid_on | date('d MMM yyyy') }} by {{ paid_by }}. Thank you.", "style": ["notice", { "color": "#1a7f37" }] } ],
+        "overdue": [ { "type": "text", "text": "This invoice was due on {{ due_date | date('d MMM yyyy') }} and is {{ $days_late }} days overdue.", "style": ["notice", { "color": "#cf222e", "weight": "bold" }], "background": "#ffebe9", "padding": 6 } ],
+        "draft": [ { "type": "text", "text": "Draft for review. Not a tax invoice.", "style": ["notice", { "italic": true }] } ]
+      },
+      "default": [ { "type": "text", "text": "Due by {{ due_date | date('d MMM yyyy') }}.", "style": "notice" } ],
+      "margin": [4, 0, 10, 0]
+    },
+    {
+      "type": "table", "each": "lines", "as": "l",
+      "header": { "style": { "weight": "bold" }, "background": "#eaeef2" },
+      "rows": { "padding": [3, 4] },
+      "columns": [
+        { "header": "Item", "cell": "{{ l.name }}", "width": "1fr" },
+        { "header": "Qty", "cell": "{{ l.qty }}", "width": 40, "style": "num", "align": "right" },
+        { "header": "Rate", "cell": "{{ l.rate | number(2) }}", "width": 60, "style": "num", "align": "right" },
+        { "header": "Discount", "when": "$has_discount", "cell": "{{ l.discount_pct > 0 ? (l.discount_pct | percent(0)) : '' }}", "width": 54, "style": "num", "align": "right" },
+        { "header": "Amount", "cell": "{{ round(l.qty * l.rate * (1 - l.discount_pct / 100), 2) | currency }}", "width": 80, "style": "num", "align": "right" }
+      ],
+      "footer": { "rows": [["Total", "", "", "", "{{ $total | currency }}"]], "style": { "weight": "bold" } }
+    },
+    {
+      "type": "if", "label": "Payment details or receipt", "test": "status == 'paid'",
+      "then": [ { "type": "text", "text": "Receipt {{ receipt_no }}", "margin": [10, 0, 0, 0] } ],
+      "else": [
+        { "type": "paragraph", "margin": [10, 0, 0, 0], "spans": [
+          { "text": "Pay {{ $total | currency }} to account " },
+          { "text": "{{ bank.account }}", "style": { "weight": "bold" } },
+          { "text": " (IFSC {{ bank.ifsc }})." },
+          { "text": " Interest of 1.5% a month applies from {{ due_date | date('d MMM') }}.", "when": "status == 'overdue'", "style": { "color": "#cf222e" } }
+        ]}
+      ]
+    },
+    { "type": "text", "label": "Shown only for exports", "when": "customer.country != 'IN'", "text": "Export of goods under LUT without payment of IGST.", "style": { "italic": true }, "margin": [6, 0, 0, 0] }
+  ]
+}

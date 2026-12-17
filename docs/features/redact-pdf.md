@@ -16,6 +16,9 @@ lede: >-
   copy them out. Redacting in Pagefern takes what you mark out of the file, then draws the
   box, so what is under it can't be found, copied or recovered.
 summary: Black out text, pictures and fields for good, and remove hidden information.
+screenshot:
+  image: redact-marks
+  alt: "An employee record in Pagefern with a tax number and a bank account marked for redaction, and the Redact options in the edit pane."
 keywords: redact PDF, PDF redaction free, black out text in PDF, remove sensitive information from PDF, redact PDF offline, open source PDF redaction, permanently remove text from PDF, redact PDF without Acrobat, remove PDF metadata
 covers:
   - Redaction
@@ -36,7 +39,7 @@ faq:
   - q: Can I redact a scanned page?
     a: Yes. The scan's pixels under the mark are painted over. To find words on a scan with Find and mark, make it searchable first; its invisible text under a mark is removed too.
   - q: Can I undo a redaction?
-    a: Until you save, yes: Undo brings it back. Once saved, what was redacted is no longer in that file, so keep the original with Save as if you might need it.
+    a: 'Until you save, yes: Undo brings it back. Once saved, what was redacted is no longer in that file, so keep the original with Save as if you might need it.'
   - q: Is this the same as Cover area?
     a: Cover area hides something under matching background and removes the page's text and pixels under it, which suits cleaning up a copy. Redact also removes comments, links, form fields and hidden information, and draws a plain box so readers can see that something was taken out.
   - q: What happens to digital signatures?

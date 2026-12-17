@@ -1,0 +1,14 @@
+[package]
+name = "pe-text"
+description = "Fonts, shaping, line breaking and font subsetting for Pagefern templates (no PDFium)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+include = ["src/**", "fonts/**", "Cargo.toml"]
+
+[dependencies]
+ttf-parser.workspace = true
+harfrust.workspace = true
+unicode-bidi.workspace = true
+unicode-linebreak.workspace = true
