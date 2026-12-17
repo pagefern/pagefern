@@ -6,11 +6,11 @@
 //! otherwise and is meant to sit behind the caller's gateway, with an
 //! optional bearer token.
 
-use crate::bundle::Bundle;
-use crate::engine::{Engine, Env, MAX_INPUT, is_error, parse_date};
-use crate::fonts::SystemFonts;
-use crate::loader::{Cache, Policy};
-use crate::{diags_json, schema};
+use pagefern_render::bundle::Bundle;
+use pagefern_render::engine::{Engine, Env, MAX_INPUT, is_error, parse_date};
+use pagefern_render::fonts::SystemFonts;
+use pagefern_render::loader::{Cache, Policy};
+use pagefern_render::{diag_line, diags_json, schema};
 use pe_template::Diag;
 use serde_json::{Value as J, json};
 use std::collections::BTreeMap;
@@ -72,7 +72,7 @@ pub fn load_all(dir: &Path, system: Option<&SystemFonts>, env: &Env) -> Result<B
             Err(d) => {
                 eprintln!("skipped {}:", p.display());
                 for x in d.iter().filter(|x| is_error(x)) {
-                    eprintln!("  {}", crate::diag_line(x));
+                    eprintln!("  {}", diag_line(x));
                 }
             }
         }

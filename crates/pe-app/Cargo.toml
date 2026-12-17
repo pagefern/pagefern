@@ -27,6 +27,11 @@ env_logger.workspace = true
 open.workspace = true
 serde.workspace = true
 egui-phosphor.workspace = true
+# The template designer (src/designer/): the engine pagefern-render uses.
+pagefern-render = { path = "../pagefern-render", default-features = false }
+pe-template = { path = "../pe-template" }
+pe-layout = { path = "../pe-layout" }
+serde_json.workspace = true
 
 # Finder's "open documents" events (see src/open_requests.rs). Same versions
 # as winit uses, so nothing is built twice.

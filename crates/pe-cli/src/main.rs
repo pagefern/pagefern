@@ -847,6 +847,7 @@ fn sign_cmd(args: &Args) -> Result<()> {
         contact: args.flag("contact").map(str::to_owned),
         placement,
         time: None,
+        keep_appearance: false,
     };
     let pdf = std::fs::read(input).with_context(|| format!("reading {input}"))?;
     let signed = pe_sign::sign(&pdf, &id, &opts)?;

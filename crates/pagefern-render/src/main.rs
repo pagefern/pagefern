@@ -4,18 +4,14 @@
 //! system fonts unless asked. The same template, data, version and --date
 //! always give the same bytes.
 
-mod bundle;
-mod engine;
-mod fonts;
-mod loader;
-mod net;
-mod schema;
+mod bench;
 mod serve;
 
-use bundle::Bundle;
-use engine::{Engine, Env, MAX_INPUT, Rendered, is_error, parse_date};
-use fonts::SystemFonts;
-use loader::{Cache, Policy};
+use pagefern_render::bundle::Bundle;
+use pagefern_render::engine::{Engine, Env, MAX_INPUT, Rendered, is_error, parse_date};
+use pagefern_render::fonts::{self, SystemFonts};
+use pagefern_render::loader::{Cache, Policy};
+use pagefern_render::{diag_line, schema};
 use pe_template::{Diag, Scope, Tpl};
 use serde_json::{Value as J, json};
 use std::collections::{BTreeMap, HashSet};
@@ -37,6 +33,7 @@ Usage:
   pagefern-render schema TEMPLATE
   pagefern-render sample TEMPLATE [-o input.json]
   pagefern-render test TEMPLATE... [--out-dir pdfs/]
+  pagefern-render bench TEMPLATE... [--data input.json] [--runs 20] [--scale 10] [--jobs 8] [--format json]
   pagefern-render pack FOLDER -o invoice.pft
   pagefern-render fonts [TEMPLATE] [--system-fonts]
   pagefern-render serve --templates FOLDER [--listen 127.0.0.1:8080] [--token SECRET] [--jobs 4]
@@ -54,6 +51,22 @@ Render options:
   --system-fonts         use installed fonts for families the template doesn't pack
   --max-pages N          page limit (default 1000)
   --max-steps N          expression steps per render (default 50000000)
+  --pdf-a 2b|3b|off      write PDF/A-2b or PDF/A-3b, or plain PDF, whatever the template says
+  --sign CERT            sign each PDF with a .p12/.pfx file, or a PEM file with the key
+                         and certificates; into the template's signature field if it
+                         has one, otherwise invisibly
+  --sign-password-env V  the .p12 password is in environment variable V
+                         (default PAGEFERN_SIGN_PASSWORD)
+  --sign-password-file F the .p12 password is the first line of file F
+  --sign-field NAME      the signature field to sign (default: the first)
+  --sign-reason TEXT     the reason, when the field doesn't give one
+  --sign-location TEXT   the place, when the field doesn't give one
+
+Bench options:
+  --runs N               timed renders per template (default 20)
+  --scale N              repeat every list in the input N times (default 1)
+  --jobs N               also time renders on N threads at once
+  --format json          print the results as JSON
 
 Server options:
   --listen ADDR          default 127.0.0.1:8080
@@ -134,7 +147,10 @@ impl Args {
     }
 }
 
-const RENDER_OPTS: &[&str] = &["date", "strict", "assets-dir", "allow-net", "system-fonts", "max-pages", "max-steps"];
+const RENDER_OPTS: &[&str] = &[
+    "date", "strict", "assets-dir", "allow-net", "system-fonts", "max-pages", "max-steps", "pdf-a", "sign", "sign-password-env", "sign-password-file", "sign-field", "sign-reason",
+    "sign-location",
+];
 
 fn env_of(a: &Args) -> Result<Env, String> {
     let mut env = Env::default();
@@ -144,7 +160,43 @@ fn env_of(a: &Args) -> Result<Env, String> {
     env.strict = a.flag("strict");
     env.max_pages = a.num("max-pages", 1000)?;
     env.max_steps = a.num("max-steps", 50_000_000)? as u64;
+    if let Some(v) = a.get("pdf-a") {
+        use pe_template::model::PdfStandard;
+        env.standard = Some(match v {
+            "2b" | "pdf-a-2b" => PdfStandard::PdfA2b,
+            "3b" | "pdf-a-3b" => PdfStandard::PdfA3b,
+            "off" | "none" => PdfStandard::None,
+            _ => return Err("--pdf-a should be 2b, 3b or off".into()),
+        });
+    }
+    env.signer = signer_of(a)?.map(Arc::new);
     Ok(env)
+}
+
+/// The certificate to sign with, from --sign. The password never goes on
+/// the command line: it comes from a file or an environment variable.
+fn signer_of(a: &Args) -> Result<Option<pagefern_render::sign::Signer>, String> {
+    let Some(path) = a.get("sign") else {
+        for k in ["sign-password-env", "sign-password-file", "sign-field", "sign-reason", "sign-location"] {
+            if a.get(k).is_some() {
+                return Err(format!("--{k} needs --sign CERTIFICATE"));
+            }
+        }
+        return Ok(None);
+    };
+    let data = std::fs::read(path).map_err(|e| format!("can't read the certificate {path}: {e}"))?;
+    let password = match (a.get("sign-password-file"), a.get("sign-password-env")) {
+        (Some(_), Some(_)) => return Err("give --sign-password-file or --sign-password-env, not both".into()),
+        (Some(f), None) => std::fs::read_to_string(f).map_err(|e| format!("can't read the password file {f}: {e}"))?.trim_end_matches(['\r', '\n']).to_owned(),
+        (None, Some(v)) => std::env::var(v).map_err(|_| format!("the environment variable {v} (from --sign-password-env) is not set"))?,
+        (None, None) => std::env::var("PAGEFERN_SIGN_PASSWORD").unwrap_or_default(),
+    };
+    let mut s = pagefern_render::sign::Signer::open(&data, &password).map_err(|e| format!("{path}: {e}"))?;
+    s.field = a.get("sign-field").map(str::to_owned);
+    s.reason = a.get("sign-reason").map(str::to_owned);
+    s.location = a.get("sign-location").map(str::to_owned);
+    s.time = std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|v| v.trim().parse().ok());
+    Ok(Some(s))
 }
 
 fn policy_of(a: &Args) -> Result<Policy, String> {
@@ -155,13 +207,6 @@ fn system_of(a: &Args) -> Option<SystemFonts> {
     a.flag("system-fonts").then(SystemFonts::scan)
 }
 
-pub fn diag_line(d: &Diag) -> String {
-    if d.path.is_empty() { format!("{} {}", d.code, d.message) } else { format!("{} {}: {}", d.code, d.path, d.message) }
-}
-
-pub fn diags_json<'a>(d: impl Iterator<Item = &'a Diag>) -> Vec<J> {
-    d.map(|d| json!({ "code": d.code, "path": d.path, "message": d.message })).collect()
-}
 
 /// A failure with its exit code.
 struct Fail(u8, String);
@@ -200,6 +245,7 @@ fn main() -> ExitCode {
         "schema" => cmd_schema(&args),
         "sample" => cmd_sample(&args),
         "test" => cmd_test(&args),
+        "bench" => cmd_bench(&args),
         "pack" => cmd_pack(&args),
         "fonts" => cmd_fonts(&args),
         "serve" => cmd_serve(&args),
@@ -611,6 +657,44 @@ fn cmd_test(a: &Args) -> Result<(), Fail> {
     }
     println!("{passed} passed, {failed} failed");
     if failed > 0 { Err(Fail(2, String::new())) } else { Ok(()) }
+}
+
+fn cmd_bench(a: &Args) -> Result<(), Fail> {
+    a.check(&[RENDER_OPTS, &["data", "sample", "runs", "scale", "jobs", "format"]].concat())?;
+    let mut env = env_of(a)?;
+    if a.get("date").is_none() {
+        env.date = "2026-12-16".into();
+    }
+    let system = system_of(a);
+    let policy = policy_of(a)?;
+    let runs = a.num("runs", 20)?.clamp(1, 100_000);
+    let scale = a.num("scale", 1)?.clamp(1, 10_000);
+    let jobs = a.num("jobs", 1)?.clamp(1, 256);
+    let json_out = match a.get("format") {
+        None | Some("text") => false,
+        Some("json") => true,
+        Some(f) => return Err(Fail(2, format!("--format should be text or json, not {f}"))),
+    };
+    if a.pos.len() < 2 {
+        return Err(Fail(2, "name one or more templates to time".into()));
+    }
+    let mut out = Vec::new();
+    for path in &a.pos[1..] {
+        let b = Bundle::load(Path::new(path))?;
+        let e = Engine::new(b, system.as_ref(), &env).map_err(|d| diag_fail(&d))?;
+        let (file, input) = input_of(a, &e)?;
+        let label = format!("{}/{}{}", e.bundle.name, file, if scale > 1 { format!(" x{scale}") } else { String::new() });
+        let r = bench::run(&e, label, &input, &bench::Plan { scale, runs, jobs }, &env, &policy)?;
+        if json_out {
+            out.push(bench::to_json(&r));
+        } else {
+            println!("{}", bench::line(&r));
+        }
+    }
+    if json_out {
+        println!("{}", serde_json::to_string_pretty(&J::Array(out)).unwrap_or_default());
+    }
+    Ok(())
 }
 
 fn cmd_pack(a: &Args) -> Result<(), Fail> {

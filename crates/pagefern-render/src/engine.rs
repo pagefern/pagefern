@@ -20,11 +20,17 @@ pub struct Env {
     pub max_pages: usize,
     /// Treat warnings as errors.
     pub strict: bool,
+    /// Mark where each block lands (for the designer); the PDF is the same.
+    pub trace: bool,
+    /// Write PDF/A (or not) whatever the template asks.
+    pub standard: Option<pe_template::model::PdfStandard>,
+    /// Sign every PDF with this certificate.
+    pub signer: Option<std::sync::Arc<crate::sign::Signer>>,
 }
 
 impl Default for Env {
     fn default() -> Env {
-        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false }
+        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false, trace: false, standard: None, signer: None }
     }
 }
 
@@ -56,6 +62,9 @@ impl Engine {
             return Err(diags);
         }
         template.options.max_pages = template.options.max_pages.min(env.max_pages);
+        if let Some(s) = env.standard {
+            template.options.pdf.standard = s;
+        }
         let (book, mut notes) = fonts::book(&template, &bundle, system)?;
         notes.splice(0..0, diags);
         Ok(Engine { bundle, template, book, notes })
@@ -76,7 +85,11 @@ impl Engine {
     pub fn layout(&self, input: &serde_json::Value, env: &Env, policy: &Policy, cache: &Cache) -> Result<Doc, Vec<Diag>> {
         let data = self.bind(input, env)?;
         let loader = Loader { bundle: &self.bundle, policy, cache };
-        let mut doc = pe_layout::layout(&self.template, &data, &self.book, &loader)?;
+        let mut doc = if env.trace {
+            pe_layout::layout_traced(&self.template, &data, &self.book, &loader)?
+        } else {
+            pe_layout::layout(&self.template, &data, &self.book, &loader)?
+        };
         doc.warnings.splice(0..0, self.notes.iter().cloned());
         if env.strict && !doc.warnings.is_empty() {
             return Err(doc.warnings);
@@ -86,7 +99,11 @@ impl Engine {
 
     pub fn write(&self, doc: &Doc, env: &Env) -> Result<Vec<u8>, Vec<Diag>> {
         let opts = pe_pdfwrite::Options { date: Some(env.date.clone()), producer: format!("Pagefern {}", env!("CARGO_PKG_VERSION")) };
-        pe_pdfwrite::write(doc, &self.book, &opts).map_err(|e| vec![Diag::new("E-LIMIT", "", format!("the PDF could not be written: {e}"))])
+        let pdf = pe_pdfwrite::write(doc, &self.book, &opts).map_err(|e| vec![Diag::new("E-LIMIT", "", format!("the PDF could not be written: {e}"))])?;
+        match &env.signer {
+            Some(s) => s.sign(&pdf, doc).map_err(|m| vec![Diag::new("E-SIGN", "", m)]),
+            None => Ok(pdf),
+        }
     }
 
     pub fn render(&self, input: &serde_json::Value, env: &Env, policy: &Policy, cache: &Cache) -> Result<Rendered, Vec<Diag>> {
@@ -166,6 +183,20 @@ fn same(v: &Value, want: &serde_json::Value) -> bool {
 }
 
 /// Today (UTC), or the date of SOURCE_DATE_EPOCH when it is set.
+/// `v` with every list's items repeated `times` times (nested lists too):
+/// long inputs for checking page breaks and for benchmarks.
+pub fn repeat_lists(v: &serde_json::Value, times: usize) -> serde_json::Value {
+    use serde_json::Value as J;
+    match v {
+        J::Array(a) => {
+            let items: Vec<J> = a.iter().map(|x| repeat_lists(x, times)).collect();
+            J::Array(items.iter().cycle().take(items.len() * times).cloned().collect())
+        }
+        J::Object(m) => J::Object(m.iter().map(|(k, x)| (k.clone(), repeat_lists(x, times))).collect()),
+        other => other.clone(),
+    }
+}
+
 pub fn today() -> String {
     let secs = std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|s| s.trim().parse::<i64>().ok()).unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0));
     date_of(secs)
@@ -214,5 +245,22 @@ mod tests {
         assert!(parse_date("2023-02-29").is_none());
         assert!(parse_date("2023-13-01").is_none());
         assert!(parse_date("20230101").is_none());
+    }
+
+    /// The designer's traced layout marks blocks without changing the PDF.
+    #[test]
+    fn tracing_keeps_the_same_pdf() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/samples");
+        let (policy, cache) = (Policy::new(Vec::new(), Vec::new()).unwrap(), Cache::default());
+        for name in ["04-table-page-break", "10-invoice"] {
+            let e = Engine::new(Bundle::load(&root.join(name)).unwrap(), None, &Env::default()).unwrap();
+            let input = e.read_json("input.json").unwrap();
+            let env = Env { date: "2026-12-16".into(), ..Env::default() };
+            let plain = e.layout(&input, &env, &policy, &cache).unwrap();
+            let traced = e.layout(&input, &Env { trace: true, ..env.clone() }, &policy, &cache).unwrap();
+            let outlines = traced.pages.iter().flat_map(|p| &p.items).filter(|i| matches!(i, pe_layout::Item::Outline { .. })).count();
+            assert!(outlines > 10, "{name}: {outlines} outlines");
+            assert_eq!(e.write(&plain, &env).unwrap(), e.write(&traced, &env).unwrap(), "{name}");
+        }
     }
 }

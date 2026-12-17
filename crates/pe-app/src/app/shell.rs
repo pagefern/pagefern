@@ -2,7 +2,7 @@
 //! left (full, or a strip of page numbers), and the save and edit controls
 //! on the right (the edit pane's header, or a strip of icons).
 
-use super::{page_menu, pane, Action, PdfEditorApp, SideTab};
+use super::{page_menu, pane, Action, DesignerStart, PdfEditorApp, SideTab};
 use crate::theme::{self, icon, space};
 use crate::viewer::{Tool, Viewer};
 use egui::{Key, RichText};
@@ -20,6 +20,41 @@ fn centred_offset(index: usize, row_h: f32, view_h: f32) -> f32 {
 }
 
 impl PdfEditorApp {
+    /// The Templates menu: design a PDF template that turns JSON data into
+    /// documents (see the designer module).
+    fn templates_menu(&mut self, ui: &mut egui::Ui) {
+        let mut start = None;
+        ui.menu_button((RichText::new(icon::LAYOUT).size(theme::ICON_SIZE), "Templates"), |ui| {
+            if ui.button((icon::FILE_PLUS, " New template")).on_hover_text("Design a PDF made from JSON data, like an invoice").clicked() {
+                start = Some(DesignerStart::Blank);
+                ui.close();
+            }
+            ui.menu_button((icon::BOOKS, " Start from an example"), |ui| {
+                for (folder, name) in crate::designer::sample_names() {
+                    if ui.button(name).clicked() {
+                        start = Some(DesignerStart::Sample(folder));
+                        ui.close();
+                    }
+                }
+            });
+            ui.separator();
+            if ui.button((icon::FOLDER_OPEN, " Open template…")).on_hover_text("A .pft file or a template.json").clicked() {
+                start = Some(DesignerStart::Open);
+                ui.close();
+            }
+            if ui.button((icon::FOLDER_OPEN, " Open template folder…")).clicked() {
+                start = Some(DesignerStart::OpenFolder);
+                ui.close();
+            }
+        })
+        .response
+        .on_hover_text("Design PDF templates filled from JSON data");
+        if let Some(s) = start {
+            let ctx = ui.ctx().clone();
+            self.start_designer(&ctx, s);
+        }
+    }
+
     pub(super) fn toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = space::XS;
@@ -48,6 +83,7 @@ impl PdfEditorApp {
             if let Some(p) = pick {
                 self.open(p, None);
             }
+            self.templates_menu(ui);
             gap(ui);
 
             let mut print_clicked = false;

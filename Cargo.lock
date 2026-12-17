@@ -3959,8 +3959,10 @@ dependencies = [
 name = "pagefern-render"
 version = "0.4.0"
 dependencies = [
+ "lopdf",
  "pe-layout",
  "pe-pdfwrite",
+ "pe-sign",
  "pe-template",
  "pe-text",
  "rustls",
@@ -4072,14 +4074,18 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
  "open",
+ "pagefern-render",
  "pe-core",
+ "pe-layout",
  "pe-ocr",
  "pe-render",
  "pe-shrink",
  "pe-sign",
+ "pe-template",
  "rfd",
  "rustls",
  "serde",
+ "serde_json",
  "ureq",
 ]
 
@@ -4127,6 +4133,7 @@ dependencies = [
 name = "pe-pdfwrite"
 version = "0.4.0"
 dependencies = [
+ "flate2",
  "lopdf",
  "pe-layout",
  "pe-template",
@@ -4176,6 +4183,7 @@ dependencies = [
  "p12-keystore",
  "p256",
  "p384",
+ "pem-rfc7468 0.7.0",
  "pkcs8",
  "rsa",
  "sha1",

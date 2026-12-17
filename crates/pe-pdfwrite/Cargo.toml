@@ -12,6 +12,7 @@ description = "Pagefern templates: writes a laid-out document as a PDF, the same
 pe-layout = { path = "../pe-layout" }
 pe-text = { path = "../pe-text" }
 lopdf.workspace = true
+flate2 = "1"
 
 [dev-dependencies]
 pe-template = { path = "../pe-template" }

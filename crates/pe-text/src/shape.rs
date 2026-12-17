@@ -55,6 +55,8 @@ pub struct Shaped {
     any_rtl: bool,
     /// Where clusters start, and where runs end, sorted.
     starts: Vec<usize>,
+    /// Bytes where some glyph's cluster starts, sorted.
+    clusters: Vec<usize>,
     /// Base direction of the text is right to left.
     pub rtl: bool,
 }
@@ -234,10 +236,13 @@ pub fn shape(book: &FontBook, spans: &[SpanIn<'_>]) -> Shaped {
     }
     let breaks: Vec<(usize, bool)> =
         unicode_linebreak::linebreaks(&text).map(|(i, o)| (i, o == unicode_linebreak::BreakOpportunity::Mandatory)).collect();
-    let mut starts: Vec<usize> = glyphs.iter().map(|g| g.cluster as usize).chain(runs.iter().map(|r| r.end)).collect();
+    let mut clusters: Vec<usize> = glyphs.iter().map(|g| g.cluster as usize).collect();
+    clusters.sort_unstable();
+    clusters.dedup();
+    let mut starts: Vec<usize> = clusters.iter().copied().chain(runs.iter().map(|r| r.end)).collect();
     starts.sort_unstable();
     starts.dedup();
-    Shaped { text, runs, glyphs, breaks, prefix, any_rtl, starts, rtl }
+    Shaped { text, runs, glyphs, breaks, prefix, any_rtl, starts, clusters, rtl }
 }
 
 impl Shaped {
@@ -356,18 +361,9 @@ impl Shaped {
     fn is_cluster_start(&self, at: usize) -> bool {
         // A byte inside a shaped cluster has no glyph of its own; treat
         // bytes that start a glyph's cluster (or have no glyphs at all and
-        // aren't marks) as cluster starts.
-        !self.glyphs.is_empty() && self.glyphs.iter().any(|g| g.cluster as usize == at) || !self.covered_by_cluster(at)
-    }
-
-    fn covered_by_cluster(&self, at: usize) -> bool {
-        // Some glyph cluster starts before `at` and the next cluster start
-        // after it is beyond `at`, within the same run.
-        self.runs.iter().any(|r| {
-            r.start < at
-                && at < r.end
-                && !self.glyphs[r.glyphs.clone()].iter().any(|g| g.cluster as usize == at)
-        })
+        // aren't inside a run) as cluster starts. A sorted search, because
+        // long words ask this once per letter.
+        self.clusters.binary_search(&at).is_ok() || !self.runs.iter().any(|r| r.start < at && at < r.end)
     }
 
     /// The glyphs of line `b`, in drawing order, starting at x = 0.

@@ -71,3 +71,39 @@ fn every_sample_writes_the_same_pdf_twice() {
         }
     }
 }
+
+#[test]
+fn pdf_a_files_carry_metadata_colour_intent_and_attachments() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/samples/08-totals");
+    let opts = pe_pdfwrite::Options { date: Some("2026-12-16".into()), producer: "Pagefern test".into() };
+    let (doc, book) = layout_sample(&dir, "input.json");
+    assert_eq!(doc.meta.standard, pe_layout::PdfStandard::PdfA3b);
+    let bytes = pe_pdfwrite::write(&doc, &book, &opts).unwrap();
+    let pdf = lopdf::Document::load_mem(&bytes).unwrap();
+    let cat = pdf.catalog().unwrap();
+    let meta = pdf.get_object(cat.get(b"Metadata").unwrap().as_reference().unwrap()).unwrap().as_stream().unwrap();
+    assert!(meta.dict.get(b"Filter").is_err(), "PDF/A metadata must not be compressed");
+    let xmp = String::from_utf8(meta.content.clone()).unwrap();
+    assert!(xmp.contains("<pdfaid:part>3</pdfaid:part>") && xmp.contains("<pdfaid:conformance>B</pdfaid:conformance>"), "{xmp}");
+    let intents = cat.get(b"OutputIntents").unwrap().as_array().unwrap();
+    let intent = match &intents[0] {
+        lopdf::Object::Reference(r) => pdf.get_dictionary(*r).unwrap(),
+        o => o.as_dict().unwrap(),
+    };
+    assert_eq!(intent.get(b"S").unwrap().as_name().unwrap(), b"GTS_PDFA1");
+    let names = cat.get(b"Names").and_then(|n| match n {
+        lopdf::Object::Reference(r) => pdf.get_dictionary(*r),
+        o => o.as_dict(),
+    });
+    assert!(names.is_ok_and(|n| n.has(b"EmbeddedFiles")), "the order JSON is attached");
+    let af = cat.get(b"AF").unwrap().as_array().unwrap();
+    let spec = pdf.get_dictionary(af[0].as_reference().unwrap()).unwrap();
+    assert_eq!(spec.get(b"AFRelationship").unwrap().as_name().unwrap(), b"Data");
+
+    let mut doc2 = doc.clone();
+    doc2.meta.standard = pe_layout::PdfStandard::PdfA2b;
+    assert!(pe_pdfwrite::write(&doc2, &book, &opts).is_err(), "PDF/A-2b can't carry attachments");
+    doc2.meta.attachments.clear();
+    let b2 = pe_pdfwrite::write(&doc2, &book, &opts).unwrap();
+    assert!(String::from_utf8_lossy(&b2).contains("<pdfaid:part>2</pdfaid:part>"));
+}

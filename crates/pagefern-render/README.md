@@ -20,6 +20,7 @@ The format is described in `templates/schema/template.schema.json`, and
     pagefern-render render invoice.pft --data input.json -o invoice.pdf
     pagefern-render render invoice.pft --data - -o - < input.json > invoice.pdf
     pagefern-render render invoice.pft --sample input.json -o preview.pdf
+    pagefern-render render invoice.pft --data input.json --pdf-a 3b -o archive.pdf
     pagefern-render batch invoice.pft --data invoices.jsonl --out-dir out/ --name '{{ invoice.number }}.pdf' --merge all.pdf
     pagefern-render validate invoice.pft --data input.json --format json
     pagefern-render schema invoice.pft
@@ -27,10 +28,48 @@ The format is described in `templates/schema/template.schema.json`, and
     pagefern-render test templates/samples/*
     pagefern-render fonts invoice.pft
     pagefern-render serve --templates /srv/templates --token "$SECRET"
+    pagefern-render bench templates/samples/* --runs 20 --scale 10 --jobs 8
 
 Exit codes: 0 done, 1 warnings with `--strict`, 2 errors. `validate` and the
 server name each problem with a code (E-DATA, E-EXPR, W-OVERFLOW...) and the
 place in the template or data it came from.
+
+## PDF/A
+
+Set `options.pdf.standard` to `pdf-a-2b` or `pdf-a-3b` in the template, or
+pass `--pdf-a 2b|3b|off` to override it for one render. A PDF/A file gets XMP
+metadata that repeats the title, author and dates, an sRGB output intent, and
+every font embedded. PDF/A-3b can carry attached files, such as the invoice's
+JSON next to the printed invoice (see sample 08-totals); PDF/A-2b refuses
+them. A letter that no packed font has shows as an empty box and is reported
+as a warning, because PDF/A doesn't allow it.
+
+## Signing
+
+A `signature` block in a template is an empty signature field. Give the
+renderer a certificate and it signs the PDF:
+
+    PAGEFERN_SIGN_PASSWORD=... pagefern-render render grn.pft --data grn.json --sign company.p12 -o grn.pdf
+    pagefern-render render grn.pft --data grn.json --sign key-and-cert.pem --sign-field Quality -o grn.pdf
+
+- The certificate is a .p12/.pfx file, or a PEM file holding an unencrypted
+  `PRIVATE KEY` and its `CERTIFICATE` blocks. It always comes from the
+  command line, never from the template.
+- The .p12 password is read from `PAGEFERN_SIGN_PASSWORD`, from the variable
+  named by `--sign-password-env`, or from the first line of
+  `--sign-password-file`. It is never taken on the command line.
+- The first signature field is signed, or the one named by `--sign-field`;
+  the others stay empty for the people who receive the file to sign. A
+  template without a signature field is signed invisibly.
+- The signature is PAdES (ETSI.CAdES.detached), added as an incremental
+  update. The field's `reason` and `location` are saved with it, or
+  `--sign-reason` and `--sign-location` when the field has none.
+- `batch` signs every file, and `serve` signs every response, when given
+  `--sign`. Set `SOURCE_DATE_EPOCH` to fix the signing time.
+- No timestamp authority, revocation data or trust list yet, the same as
+  the app's signing.
+
+See sample 12-signatures.
 
 ## Server
 
@@ -65,6 +104,34 @@ you start it with `--allow-template-upload`.
   (Noto) are used. `--system-fonts` also looks up installed fonts by family
   name for families the template asks for but doesn't pack.
 
+## Speed
+
+`bench` renders each template's sample (or `--data`) once to warm up, then
+`--runs` times, and prints the median, 95th percentile and fastest time with
+layout and PDF writing timed apart. `--scale 10` repeats every list ten times
+to see how a template copes with long tables; `--jobs 8` also renders on eight
+threads at once and reports renders and pages per second. `--format json`
+prints one object per template for scripts.
+
+On one core of the build machine, a release build renders the one-page
+samples in 3 to 6 ms and the 10-invoice sample in about 21 ms, writing PDFs
+of 40 to 110 KB. Fonts are subset and streams compressed at zlib's default
+level, which costs a few percent in size against the best level and saves
+most of the time.
+
+## Robustness
+
+`tests/robust.rs` breaks every sample's input and template in seeded random
+ways (wrong types, missing fields, huge or negative numbers, deep nesting,
+lists of 2000 items, odd strings) and checks that each render either makes a
+PDF or stops with problems, never panicking, overflowing the stack or running
+past its time. CI runs a few rounds; run more with
+
+    PAGEFERN_ROBUST_ROUNDS=1000 PAGEFERN_ROBUST_SEED=7 \
+      cargo test --release -p pagefern-render --test robust -- --nocapture
+
+The seed makes a failure repeatable.
+
 ## Docker
 
 The release image runs the server as an unprivileged user with the samples
@@ -75,8 +142,12 @@ loaded:
 
 ## Not done yet
 
-- Barcodes and QR codes are skipped with a warning.
-- PDF/A output is not applied.
+- ITF-14 codes have no bearer bars, and EAN and UPC print their digits in one
+  line under the bars rather than split between the guard bars.
+- PDF/A files are checked by our own tests and by pikepdf, not yet by veraPDF.
+  A letterhead PDF is copied as it is, so the result is only PDF/A if the
+  letterhead is. A signed field in a PDF/A file keeps its own empty look,
+  because the signer's name would need a font that isn't embedded.
 - Hyphenation does nothing; long words break at the box edge.
 - Number and date formats are built in for en-IN, en-US, en-GB, de-DE, fr-FR,
   ar-AE and hi-IN rather than taken from a full locale library.

@@ -11,6 +11,29 @@ twice, checks the bytes match and checks the totals in expected.json.
     samples/NN-kind/expected.json totals the engine must produce (08, 10)
     tools/check.py                validates every sample and its data paths
 
+## Designing a template in the app
+
+Templates > New template (or Start from an example) in `pdfeditor` opens the
+designer; opening a `.pft` file or a folder's `template.json` does the same.
+
+- **Blocks** (left) lists every block in page order; drag rows to move them,
+  or use the Add menu at the end of each list. Click a block on the page to
+  find it here and edit it on the right.
+- **Data** (left) shows the sample input. Drag a value onto the page to show
+  it, a list to make a table of it, or a field of a list onto its table to
+  add a column. Edit sample data changes the input the preview uses; Load
+  JSON adds another input file as a sample.
+- The preview redraws as you type. The stacked-pages button in the toolbar
+  repeats every list's items 20 times to check page breaks; the box button
+  shows each block's outline.
+- Save writes a `.pft` file (one zip with the template and its files); the
+  ⋯ menu also saves into a folder, saves the preview as a PDF, or shows the
+  template's JSON. Pictures added on the right are packed into `assets/`.
+
+Shortcuts: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+Z / Ctrl+Y undo and redo,
+Ctrl+D duplicate, Delete remove, Alt+Up / Alt+Down move, Esc clear the
+selection (Cmd on a Mac).
+
 Check the format with `python3 -I tools/check.py` (needs the `jsonschema`
 package), and the output with `cargo run -p pagefern-render -- test templates/samples/*`.
 
@@ -23,9 +46,11 @@ package), and the output with `cargo run -p pagefern-render -- test templates/sa
 | 05-image | logo from the bundle, photos from data as data: URIs, a URL that only loads when the host is allowed, cover and contain, placeholder and hidden when missing, a signature with a clear background |
 | 06-repeated-section | one delivery note per stop, each on a new page, with a nested table that itself runs onto a second page, and bookmarks per stop |
 | 07-conditional | when, if/else, switch on status, a column only when some line has a discount, a conditional span, PAID and DRAFT stamps (three inputs: paid, overdue, draft) |
-| 08-totals | exact decimal totals, discount, tax per rate, round-off, amount in words, totals held at the bottom of the last page |
+| 08-totals | exact decimal totals, discount, tax per rate, round-off, amount in words, totals held at the bottom of the last page; written as PDF/A-3b with the order attached as JSON |
 | 09-header-footer | letterhead PDF under every page, first-page and later-page headers, Page X of Y, a taller last-page footer with a reply slip, a watermark (input-short.json fits on one page) |
-| 10-invoice | the full GST tax invoice: 42 lines over about three pages, CGST and SGST or IGST by place of supply, HSN tax summary, UPI and e-invoice QR codes, terms, signature, PAID stamp (input-short.json: one page, IGST, paid) |
+| 10-invoice | the full GST tax invoice: 42 lines over about three pages, CGST and SGST or IGST by place of supply, HSN tax summary, UPI and e-invoice QR codes, terms, signature, PAID stamp, PDF/A-2b (input-short.json: one page, IGST, paid) |
+| 11-barcodes | shipping labels, one per carton: Code 128 tracking number, ITF-14 carton code, EAN-13 and UPC-A codes per item, Code 39 bin, QR link; check digits added when missing |
+| 12-signatures | a goods received note with two signature fields: the quality check, signed when rendered with `--sign`, and the stores receipt, left for the receiver to sign |
 
 Expression quick reference (the plan has the full grammar):
 

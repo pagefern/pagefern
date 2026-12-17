@@ -1,0 +1,63 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Barcodes and QR codes",
+  "description": "Shipping labels, one per carton: a Code 128 tracking number, an ITF-14 carton code, EAN-13 or UPC-A codes for the goods inside, a Code 39 bin location and a QR code linking to tracking. Check digits are added when the data leaves them out.",
+  "locale": "en-IN",
+  "timezone": "Asia/Kolkata",
+  "styles": {
+    "base": { "font": "Sans", "size": 9, "color": "#111111", "line_height": 1.3 },
+    "label": { "size": 6.5, "color": "#57606a", "transform": "upper", "letter_spacing": 0.4 },
+    "big": { "size": 13, "weight": "bold" },
+    "code": { "font": "Mono", "size": 8 }
+  },
+  "data": { "samples": { "default": "input.json" } },
+  "page": { "size": "A6", "margin": "6mm" },
+  "body": [
+    {
+      "type": "repeat", "label": "One label per carton", "each": "cartons", "as": "carton", "break_between": "page",
+      "blocks": [
+        { "type": "row", "gap": 8, "columns": [
+          { "width": "1fr", "blocks": [
+            { "type": "text", "text": "Ship to", "style": "label" },
+            { "type": "text", "text": "{{ shipment.to.name }}", "style": "big" },
+            { "type": "paragraph", "text": "{{ shipment.to.address | join('\n') }}" }
+          ]},
+          { "width": 64, "blocks": [
+            { "type": "qr", "label": "Tracking link", "value": "https://track.example/{{ shipment.tracking }}", "width": 64, "height": 64, "quiet_zone": 1 }
+          ]}
+        ]},
+        { "type": "rule", "line": { "width": 1.2, "color": "#111111" }, "margin": [6, 0, 6, 0] },
+        { "type": "text", "text": "Tracking number (Code 128)", "style": "label" },
+        { "type": "barcode", "symbology": "code128", "value": "{{ shipment.tracking }}", "height": 52, "style": "code", "margin": [2, 0, 6, 0] },
+        { "type": "row", "gap": 8, "columns": [
+          { "width": "1fr", "blocks": [
+            { "type": "text", "text": "Carton {{ $number }} of {{ $count }} (ITF-14)", "style": "label" },
+            { "type": "barcode", "symbology": "itf14", "value": "{{ carton.gtin14 }}", "height": 40, "style": "code", "margin": [2, 0, 0, 0] }
+          ]},
+          { "width": 118, "blocks": [
+            { "type": "text", "text": "Bin (Code 39)", "style": "label" },
+            { "type": "barcode", "symbology": "code39", "value": "{{ carton.bin }}", "height": 40, "style": "code", "margin": [2, 0, 0, 0] }
+          ]}
+        ]},
+        { "type": "rule", "line": { "width": 0.5, "color": "#8c959f" }, "margin": [6, 0, 4, 0] },
+        { "type": "text", "text": "Contents", "style": "label" },
+        {
+          "type": "repeat", "label": "Goods in the carton", "each": "carton.items", "as": "item",
+          "blocks": [
+            { "type": "row", "gap": 6, "margin": [3, 0, 0, 0], "columns": [
+              { "width": "1fr", "blocks": [
+                { "type": "text", "text": "{{ item.qty }} × {{ item.name }}" },
+                { "type": "text", "text": "{{ item.code_type | upper }}", "style": "label" }
+              ]},
+              { "width": 110, "blocks": [
+                { "type": "barcode", "symbology": "ean13", "value": "{{ item.code }}", "height": 30, "style": "code", "when": "item.code_type == 'ean13'" },
+                { "type": "barcode", "symbology": "upca", "value": "{{ item.code }}", "height": 30, "style": "code", "when": "item.code_type == 'upca'" }
+              ]}
+            ]}
+          ]
+        }
+      ]
+    }
+  ]
+}

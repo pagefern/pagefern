@@ -9,6 +9,7 @@
 //! of drawing items per page that `pe-pdfwrite` writes as PDF.
 
 mod assets;
+pub mod barcode;
 mod flow;
 mod paginate;
 mod style;
@@ -16,8 +17,9 @@ mod table;
 mod text;
 
 pub use assets::{Assets, ImageData, NoAssets, Pixels, decode_image};
+pub use pe_template::model::PdfStandard;
 
-use pe_template::model::{Diag, PdfStandard, Template};
+use pe_template::model::{Diag, Template};
 use pe_template::{Data, Scope};
 use pe_text::{FontBook, FontId};
 use std::collections::HashMap;
@@ -62,9 +64,14 @@ pub enum Item {
     /// A page of a PDF (a letterhead) drawn over the box.
     Pdf { asset: usize, x: f32, y: f32, w: f32, h: f32 },
     Link { x: f32, y: f32, w: f32, h: f32, uri: String },
+    /// An empty signature field.
+    Signature { x: f32, y: f32, w: f32, h: f32, name: String, reason: Option<String>, location: Option<String> },
     /// Items drawn together: turned `rotate` degrees (clockwise) about
     /// `center`, see-through by `opacity`, cut to `clip` (before turning).
     Group { items: Vec<Item>, rotate: f32, center: (f32, f32), opacity: f32, clip: Option<[f32; 4]> },
+    /// Where a template block landed (its path), for the designer. Only
+    /// made by [`layout_traced`]; never drawn.
+    Outline { path: Arc<str>, x: f32, y: f32, w: f32, h: f32 },
 }
 
 impl Item {
@@ -76,7 +83,7 @@ impl Item {
                     g.y += dy;
                 }
             }
-            Item::Rect { x, y, .. } | Item::Image { x, y, .. } | Item::Pdf { x, y, .. } | Item::Link { x, y, .. } => {
+            Item::Rect { x, y, .. } | Item::Image { x, y, .. } | Item::Pdf { x, y, .. } | Item::Link { x, y, .. } | Item::Signature { x, y, .. } | Item::Outline { x, y, .. } => {
                 *x += dx;
                 *y += dy;
             }
@@ -138,7 +145,7 @@ impl Item {
                     c[3] *= s;
                 }
             }
-            Item::Pdf { x, y, w, h, .. } | Item::Link { x, y, w, h, .. } => {
+            Item::Pdf { x, y, w, h, .. } | Item::Link { x, y, w, h, .. } | Item::Signature { x, y, w, h, .. } | Item::Outline { x, y, w, h, .. } => {
                 px(x);
                 py(y);
                 *w *= s;
@@ -241,7 +248,35 @@ impl Doc {
 /// Lays out `t` with `data`. Fonts the template packs must already be in
 /// `book`. Fails with the first problem that stops the render.
 pub fn layout(t: &Template, data: &Data, book: &FontBook, assets: &dyn Assets) -> Result<Doc, Vec<Diag>> {
+    run(Cx::new(t, data, book, assets))
+}
+
+/// Like [`layout`], and also marks where each block landed with
+/// [`Item::Outline`] items (one per piece of the block, so a block over a
+/// page break or repeated for each item has several). The pages are
+/// otherwise the same as [`layout`]'s.
+pub fn layout_traced(t: &Template, data: &Data, book: &FontBook, assets: &dyn Assets) -> Result<Doc, Vec<Diag>> {
     let mut cx = Cx::new(t, data, book, assets);
+    cx.trace = true;
+    run(cx)
+}
+
+/// Removes [`Item::Outline`] items, so a traced layout can be written.
+pub fn strip_outlines(doc: &mut Doc) {
+    fn strip(items: &mut Vec<Item>) {
+        items.retain(|i| !matches!(i, Item::Outline { .. }));
+        for i in items {
+            if let Item::Group { items, .. } = i {
+                strip(items);
+            }
+        }
+    }
+    for p in &mut doc.pages {
+        strip(&mut p.items);
+    }
+}
+
+fn run(mut cx: Cx) -> Result<Doc, Vec<Diag>> {
     let r = cx.run();
     match r {
         Ok(doc) => Ok(doc),
@@ -262,6 +297,8 @@ pub(crate) struct Cx<'t> {
     pub tables: Vec<table::TableCont<'t>>,
     /// Accumulator values seen by bands: per page, per accumulator.
     pub acc_names: Vec<String>,
+    /// Mark where blocks land (see [`layout_traced`]).
+    pub trace: bool,
 }
 
 pub(crate) type R<T> = Result<T, Diag>;
@@ -278,6 +315,7 @@ impl<'t> Cx<'t> {
             doc_assets: Vec::new(),
             tables: Vec::new(),
             acc_names: t.accumulators.iter().map(|a| a.name.clone()).collect(),
+            trace: false,
         }
     }
 
@@ -350,6 +388,9 @@ impl<'t> Cx<'t> {
         if m.title.is_none() && !self.t.name.is_empty() {
             m.title = Some(self.t.name.clone());
         }
+        if p.standard == PdfStandard::PdfA2b && !p.attachments.is_empty() {
+            return Err(Diag::new("E-TPL", "options.pdf.standard", "PDF/A-2b files can't carry attached files; use pdf-a-3b to attach them"));
+        }
         for (i, a) in p.attachments.iter().enumerate() {
             let path = format!("options.pdf.attachments[{i}]");
             let name = self.text(&a.name, &s, &path)?;
@@ -362,6 +403,20 @@ impl<'t> Cx<'t> {
     fn run(&mut self) -> R<Doc> {
         let meta = self.meta()?;
         let (pages, bookmarks) = paginate::run(self)?;
+        fn notdef(items: &[Item]) -> Option<String> {
+            items.iter().find_map(|i| match i {
+                Item::Text { glyphs, .. } => glyphs.iter().find(|g| g.id == 0).map(|g| g.text.as_deref().unwrap_or("?").to_owned()),
+                Item::Group { items, .. } => notdef(items),
+                _ => None,
+            })
+        }
+        if let Some(t) = pages.iter().find_map(|p| notdef(&p.items)) {
+            let why = if meta.standard != PdfStandard::None { "; PDF/A doesn't allow that either" } else { "" };
+            self.warn("", format!("no font in the template has a letter in {t:?}, so it shows as an empty box{why}. Pack a font that has it"));
+        }
+        if meta.standard != PdfStandard::None && self.doc_assets.iter().any(|a| matches!(a, Asset::Pdf { .. })) {
+            self.warn("page.background.pdf", "the letterhead PDF is copied in as it is, so the file is only PDF/A if the letterhead's page also meets PDF/A");
+        }
         Ok(Doc { pages, assets: std::mem::take(&mut self.doc_assets), bookmarks, meta, warnings: std::mem::take(&mut self.warnings) })
     }
 }

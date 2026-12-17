@@ -770,7 +770,8 @@
             "spacer",
             "page_break",
             "qr",
-            "barcode"
+            "barcode",
+            "signature"
           ]
         }
       },
@@ -827,6 +828,9 @@
         },
         {
           "$ref": "#/$defs/barcode"
+        },
+        {
+          "$ref": "#/$defs/signature"
         }
       ],
       "unevaluatedProperties": false
@@ -1590,6 +1594,7 @@
       ]
     },
     "barcode": {
+      "description": "A one-dimensional barcode. Bars use the text colour; the value is printed under them unless show_text is false. EAN-13, UPC-A and ITF-14 add their check digit when the value leaves it out and refuse a wrong one. Without a width, a module is about 1 pt.",
       "properties": {
         "type": {
           "const": "barcode"
@@ -1615,6 +1620,29 @@
         "type",
         "value",
         "symbology"
+      ]
+    },
+    "signature": {
+      "description": "An empty signature field. pagefern-render --sign fills the first one (or the one named by --sign-field) with a certificate signature, showing who signed and when; any other stays empty for the reader to sign in a PDF reader. Without a width it is up to 170 pt wide; without a height, 50 pt. In PDF/A files a signed field keeps its own (empty) look, since the signer's text would need a font that isn't embedded.",
+      "properties": {
+        "type": {
+          "const": "signature"
+        },
+        "name": {
+          "$ref": "#/$defs/tpl",
+          "description": "The field's name in the PDF (default Signature). A field repeated in a loop gets _2, _3 and so on."
+        },
+        "reason": {
+          "$ref": "#/$defs/tpl",
+          "description": "Why it is signed, saved with the signature."
+        },
+        "location": {
+          "$ref": "#/$defs/tpl",
+          "description": "Where it is signed, saved with the signature."
+        }
+      },
+      "required": [
+        "type"
       ]
     }
   }

@@ -41,6 +41,11 @@ fn start_engine() -> Result<RenderService, String> {
 }
 
 /// Only web and mail links leave the app.
+/// A PDF template: a `.pft` bundle or a `template.json`.
+fn is_template(p: &std::path::Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pft")) || p.file_name().is_some_and(|n| n == "template.json")
+}
+
 fn openable_uri(uri: &str) -> bool {
     let lower = uri.trim().to_ascii_lowercase();
     lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")
@@ -166,6 +171,16 @@ pub struct PdfEditorApp {
     about: bool,
     /// The Terms of Use window (opened from About) is open.
     terms_window: bool,
+    /// The template designer, while it is open; it takes the whole window.
+    designer: Option<crate::designer::Designer>,
+}
+
+/// How the template designer starts.
+pub(crate) enum DesignerStart {
+    Blank,
+    Sample(&'static str),
+    Open,
+    OpenFolder,
 }
 
 const SC_OPEN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
@@ -243,6 +258,29 @@ impl PdfEditorApp {
             usage,
             about: false,
             terms_window: false,
+            designer: None,
+        }
+    }
+
+    /// Opens the template designer: a new template, a built-in sample, or
+    /// one picked from disk.
+    pub(crate) fn start_designer(&mut self, ctx: &egui::Context, how: DesignerStart) {
+        let svc = self.svc.as_ref().ok().cloned();
+        let made = match how {
+            DesignerStart::Blank => Ok(crate::designer::Designer::blank(svc, ctx)),
+            DesignerStart::Sample(folder) => crate::designer::Designer::from_sample(folder, svc, ctx),
+            DesignerStart::Open => match rfd::FileDialog::new().set_title("Open a template").add_filter("Pagefern template", &["pft", "json"]).pick_file() {
+                Some(p) => crate::designer::Designer::open(&p, svc, ctx),
+                None => return,
+            },
+            DesignerStart::OpenFolder => match rfd::FileDialog::new().set_title("Open a template folder (with template.json)").pick_folder() {
+                Some(p) => crate::designer::Designer::open(&p, svc, ctx),
+                None => return,
+            },
+        };
+        match made {
+            Ok(d) => self.designer = Some(d),
+            Err(e) => self.error = Some(format!("Could not open the template: {e}")),
         }
     }
 
@@ -883,9 +921,38 @@ impl eframe::App for PdfEditorApp {
             return;
         }
 
+        // The template designer takes the whole window while it is open.
+        if let Some(d) = self.designer.as_mut() {
+            // A PDF with unsaved edits behind the designer: close the
+            // designer and ask about the PDF as usual.
+            if ctx.input(|i| i.viewport().close_requested()) && !d.is_dirty() && self.viewer.as_ref().is_some_and(|v| v.edit.dirty) && !self.allow_close {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.designer = None;
+                self.confirm = Some(AfterConfirm::Quit);
+                return;
+            }
+            if let crate::designer::Action::Close = d.ui(ui) {
+                self.designer = None;
+                ctx.request_repaint();
+            }
+            return;
+        }
+
         // Files from the command line or, on macOS, from Finder. Pagefern
         // shows one document at a time, so the first one opens.
-        let asked = crate::open_requests::take();
+        let mut asked = crate::open_requests::take();
+        // A template (.pft or template.json) opens in the designer.
+        if let Some(i) = asked.iter().position(|p| is_template(p)) {
+            let p = asked.remove(i);
+            let svc = self.svc.as_ref().ok().cloned();
+            match crate::designer::Designer::open(&p, svc, &ctx) {
+                Ok(d) => {
+                    self.designer = Some(d);
+                    return;
+                }
+                Err(e) => self.error = Some(format!("Could not open the template: {e}")),
+            }
+        }
         if let Some(p) = asked.first() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             self.open(p.clone(), None);
@@ -898,6 +965,13 @@ impl eframe::App for PdfEditorApp {
             // A picture dropped on an open document is added to it; anything
             // else is opened.
             match self.viewer.as_mut() {
+                _ if is_template(&p) => {
+                    let svc = self.svc.as_ref().ok().cloned();
+                    match crate::designer::Designer::open(&p, svc, &ctx) {
+                        Ok(d) => self.designer = Some(d),
+                        Err(e) => self.error = Some(format!("Could not open the template: {e}")),
+                    }
+                }
                 Some(v) if pane::is_picture(&p) => {
                     if let Err(e) = pane::start_picture(&mut self.page_pane, v, &p) {
                         self.error = Some(e);
@@ -1031,6 +1105,7 @@ impl eframe::App for PdfEditorApp {
 impl PdfEditorApp {
     fn welcome(&mut self, ui: &mut egui::Ui) {
         let mut pick = None;
+        let mut design = false;
         ui.vertical_centered(|ui| {
             ui.add_space(ui.available_height() * 0.25);
             ui.label(RichText::new("Drop a PDF here, or press Ctrl+O").size(18.0).weak());
@@ -1045,7 +1120,15 @@ impl PdfEditorApp {
                     }
                 }
             }
+            ui.add_space(24.0);
+            if ui.link("Or design a PDF template filled from JSON data").on_hover_text("Invoices, statements, certificates: Templates > New template").clicked() {
+                design = true;
+            }
         });
+        if design {
+            let ctx = ui.ctx().clone();
+            self.start_designer(&ctx, DesignerStart::Blank);
+        }
         if let Some(p) = pick {
             self.open(p, None);
         }
