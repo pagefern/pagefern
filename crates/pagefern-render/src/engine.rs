@@ -202,7 +202,13 @@ pub fn repeat_lists(v: &serde_json::Value, times: usize) -> serde_json::Value {
     }
 }
 
+/// Today's date, from SOURCE_DATE_EPOCH or the clock. WebAssembly has no
+/// clock here (reading it panics), so there the date is 1970-01-01 and
+/// callers must set `Env::date` themselves.
 pub fn today() -> String {
+    #[cfg(target_family = "wasm")]
+    let secs = 0;
+    #[cfg(not(target_family = "wasm"))]
     let secs = std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|s| s.trim().parse::<i64>().ok()).unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0));
     date_of(secs)
 }

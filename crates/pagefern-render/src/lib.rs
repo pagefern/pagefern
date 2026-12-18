@@ -8,6 +8,10 @@ pub mod engine;
 pub mod fonts;
 pub mod import;
 pub mod loader;
+#[cfg(feature = "net")]
+pub mod net;
+#[cfg(not(feature = "net"))]
+#[path = "net_off.rs"]
 pub mod net;
 pub mod schema;
 pub mod sign;
