@@ -18,10 +18,13 @@ path = "src/main.rs"
 required-features = ["server"]
 
 [features]
-default = ["server"]
+default = ["server", "net"]
 # The command line and HTTP server; the Pagefern app uses the library
 # without it.
-server = ["dep:tiny_http"]
+server = ["dep:tiny_http", "net"]
+# Pictures by URL (--allow-net). Off for WebAssembly builds, which have no
+# sockets; without it every https:// picture is refused with a clear error.
+net = ["dep:ureq", "dep:rustls"]
 
 [dependencies]
 pe-template = { path = "../pe-template" }
@@ -39,9 +42,9 @@ ttf-parser.workspace = true
 # macOS use the system's TLS and root certificates; elsewhere rustls with
 # ring and the Mozilla roots, so a static musl build needs no OpenSSL.
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-ureq = { workspace = true, features = ["native-tls-no-default"] }
+ureq = { workspace = true, features = ["native-tls-no-default"], optional = true }
 
 [target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
-ureq = { workspace = true, features = ["rustls-no-provider", "rustls-webpki-roots"] }
-rustls.workspace = true
+ureq = { workspace = true, features = ["rustls-no-provider", "rustls-webpki-roots"], optional = true }
+rustls = { workspace = true, optional = true }
 
