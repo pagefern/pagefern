@@ -1,0 +1,39 @@
+{
+ "store": {
+  "name": "Tide & Toast Cafe",
+  "address": [
+   "7 Fort Road",
+   "Fort Kochi 682001"
+  ],
+  "phone": "0484 222 3344"
+ },
+ "bill": {
+  "number": "T-2291",
+  "time": "2026-12-18T09:15:00",
+  "cashier": "Joel"
+ },
+ "items": [
+  {
+   "name": "Filter coffee",
+   "qty": 2,
+   "price": "90.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Appam and stew",
+   "qty": 1,
+   "price": "220.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Banana fritters",
+   "qty": 1,
+   "price": "110.00",
+   "gst_pct": 5
+  }
+ ],
+ "payment": {
+  "method": "Cash",
+  "tendered": "600.00"
+ }
+}

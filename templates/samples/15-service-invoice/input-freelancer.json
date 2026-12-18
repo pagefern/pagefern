@@ -1,0 +1,56 @@
+{
+ "invoice": {
+  "number": "2026-031",
+  "date": "2026-12-18",
+  "due_date": "2026-12-28"
+ },
+ "seller": {
+  "name": "Meera Iyer",
+  "address": [
+   "12 Lake View Road",
+   "Kochi, Kerala 682018"
+  ],
+  "email": "meera@iyer.example",
+  "pan": "ABCPI1234F"
+ },
+ "client": {
+  "name": "Wavecrest Media",
+  "address": [
+   "301 Palm Court",
+   "Andheri West, Mumbai 400053"
+  ]
+ },
+ "items": [
+  {
+   "description": "Copywriting: website, 6 pages",
+   "qty": 1,
+   "unit": "item",
+   "rate": "24000.00"
+  },
+  {
+   "description": "Blog posts, 1,200 words each",
+   "qty": 4,
+   "unit": "posts",
+   "rate": "4500.00"
+  },
+  {
+   "description": "Editing calls",
+   "qty": 3,
+   "unit": "hrs",
+   "rate": "1500.00"
+  }
+ ],
+ "payment": {
+  "account_name": "Meera Iyer",
+  "bank": "Federal Bank, Kadavanthra",
+  "account": "11110100045678",
+  "ifsc": "FDRL0001111",
+  "upi_id": "meera.iyer@okfederal"
+ },
+ "terms": [
+  "Payment within 10 days, by bank transfer or UPI."
+ ],
+ "signatory": {
+  "name": "Meera Iyer"
+ }
+}

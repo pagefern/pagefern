@@ -35,6 +35,8 @@ pub struct Config {
 
 struct State {
     engines: BTreeMap<String, Arc<Engine>>,
+    /// Engines for a theme other than a template's own, made when first asked for.
+    themed: std::sync::Mutex<BTreeMap<(String, String), Arc<Engine>>>,
     cfg: Config,
     cache: Arc<Cache>,
     m: Metrics,
@@ -88,7 +90,7 @@ pub fn run(cfg: Config) -> Result<(), String> {
         eprintln!("warning: listening beyond this machine with no --token; anyone who can reach it can render");
     }
     let jobs = cfg.jobs.max(1);
-    let state = Arc::new(State { engines, cfg, cache: Arc::new(Cache::default()), m: Metrics::default() });
+    let state = Arc::new(State { engines, themed: Default::default(), cfg, cache: Arc::new(Cache::default()), m: Metrics::default() });
     let server = Arc::new(server);
     let mut handles = Vec::new();
     for _ in 0..jobs {
@@ -139,7 +141,7 @@ fn handle(st: &State, mut req: Request) {
     let resp = match (&method, parts.as_slice()) {
         (Method::Get, ["metrics"]) => Response::from_string(metrics(st)).with_header(header("Content-Type", "text/plain; version=0.0.4")),
         (Method::Get, ["v1", "templates"]) => {
-            let list: Vec<J> = st.engines.values().map(|e| json!({ "name": e.bundle.name, "description": e.template.description, "samples": e.template.samples.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>() })).collect();
+            let list: Vec<J> = st.engines.values().map(|e| json!({ "name": e.bundle.name, "description": e.template.description, "samples": e.template.samples.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(), "themes": e.template.themes.iter().map(|t| json!({ "name": t.key, "label": t.label })).collect::<Vec<_>>(), "theme": e.template.theme })).collect();
             json_response(200, &json!(list))
         }
         (Method::Get, ["v1", "templates", name, "schema"]) => match st.engines.get(*name) {
@@ -157,7 +159,16 @@ fn handle(st: &State, mut req: Request) {
             };
             let (engine, input) = match rest {
                 [name] => match st.engines.get(*name) {
-                    Some(e) => (e.clone(), body),
+                    Some(e) => match query.get("theme").filter(|t| e.template.theme.as_deref() != Some(t.as_str())) {
+                        None => (e.clone(), body),
+                        Some(t) => match themed(st, name, e, t) {
+                            Ok(e) => (e, body),
+                            Err(r) => {
+                                let _ = req.respond(r);
+                                return;
+                            }
+                        },
+                    },
                     None => {
                         let _ = req.respond(error(404, "no template by that name"));
                         return;
@@ -214,6 +225,29 @@ fn read_body(req: &mut Request) -> Result<J, Response<std::io::Cursor<Vec<u8>>>>
 
 /// A request that carries its own template: {"template": {...}, "data": {...}}.
 type Reply = Response<std::io::Cursor<Vec<u8>>>;
+
+/// The template in another of its themes (`?theme=`).
+fn themed(st: &State, name: &str, e: &Engine, theme: &str) -> Result<Arc<Engine>, Reply> {
+    if !e.template.themes.iter().any(|t| t.key == theme) {
+        let names: Vec<&str> = e.template.themes.iter().map(|t| t.key.as_str()).collect();
+        return Err(error(400, &format!("'{theme}' is not one of this template's themes ({})", if names.is_empty() { "it has none".to_owned() } else { names.join(", ") })));
+    }
+    let key = (name.to_owned(), theme.to_owned());
+    if let Some(x) = st.themed.lock().unwrap_or_else(|p| p.into_inner()).get(&key) {
+        return Ok(x.clone());
+    }
+    let mut env = st.cfg.env.clone();
+    env.theme = Some(theme.to_owned());
+    let b = Bundle { name: e.bundle.name.clone(), template: e.bundle.template.clone(), files: e.bundle.files.clone() };
+    match Engine::new(b, st.cfg.system.as_ref(), &env) {
+        Ok(x) => {
+            let x = Arc::new(x);
+            st.themed.lock().unwrap_or_else(|p| p.into_inner()).insert(key, x.clone());
+            Ok(x)
+        }
+        Err(diags) => Err(json_response(422, &json!({ "errors": diags_json(diags.iter().filter(|d| is_error(d))) }))),
+    }
+}
 
 fn uploaded(st: &State, body: J) -> Result<(Arc<Engine>, J), Reply> {
     let J::Object(mut m) = body else {

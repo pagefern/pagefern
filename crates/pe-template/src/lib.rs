@@ -7,6 +7,7 @@ pub mod expr;
 pub mod format;
 pub mod model;
 pub mod schema;
+pub mod theme;
 pub mod value;
 
 pub use eval::{Data, EvalError, PageVals, Scope, Settings};

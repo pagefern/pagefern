@@ -21,6 +21,8 @@ The format is described in `templates/schema/template.schema.json`, and
     pagefern-render render invoice.pft --data - -o - < input.json > invoice.pdf
     pagefern-render render invoice.pft --sample input.json -o preview.pdf
     pagefern-render render invoice.pft --data input.json --pdf-a 3b -o archive.pdf
+    pagefern-render render invoice.pft --data input.json --theme navy -o invoice.pdf
+    pagefern-render themes invoice.pft
     pagefern-render batch invoice.pft --data invoices.jsonl --out-dir out/ --name '{{ invoice.number }}.pdf' --merge all.pdf
     pagefern-render validate invoice.pft --data input.json --format json
     pagefern-render schema invoice.pft
@@ -34,6 +36,13 @@ The format is described in `templates/schema/template.schema.json`, and
 Exit codes: 0 done, 1 warnings with `--strict`, 2 errors. `validate` and the
 server name each problem with a code (E-DATA, E-EXPR, W-OVERFLOW...) and the
 place in the template or data it came from.
+
+## Themes
+
+A template can come in several looks for the same data (see "Ready-to-use
+invoices and themes" in templates/README.md). `themes TEMPLATE` lists them,
+with the one used by default marked `*`; `--theme NAME` picks one for a
+render or batch. `test` renders every sample in every theme.
 
 ## PDF/A
 
@@ -116,7 +125,7 @@ It listens on 127.0.0.1:8080 unless you pass `--listen`; set a token with
 | `GET /healthz` | always open, for load balancers |
 | `GET /metrics` | Prometheus counters |
 
-Add `?date=YYYY-MM-DD` or `?strict=1` to a render. A PDF answer carries
+Add `?date=YYYY-MM-DD`, `?strict=1` or `?theme=NAME` to a render. `GET /v1/templates` lists each template's themes. A PDF answer carries
 `X-Pagefern-Pages` and `X-Pagefern-Warnings` headers; a bad input gets 422 with
 the problems as JSON. Templates can only come from the server's folder unless
 you start it with `--allow-template-upload`.

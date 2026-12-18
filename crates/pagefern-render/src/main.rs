@@ -31,6 +31,7 @@ Usage:
   pagefern-render batch TEMPLATE --data invoices.jsonl --out-dir out/ [--name '{{ invoice.number }}.pdf'] [--jobs 8] [--merge all.pdf]
   pagefern-render validate TEMPLATE [--data input.json] [--format json]
   pagefern-render schema TEMPLATE
+  pagefern-render themes TEMPLATE
   pagefern-render sample TEMPLATE [-o input.json]
   pagefern-render test TEMPLATE... [--out-dir pdfs/]
   pagefern-render bench TEMPLATE... [--data input.json] [--runs 20] [--scale 10] [--jobs 8] [--format json]
@@ -44,6 +45,7 @@ TEMPLATE is a .pft bundle, a folder with template.json, or a template.json.
 
 Render options:
   --sample NAME          use a sample input packed with the template
+  --theme NAME           use one of the template's themes (see the themes command)
   --date YYYY-MM-DD      the render date (default: SOURCE_DATE_EPOCH, else today)
   --strict               warnings stop the render
   --assets-dir DIR       pictures may also come from this folder (repeatable)
@@ -154,7 +156,7 @@ impl Args {
 }
 
 const RENDER_OPTS: &[&str] = &[
-    "date", "strict", "assets-dir", "allow-net", "system-fonts", "max-pages", "max-steps", "pdf-a", "sign", "sign-password-env", "sign-password-file", "sign-field", "sign-reason",
+    "date", "theme", "strict", "assets-dir", "allow-net", "system-fonts", "max-pages", "max-steps", "pdf-a", "sign", "sign-password-env", "sign-password-file", "sign-field", "sign-reason",
     "sign-location",
 ];
 
@@ -164,6 +166,7 @@ fn env_of(a: &Args) -> Result<Env, String> {
         env.date = parse_date(d).ok_or("--date should be YYYY-MM-DD")?;
     }
     env.strict = a.flag("strict");
+    env.theme = a.get("theme").map(str::to_owned);
     env.max_pages = a.num("max-pages", 1000)?;
     env.max_steps = a.num("max-steps", 50_000_000)? as u64;
     if let Some(v) = a.get("pdf-a") {
@@ -249,6 +252,7 @@ fn main() -> ExitCode {
         "batch" => cmd_batch(&args),
         "validate" => cmd_validate(&args),
         "schema" => cmd_schema(&args),
+        "themes" => cmd_themes(&args),
         "sample" => cmd_sample(&args),
         "test" => cmd_test(&args),
         "bench" => cmd_bench(&args),
@@ -551,6 +555,24 @@ fn cmd_schema(a: &Args) -> Result<(), Fail> {
     Ok(())
 }
 
+/// The template's themes, its own choice marked.
+fn cmd_themes(a: &Args) -> Result<(), Fail> {
+    a.check(&[])?;
+    let e = load(a, &Env::default(), None)?;
+    if e.template.themes.is_empty() {
+        println!("{} has no themes", e.bundle.name);
+        return Ok(());
+    }
+    let w = e.template.themes.iter().map(|t| t.key.chars().count()).max().unwrap_or(0);
+    let used = e.template.theme.clone().unwrap_or_else(|| e.template.themes[0].key.clone());
+    for t in &e.template.themes {
+        let mark = if used == t.key { "*" } else { " " };
+        let about = if t.description.is_empty() { t.label.clone() } else { format!("{}: {}", t.label, t.description) };
+        println!("{mark} {:w$}  {about}", t.key);
+    }
+    Ok(())
+}
+
 fn cmd_sample(a: &Args) -> Result<(), Fail> {
     a.check(&["out"])?;
     let e = load(a, &Env::default(), None)?;
@@ -659,6 +681,43 @@ fn cmd_test(a: &Args) -> Result<(), Fail> {
                 }
             } else {
                 fail(format!("{label}:\n       {}", problems.join("\n       ")));
+            }
+        }
+        // Every other theme: each sample renders, the same bytes twice.
+        if env.theme.is_some() {
+            continue;
+        }
+        let used = e.template.theme.clone().or_else(|| e.template.themes.first().map(|t| t.key.clone()));
+        for th in e.template.themes.iter().filter(|t| used.as_ref() != Some(&t.key)) {
+            let mut tenv = env.clone();
+            tenv.theme = Some(th.key.clone());
+            let b = Bundle { name: e.bundle.name.clone(), template: e.bundle.template.clone(), files: e.bundle.files.clone() };
+            let te = match Engine::new(b, system.as_ref(), &tenv) {
+                Ok(x) => x,
+                Err(d) => {
+                    fail(format!("{} theme {}: {}", e.bundle.name, th.key, d.iter().map(diag_line).collect::<Vec<_>>().join("; ")));
+                    continue;
+                }
+            };
+            for (_, file) in &te.template.samples {
+                let label = format!("{}/{file} theme {}", e.bundle.name, th.key);
+                let r = te.read_json(file).map_err(|m| vec![Diag::new("E-DATA", "", m)]).and_then(|input| {
+                    let a = te.render(&input, &tenv, &policy, &cache)?;
+                    let b = te.render(&input, &tenv, &policy, &cache)?;
+                    Ok((a, b))
+                });
+                match r {
+                    Err(d) => fail(format!("{label}: {}", d.iter().map(diag_line).collect::<Vec<_>>().join("; "))),
+                    Ok((a, b)) if a.pdf != b.pdf => fail(format!("{label}: two renders gave different bytes")),
+                    Ok((a, _)) => {
+                        if let Some(d) = &out_dir {
+                            let n = format!("{}--{}--{}.pdf", e.bundle.name, file.trim_end_matches(".json").replace('/', "_"), th.key);
+                            std::fs::write(d.join(n), &a.pdf).map_err(|e| format!("{}: {e}", d.display()))?;
+                        }
+                        passed += 1;
+                        println!("ok   {label}: {} page{}, {} warning{}", a.pages, if a.pages == 1 { "" } else { "s" }, a.warnings.len(), if a.warnings.len() == 1 { "" } else { "s" });
+                    }
+                }
             }
         }
     }

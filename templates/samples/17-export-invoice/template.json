@@ -1,0 +1,1314 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Export invoice",
+  "description": "A commercial invoice for goods shipped abroad: exporter IEC and GSTIN, consignee and notify party, ports, vessel, Incoterms, HS codes, packages and weights, freight and insurance, value in words in the invoice currency, the LUT line for zero-rated supply, bank and SWIFT details, and the usual declaration.",
+  "locale": "en-US",
+  "currency": "USD",
+  "options": {
+    "rounding": "half_up",
+    "missing": "error",
+    "pdf": {
+      "title": "Commercial invoice {{ invoice.number }}",
+      "author": "{{ exporter.name }}"
+    }
+  },
+  "styles": {
+    "base": {
+      "font": "Sans",
+      "size": 8.5,
+      "color": "@ink",
+      "line_height": 1.35
+    },
+    "small": {
+      "size": 7,
+      "color": "@muted"
+    },
+    "label": {
+      "size": 6.5,
+      "color": "@faint",
+      "transform": "upper",
+      "letter_spacing": 0.3
+    },
+    "strong": {
+      "weight": "bold"
+    },
+    "title": {
+      "size": 18,
+      "weight": "bold",
+      "color": "@accent"
+    },
+    "seller": {
+      "size": 12,
+      "weight": "bold"
+    },
+    "th": {
+      "size": 7,
+      "weight": "bold",
+      "color": "@head_ink"
+    },
+    "num": {
+      "align": "right",
+      "tabular_numbers": true
+    },
+    "carry": {
+      "italic": true,
+      "color": "@muted"
+    },
+    "grand": {
+      "size": 11,
+      "weight": "bold",
+      "color": "@highlight"
+    }
+  },
+  "colors": {
+    "ink": "#1f2328",
+    "muted": "#57606a",
+    "faint": "#6b7280",
+    "accent": "#0e7490",
+    "highlight": "#0e7490",
+    "head_bg": "#0e7490",
+    "head_ink": "#ffffff",
+    "line": "#d0d7de",
+    "stripe": "#f6f8fa",
+    "soft": "#eaeef2",
+    "soft_ink": "#1f2328",
+    "band_bg": "#0e7490",
+    "band_ink": "#ffffff",
+    "band_muted": "#d4ecf1",
+    "good": "#1a7f37",
+    "bad": "#cf222e"
+  },
+  "themes": {
+    "classic": {
+      "label": "Classic teal",
+      "description": "Teal accents, a filled table header, sans-serif throughout.",
+      "vars": {
+        "banded": "false"
+      }
+    },
+    "ink": {
+      "label": "Ink",
+      "description": "Black and grey for plain printing, serif headings, a ruled table header.",
+      "colors": {
+        "accent": "#111827",
+        "highlight": "#111827",
+        "head_bg": "none",
+        "head_ink": "#111827",
+        "line": "#9ca3af",
+        "stripe": "none",
+        "soft": "#f3f4f6",
+        "band_bg": "#111827",
+        "band_muted": "#d1d5db"
+      },
+      "styles": {
+        "title": {
+          "font": "Serif",
+          "transform": "upper",
+          "letter_spacing": 1.5
+        },
+        "seller": {
+          "font": "Serif"
+        },
+        "grand": {
+          "font": "Serif"
+        },
+        "th": {
+          "transform": "upper",
+          "letter_spacing": 0.4
+        }
+      },
+      "vars": {
+        "banded": "false"
+      }
+    },
+    "navy": {
+      "label": "Navy and gold",
+      "description": "A navy banner across the top, gold totals, serif headings.",
+      "colors": {
+        "accent": "#1e3a5f",
+        "highlight": "#8a6d1d",
+        "head_bg": "#1e3a5f",
+        "line": "#c8d1dc",
+        "stripe": "#f4f6f9",
+        "soft": "#e7ecf2",
+        "band_bg": "#1e3a5f",
+        "band_ink": "#ffffff",
+        "band_muted": "#c9d3e0"
+      },
+      "styles": {
+        "title": {
+          "font": "Serif"
+        },
+        "seller": {
+          "font": "Serif"
+        },
+        "grand": {
+          "font": "Serif"
+        }
+      },
+      "vars": {
+        "banded": "true"
+      }
+    },
+    "forest": {
+      "label": "Forest",
+      "description": "Deep green, a soft table header and light row stripes.",
+      "colors": {
+        "accent": "#2f6b3a",
+        "highlight": "#2f6b3a",
+        "head_bg": "#e1eee3",
+        "head_ink": "#1f4a28",
+        "line": "#cddfd0",
+        "stripe": "#f4f9f5",
+        "soft": "#e9f2eb",
+        "soft_ink": "#1f4a28"
+      },
+      "styles": {
+        "label": {
+          "letter_spacing": 0.6
+        }
+      },
+      "vars": {
+        "banded": "false"
+      }
+    },
+    "sunset": {
+      "label": "Sunset",
+      "description": "Warm coral on a light peach banner, with roomier margins.",
+      "colors": {
+        "accent": "#c2410c",
+        "highlight": "#c2410c",
+        "head_bg": "#c2410c",
+        "line": "#efd3c6",
+        "stripe": "#fff8f4",
+        "soft": "#fdebe2",
+        "soft_ink": "#7c2d12",
+        "band_bg": "#fff1ea",
+        "band_ink": "#7c2d12",
+        "band_muted": "#9a3412"
+      },
+      "vars": {
+        "banded": "true"
+      },
+      "margin": [
+        36,
+        36,
+        36,
+        36
+      ]
+    }
+  },
+  "data": {
+    "samples": {
+      "sea_freight": "input.json",
+      "air_freight": "input-air.json"
+    },
+    "schema": {
+      "type": "object",
+      "required": [
+        "invoice",
+        "exporter",
+        "consignee",
+        "shipment",
+        "items",
+        "packages"
+      ],
+      "properties": {
+        "invoice": {
+          "type": "object",
+          "required": [
+            "number",
+            "date"
+          ],
+          "properties": {
+            "number": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "buyer_order": {
+              "type": "string"
+            },
+            "buyer_order_date": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        },
+        "exporter": {
+          "type": "object",
+          "required": [
+            "name",
+            "address",
+            "iec"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "address": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "iec": {
+              "type": "string"
+            },
+            "gstin": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "logo": {
+              "type": "string"
+            }
+          }
+        },
+        "consignee": {
+          "type": "object",
+          "required": [
+            "name",
+            "address",
+            "country"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "address": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "country": {
+              "type": "string"
+            }
+          }
+        },
+        "notify": {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "address": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "shipment": {
+          "type": "object",
+          "required": [
+            "incoterms",
+            "port_loading",
+            "port_discharge",
+            "origin_country",
+            "destination_country"
+          ],
+          "properties": {
+            "incoterms": {
+              "type": "string"
+            },
+            "port_loading": {
+              "type": "string"
+            },
+            "port_discharge": {
+              "type": "string"
+            },
+            "final_destination": {
+              "type": "string"
+            },
+            "carrier": {
+              "type": "string"
+            },
+            "origin_country": {
+              "type": "string"
+            },
+            "destination_country": {
+              "type": "string"
+            },
+            "payment_terms": {
+              "type": "string"
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "description",
+              "hs_code",
+              "qty",
+              "unit",
+              "rate"
+            ],
+            "properties": {
+              "marks": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "hs_code": {
+                "type": "string"
+              },
+              "qty": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "unit": {
+                "type": "string"
+              },
+              "rate": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$"
+              }
+            }
+          }
+        },
+        "packages": {
+          "type": "object",
+          "required": [
+            "count",
+            "kind",
+            "net_kg",
+            "gross_kg"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "net_kg": {
+              "type": "number"
+            },
+            "gross_kg": {
+              "type": "number"
+            },
+            "dimensions": {
+              "type": "string"
+            }
+          }
+        },
+        "charges": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "freight": {
+              "type": "string",
+              "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$"
+            },
+            "insurance": {
+              "type": "string",
+              "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$"
+            }
+          }
+        },
+        "lut_arn": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "vars": {
+    "banded": "false",
+    "cur": "invoice.currency ?? 'USD'",
+    "goods": "sum(items, @.amount)",
+    "freight": "number(charges.freight ?? '0')",
+    "insurance": "number(charges.insurance ?? '0')",
+    "total": "$goods + $freight + $insurance"
+  },
+  "derive": {
+    "items[]": {
+      "amount": "round(@.qty * @.rate, 2)"
+    }
+  },
+  "page": {
+    "size": "A4",
+    "margin": [
+      28,
+      28,
+      30,
+      28
+    ],
+    "headers": [
+      {
+        "on": "rest",
+        "height": 24,
+        "gap": 8,
+        "blocks": [
+          {
+            "type": "row",
+            "border": {
+              "width": 0.6,
+              "color": "@accent",
+              "sides": "b"
+            },
+            "padding": [
+              0,
+              0,
+              4,
+              0
+            ],
+            "columns": [
+              {
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "{{ exporter.name }} · Commercial invoice {{ invoice.number }}",
+                    "style": "small"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "footers": [
+      {
+        "on": "all",
+        "height": 18,
+        "gap": 6,
+        "blocks": [
+          {
+            "type": "row",
+            "border": {
+              "width": 0.4,
+              "color": "@line",
+              "sides": "t"
+            },
+            "padding": [
+              4,
+              0,
+              0,
+              0
+            ],
+            "columns": [
+              {
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "IEC {{ exporter.iec }}{{ exporter.gstin != null ? ' · GSTIN ' + exporter.gstin : '' }}",
+                    "style": "small"
+                  }
+                ]
+              },
+              {
+                "width": 90,
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "Page {{ $page }} of {{ $pages }}",
+                    "style": [
+                      "small",
+                      {
+                        "align": "right"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "body": [
+    {
+      "id": "head",
+      "type": "row",
+      "label": "Seller and title",
+      "when": "!$banded",
+      "gap": 12,
+      "columns": [
+        {
+          "width": 44,
+          "when": "exporter.logo != null",
+          "blocks": [
+            {
+              "type": "image",
+              "src": "{{ exporter.logo }}",
+              "width": 44,
+              "height": 44,
+              "missing": "hide",
+              "alt": "{{ exporter.name }}"
+            }
+          ]
+        },
+        {
+          "width": "1fr",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "{{ exporter.name }}",
+              "style": "seller"
+            },
+            {
+              "type": "paragraph",
+              "text": "{{ exporter.address | join(', ') }}",
+              "style": "small"
+            },
+            {
+              "type": "text",
+              "text": "IEC {{ exporter.iec }}{{ exporter.gstin != null ? ' · GSTIN ' + exporter.gstin : '' }}",
+              "style": "small"
+            }
+          ]
+        },
+        {
+          "width": 210,
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Commercial invoice",
+              "style": [
+                "title",
+                {
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.number }}",
+              "style": [
+                "small",
+                {
+                  "align": "right",
+                  "weight": "bold"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "head_banner",
+      "type": "row",
+      "label": "Seller and title (banner)",
+      "when": "$banded",
+      "gap": 12,
+      "columns": [
+        {
+          "width": 44,
+          "when": "exporter.logo != null",
+          "blocks": [
+            {
+              "type": "image",
+              "src": "{{ exporter.logo }}",
+              "width": 44,
+              "height": 44,
+              "missing": "hide",
+              "alt": "{{ exporter.name }}"
+            }
+          ]
+        },
+        {
+          "width": "1fr",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "{{ exporter.name }}",
+              "style": [
+                "seller",
+                {
+                  "color": "@band_ink"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "{{ exporter.address | join(', ') }}",
+              "style": [
+                "small",
+                {
+                  "color": "@band_muted"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "IEC {{ exporter.iec }}{{ exporter.gstin != null ? ' · GSTIN ' + exporter.gstin : '' }}",
+              "style": [
+                "small",
+                {
+                  "color": "@band_muted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "width": 210,
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Commercial invoice",
+              "style": [
+                "title",
+                {
+                  "color": "@band_ink",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.number }}",
+              "style": [
+                "small",
+                {
+                  "color": "@band_muted",
+                  "align": "right",
+                  "weight": "bold"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "background": "@band_bg",
+      "padding": [
+        12,
+        14
+      ],
+      "border": {
+        "width": 0,
+        "radius": 4
+      }
+    },
+    {
+      "type": "row",
+      "label": "Details",
+      "margin": [
+        10,
+        0,
+        0,
+        0
+      ],
+      "border": {
+        "width": 0.6,
+        "color": "@line",
+        "sides": "tb"
+      },
+      "padding": [
+        6,
+        0
+      ],
+      "gap": 10,
+      "columns": [
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Invoice no.",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.number }}",
+              "style": "strong"
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Date",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.date | date('d MMM yyyy') }}"
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Buyer's order",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.buyer_order }}{{ invoice.buyer_order_date != null ? ', ' + (invoice.buyer_order_date | date('d MMM yyyy')) : '' }}"
+            }
+          ],
+          "when": "invoice.buyer_order != null"
+        },
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Incoterms",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ shipment.incoterms }}",
+              "style": "strong"
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Currency",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ $cur }}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "label": "Consignee and notify party",
+      "gap": 14,
+      "margin": [
+        8,
+        0,
+        8,
+        0
+      ],
+      "columns": [
+        {
+          "width": "1fr",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Consignee",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ consignee.name }}",
+              "style": "strong"
+            },
+            {
+              "type": "paragraph",
+              "text": "{{ consignee.address | join('\n') }}"
+            },
+            {
+              "type": "text",
+              "text": "{{ consignee.country }}"
+            }
+          ]
+        },
+        {
+          "width": "1fr",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Notify party",
+              "style": "label"
+            },
+            {
+              "type": "if",
+              "test": "notify != null",
+              "then": [
+                {
+                  "type": "text",
+                  "text": "{{ notify.name }}",
+                  "style": "strong"
+                },
+                {
+                  "type": "paragraph",
+                  "text": "{{ notify.address | join('\n') }}",
+                  "when": "notify.address != null"
+                }
+              ],
+              "else": [
+                {
+                  "type": "text",
+                  "text": "Same as consignee",
+                  "style": {
+                    "italic": true,
+                    "color": "@faint"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "grid",
+      "label": "Shipment",
+      "columns": 4,
+      "gap": 0,
+      "margin": [
+        0,
+        0,
+        10,
+        0
+      ],
+      "blocks": [
+        {
+          "type": "group",
+          "border": {
+            "width": 0.6,
+            "color": "@line"
+          },
+          "padding": [
+            5,
+            6
+          ],
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Country of origin",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ shipment.origin_country }}"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "border": {
+            "width": 0.6,
+            "color": "@line"
+          },
+          "padding": [
+            5,
+            6
+          ],
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Final destination",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ shipment.final_destination ?? shipment.destination_country }}"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "border": {
+            "width": 0.6,
+            "color": "@line"
+          },
+          "padding": [
+            5,
+            6
+          ],
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Port of loading",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ shipment.port_loading }}"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "border": {
+            "width": 0.6,
+            "color": "@line"
+          },
+          "padding": [
+            5,
+            6
+          ],
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Port of discharge",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ shipment.port_discharge }}"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "border": {
+            "width": 0.6,
+            "color": "@line"
+          },
+          "padding": [
+            5,
+            6
+          ],
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Vessel or flight",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ shipment.carrier ?? '—' }}"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "border": {
+            "width": 0.6,
+            "color": "@line"
+          },
+          "padding": [
+            5,
+            6
+          ],
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Packages",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ packages.count }} {{ packages.kind }}"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "border": {
+            "width": 0.6,
+            "color": "@line"
+          },
+          "padding": [
+            5,
+            6
+          ],
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Net / gross weight",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ packages.net_kg | number(1) }} / {{ packages.gross_kg | number(1) }} kg"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "border": {
+            "width": 0.6,
+            "color": "@line"
+          },
+          "padding": [
+            5,
+            6
+          ],
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Payment terms",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ shipment.payment_terms ?? '—' }}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": "items",
+      "label": "Line items",
+      "each": "items",
+      "as": "i",
+      "header": {
+        "repeat": true,
+        "style": "th",
+        "background": "@head_bg"
+      },
+      "rows": {
+        "padding": [
+          3,
+          3
+        ],
+        "stripe": "@stripe",
+        "orphans": 2,
+        "widows": 2
+      },
+      "grid": "rows",
+      "grid_line": {
+        "width": 0.3,
+        "color": "@line"
+      },
+      "columns": [
+        {
+          "header": "Marks and nos.",
+          "cell": "{{ i.marks ?? '' }}",
+          "width": 82
+        },
+        {
+          "header": "Description of goods",
+          "width": "1fr",
+          "cell": "{{ i.description }}"
+        },
+        {
+          "header": "HS code",
+          "cell": "{{ i.hs_code }}",
+          "width": 52
+        },
+        {
+          "header": "Quantity",
+          "cell": "{{ i.qty | number }} {{ i.unit }}",
+          "width": 62,
+          "align": "right",
+          "style": "num"
+        },
+        {
+          "header": "Rate",
+          "cell": "{{ i.rate | number(2) }}",
+          "width": 52,
+          "align": "right",
+          "style": "num"
+        },
+        {
+          "header": "Amount",
+          "cell": "{{ i.amount | number(2) }}",
+          "width": 70,
+          "align": "right",
+          "style": [
+            "num",
+            "strong"
+          ]
+        }
+      ],
+      "footer": {
+        "rows": [
+          [
+            "",
+            "Total value of goods",
+            "",
+            "",
+            "",
+            "{{ $goods | number(2) }}"
+          ]
+        ],
+        "style": "strong",
+        "keep_with_rows": 2
+      }
+    },
+    {
+      "type": "group",
+      "id": "totals",
+      "label": "Totals, bank and declaration",
+      "keep_together": true,
+      "margin": [
+        12,
+        0,
+        0,
+        0
+      ],
+      "blocks": [
+        {
+          "type": "row",
+          "gap": 14,
+          "columns": [
+            {
+              "width": "1fr",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Amount in words",
+                  "style": "label"
+                },
+                {
+                  "type": "paragraph",
+                  "text": "{{ $total | words($cur) }}",
+                  "style": {
+                    "italic": true
+                  },
+                  "margin": [
+                    0,
+                    0,
+                    8,
+                    0
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "Bank details",
+                  "style": "label"
+                },
+                {
+                  "type": "text",
+                  "text": "{{ bank.name }}"
+                },
+                {
+                  "type": "text",
+                  "text": "A/c {{ bank.account }} · SWIFT {{ bank.swift }}"
+                },
+                {
+                  "type": "text",
+                  "text": "AD code {{ bank.ad_code }}",
+                  "when": "bank.ad_code != null"
+                }
+              ]
+            },
+            {
+              "width": 200,
+              "blocks": [
+                {
+                  "type": "summary",
+                  "label_width": "1fr",
+                  "value_width": 90,
+                  "lines": [
+                    {
+                      "label": "Value of goods",
+                      "value": "{{ $goods | currency($cur) }}"
+                    },
+                    {
+                      "label": "Freight",
+                      "value": "{{ $freight | currency($cur) }}",
+                      "when": "$freight > 0"
+                    },
+                    {
+                      "label": "Insurance",
+                      "value": "{{ $insurance | currency($cur) }}",
+                      "when": "$insurance > 0"
+                    },
+                    {
+                      "label": "Total {{ shipment.incoterms }}",
+                      "value": "{{ $total | currency($cur) }}",
+                      "style": "grand",
+                      "rule_above": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Supply meant for export under LUT without payment of IGST (ARN {{ lut_arn }}).",
+          "style": [
+            "small",
+            {
+              "weight": "bold"
+            }
+          ],
+          "when": "lut_arn != null",
+          "margin": [
+            8,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "rule",
+          "line": {
+            "width": 0.4,
+            "color": "@line"
+          },
+          "margin": [
+            8,
+            0
+          ]
+        },
+        {
+          "type": "row",
+          "gap": 14,
+          "columns": [
+            {
+              "width": "1fr",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Declaration",
+                  "style": "label"
+                },
+                {
+                  "type": "paragraph",
+                  "text": "We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.",
+                  "style": "small"
+                }
+              ]
+            },
+            {
+              "width": 170,
+              "valign": "bottom",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "For {{ exporter.name }}",
+                  "style": [
+                    "small",
+                    {
+                      "align": "right"
+                    }
+                  ]
+                },
+                {
+                  "type": "image",
+                  "src": "{{ signatory.signature }}",
+                  "when": "signatory.signature != null",
+                  "height": 34,
+                  "fit": "contain",
+                  "position": "right",
+                  "missing": "hide"
+                },
+                {
+                  "type": "text",
+                  "text": "{{ signatory.name }}, authorised signatory",
+                  "style": [
+                    "small",
+                    {
+                      "align": "right"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

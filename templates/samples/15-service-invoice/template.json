@@ -1,0 +1,1159 @@
+{
+  "$schema": "../../schema/template.schema.json",
+  "format": "pagefern-template/1",
+  "name": "Service invoice",
+  "description": "For freelancers, consultants and agencies: hours or fixed fees, SAC codes, GST as CGST and SGST or IGST when the seller has a GSTIN (left out when not), TDS the client deducts, amount payable in words, bank details and a UPI QR code.",
+  "locale": "en-IN",
+  "timezone": "Asia/Kolkata",
+  "currency": "INR",
+  "options": {
+    "rounding": "half_up",
+    "missing": "error",
+    "pdf": {
+      "title": "Invoice {{ invoice.number }}",
+      "author": "{{ seller.name }}",
+      "subject": "Invoice for {{ client.name }}"
+    }
+  },
+  "styles": {
+    "base": {
+      "font": "Sans",
+      "size": 8.5,
+      "color": "@ink",
+      "line_height": 1.35
+    },
+    "small": {
+      "size": 7,
+      "color": "@muted"
+    },
+    "label": {
+      "size": 6.5,
+      "color": "@faint",
+      "transform": "upper",
+      "letter_spacing": 0.3
+    },
+    "strong": {
+      "weight": "bold"
+    },
+    "title": {
+      "size": 18,
+      "weight": "bold",
+      "color": "@accent"
+    },
+    "seller": {
+      "size": 12,
+      "weight": "bold"
+    },
+    "th": {
+      "size": 7,
+      "weight": "bold",
+      "color": "@head_ink"
+    },
+    "num": {
+      "align": "right",
+      "tabular_numbers": true
+    },
+    "carry": {
+      "italic": true,
+      "color": "@muted"
+    },
+    "grand": {
+      "size": 11,
+      "weight": "bold",
+      "color": "@highlight"
+    }
+  },
+  "colors": {
+    "ink": "#1f2328",
+    "muted": "#57606a",
+    "faint": "#6b7280",
+    "accent": "#0e7490",
+    "highlight": "#0e7490",
+    "head_bg": "#0e7490",
+    "head_ink": "#ffffff",
+    "line": "#d0d7de",
+    "stripe": "#f6f8fa",
+    "soft": "#eaeef2",
+    "soft_ink": "#1f2328",
+    "band_bg": "#0e7490",
+    "band_ink": "#ffffff",
+    "band_muted": "#d4ecf1",
+    "good": "#1a7f37",
+    "bad": "#cf222e"
+  },
+  "themes": {
+    "classic": {
+      "label": "Classic teal",
+      "description": "Teal accents, a filled table header, sans-serif throughout.",
+      "vars": {
+        "banded": "false"
+      }
+    },
+    "ink": {
+      "label": "Ink",
+      "description": "Black and grey for plain printing, serif headings, a ruled table header.",
+      "colors": {
+        "accent": "#111827",
+        "highlight": "#111827",
+        "head_bg": "none",
+        "head_ink": "#111827",
+        "line": "#9ca3af",
+        "stripe": "none",
+        "soft": "#f3f4f6",
+        "band_bg": "#111827",
+        "band_muted": "#d1d5db"
+      },
+      "styles": {
+        "title": {
+          "font": "Serif",
+          "transform": "upper",
+          "letter_spacing": 1.5
+        },
+        "seller": {
+          "font": "Serif"
+        },
+        "grand": {
+          "font": "Serif"
+        },
+        "th": {
+          "transform": "upper",
+          "letter_spacing": 0.4
+        }
+      },
+      "vars": {
+        "banded": "false"
+      }
+    },
+    "navy": {
+      "label": "Navy and gold",
+      "description": "A navy banner across the top, gold totals, serif headings.",
+      "colors": {
+        "accent": "#1e3a5f",
+        "highlight": "#8a6d1d",
+        "head_bg": "#1e3a5f",
+        "line": "#c8d1dc",
+        "stripe": "#f4f6f9",
+        "soft": "#e7ecf2",
+        "band_bg": "#1e3a5f",
+        "band_ink": "#ffffff",
+        "band_muted": "#c9d3e0"
+      },
+      "styles": {
+        "title": {
+          "font": "Serif"
+        },
+        "seller": {
+          "font": "Serif"
+        },
+        "grand": {
+          "font": "Serif"
+        }
+      },
+      "vars": {
+        "banded": "true"
+      }
+    },
+    "forest": {
+      "label": "Forest",
+      "description": "Deep green, a soft table header and light row stripes.",
+      "colors": {
+        "accent": "#2f6b3a",
+        "highlight": "#2f6b3a",
+        "head_bg": "#e1eee3",
+        "head_ink": "#1f4a28",
+        "line": "#cddfd0",
+        "stripe": "#f4f9f5",
+        "soft": "#e9f2eb",
+        "soft_ink": "#1f4a28"
+      },
+      "styles": {
+        "label": {
+          "letter_spacing": 0.6
+        }
+      },
+      "vars": {
+        "banded": "false"
+      }
+    },
+    "sunset": {
+      "label": "Sunset",
+      "description": "Warm coral on a light peach banner, with roomier margins.",
+      "colors": {
+        "accent": "#c2410c",
+        "highlight": "#c2410c",
+        "head_bg": "#c2410c",
+        "line": "#efd3c6",
+        "stripe": "#fff8f4",
+        "soft": "#fdebe2",
+        "soft_ink": "#7c2d12",
+        "band_bg": "#fff1ea",
+        "band_ink": "#7c2d12",
+        "band_muted": "#9a3412"
+      },
+      "vars": {
+        "banded": "true"
+      },
+      "margin": [
+        36,
+        36,
+        36,
+        36
+      ]
+    }
+  },
+  "data": {
+    "samples": {
+      "agency_gst": "input.json",
+      "freelancer": "input-freelancer.json"
+    },
+    "schema": {
+      "type": "object",
+      "required": [
+        "invoice",
+        "seller",
+        "client",
+        "items"
+      ],
+      "properties": {
+        "invoice": {
+          "type": "object",
+          "required": [
+            "number",
+            "date",
+            "due_date"
+          ],
+          "properties": {
+            "number": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "due_date": {
+              "type": "string",
+              "format": "date"
+            },
+            "project": {
+              "type": "string"
+            },
+            "period": {
+              "type": "string"
+            }
+          }
+        },
+        "seller": {
+          "type": "object",
+          "required": [
+            "name",
+            "address"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "address": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "email": {
+              "type": "string"
+            },
+            "phone": {
+              "type": "string"
+            },
+            "gstin": {
+              "type": "string"
+            },
+            "pan": {
+              "type": "string"
+            },
+            "state_code": {
+              "type": "string"
+            }
+          }
+        },
+        "client": {
+          "type": "object",
+          "required": [
+            "name",
+            "address"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "attention": {
+              "type": "string"
+            },
+            "address": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "gstin": {
+              "type": "string"
+            },
+            "state_code": {
+              "type": "string"
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "description",
+              "qty",
+              "unit",
+              "rate"
+            ],
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "details": {
+                "type": "string"
+              },
+              "sac": {
+                "type": "string"
+              },
+              "qty": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "unit": {
+                "type": "string"
+              },
+              "rate": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$"
+              }
+            }
+          }
+        },
+        "gst_pct": {
+          "enum": [
+            0,
+            5,
+            12,
+            18,
+            28
+          ]
+        },
+        "tds_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        }
+      }
+    }
+  },
+  "vars": {
+    "banded": "false",
+    "has_gst": "seller.gstin != null && (gst_pct ?? 0) > 0",
+    "intra": "$has_gst && seller.state_code == client.state_code",
+    "has_sac": "any(items, @.sac != null)",
+    "subtotal": "sum(items, @.amount)",
+    "cgst": "$intra ? round($subtotal * gst_pct / 200, 2) : 0",
+    "sgst": "$intra ? round($subtotal * gst_pct / 200, 2) : 0",
+    "igst": "$has_gst && !$intra ? round($subtotal * gst_pct / 100, 2) : 0",
+    "total": "$subtotal + $cgst + $sgst + $igst",
+    "tds": "round($subtotal * (tds_pct ?? 0) / 100, 2)",
+    "payable": "$total - $tds"
+  },
+  "derive": {
+    "items[]": {
+      "amount": "round(@.qty * @.rate, 2)"
+    }
+  },
+  "page": {
+    "size": "A4",
+    "margin": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "headers": [
+      {
+        "on": "rest",
+        "height": 24,
+        "gap": 8,
+        "blocks": [
+          {
+            "type": "row",
+            "border": {
+              "width": 0.6,
+              "color": "@accent",
+              "sides": "b"
+            },
+            "padding": [
+              0,
+              0,
+              4,
+              0
+            ],
+            "columns": [
+              {
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "{{ seller.name }} · Invoice {{ invoice.number }}",
+                    "style": "small"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "footers": [
+      {
+        "on": "all",
+        "height": 18,
+        "gap": 6,
+        "blocks": [
+          {
+            "type": "row",
+            "border": {
+              "width": 0.4,
+              "color": "@line",
+              "sides": "t"
+            },
+            "padding": [
+              4,
+              0,
+              0,
+              0
+            ],
+            "columns": [
+              {
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "{{ seller.email ?? '' }}{{ seller.phone != null ? ' · ' + seller.phone : '' }}",
+                    "style": "small"
+                  }
+                ]
+              },
+              {
+                "width": 90,
+                "blocks": [
+                  {
+                    "type": "text",
+                    "text": "Page {{ $page }} of {{ $pages }}",
+                    "style": [
+                      "small",
+                      {
+                        "align": "right"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "body": [
+    {
+      "id": "head",
+      "type": "row",
+      "label": "Seller and title",
+      "when": "!$banded",
+      "gap": 12,
+      "columns": [
+        {
+          "width": 44,
+          "when": "seller.logo != null",
+          "blocks": [
+            {
+              "type": "image",
+              "src": "{{ seller.logo }}",
+              "width": 44,
+              "height": 44,
+              "missing": "hide",
+              "alt": "{{ seller.name }}"
+            }
+          ]
+        },
+        {
+          "width": "1fr",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "{{ seller.name }}",
+              "style": "seller"
+            },
+            {
+              "type": "paragraph",
+              "text": "{{ seller.address | join(', ') }}",
+              "style": "small"
+            },
+            {
+              "type": "text",
+              "text": "GSTIN {{ seller.gstin }}",
+              "style": "small",
+              "when": "seller.gstin != null"
+            },
+            {
+              "type": "text",
+              "text": "PAN {{ seller.pan }}",
+              "style": "small",
+              "when": "seller.pan != null && seller.gstin == null"
+            }
+          ]
+        },
+        {
+          "width": 170,
+          "blocks": [
+            {
+              "type": "text",
+              "text": "{{ $has_gst ? 'Tax invoice' : 'Invoice' }}",
+              "style": [
+                "title",
+                {
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.number }}",
+              "style": [
+                "small",
+                {
+                  "align": "right",
+                  "weight": "bold"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "head_banner",
+      "type": "row",
+      "label": "Seller and title (banner)",
+      "when": "$banded",
+      "gap": 12,
+      "columns": [
+        {
+          "width": 44,
+          "when": "seller.logo != null",
+          "blocks": [
+            {
+              "type": "image",
+              "src": "{{ seller.logo }}",
+              "width": 44,
+              "height": 44,
+              "missing": "hide",
+              "alt": "{{ seller.name }}"
+            }
+          ]
+        },
+        {
+          "width": "1fr",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "{{ seller.name }}",
+              "style": [
+                "seller",
+                {
+                  "color": "@band_ink"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "{{ seller.address | join(', ') }}",
+              "style": [
+                "small",
+                {
+                  "color": "@band_muted"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "GSTIN {{ seller.gstin }}",
+              "style": [
+                "small",
+                {
+                  "color": "@band_muted"
+                }
+              ],
+              "when": "seller.gstin != null"
+            },
+            {
+              "type": "text",
+              "text": "PAN {{ seller.pan }}",
+              "style": [
+                "small",
+                {
+                  "color": "@band_muted"
+                }
+              ],
+              "when": "seller.pan != null && seller.gstin == null"
+            }
+          ]
+        },
+        {
+          "width": 170,
+          "blocks": [
+            {
+              "type": "text",
+              "text": "{{ $has_gst ? 'Tax invoice' : 'Invoice' }}",
+              "style": [
+                "title",
+                {
+                  "color": "@band_ink",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.number }}",
+              "style": [
+                "small",
+                {
+                  "color": "@band_muted",
+                  "align": "right",
+                  "weight": "bold"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "background": "@band_bg",
+      "padding": [
+        12,
+        14
+      ],
+      "border": {
+        "width": 0,
+        "radius": 4
+      }
+    },
+    {
+      "type": "row",
+      "label": "Details",
+      "margin": [
+        10,
+        0,
+        0,
+        0
+      ],
+      "border": {
+        "width": 0.6,
+        "color": "@line",
+        "sides": "tb"
+      },
+      "padding": [
+        6,
+        0
+      ],
+      "gap": 10,
+      "columns": [
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Invoice no.",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.number }}",
+              "style": "strong"
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Date",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.date | date('d MMM yyyy') }}"
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Due",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.due_date | date('d MMM yyyy') }}"
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Project",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.project }}"
+            }
+          ],
+          "when": "invoice.project != null"
+        },
+        {
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Period",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ invoice.period }}"
+            }
+          ],
+          "when": "invoice.period != null"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "label": "Client and amount due",
+      "gap": 14,
+      "margin": [
+        10,
+        0,
+        12,
+        0
+      ],
+      "columns": [
+        {
+          "width": "1fr",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Billed to",
+              "style": "label"
+            },
+            {
+              "type": "text",
+              "text": "{{ client.name }}",
+              "style": "strong"
+            },
+            {
+              "type": "text",
+              "text": "Attn: {{ client.attention }}",
+              "when": "client.attention != null"
+            },
+            {
+              "type": "paragraph",
+              "text": "{{ client.address | join('\n') }}"
+            },
+            {
+              "type": "text",
+              "text": "GSTIN {{ client.gstin }}",
+              "when": "client.gstin != null"
+            }
+          ]
+        },
+        {
+          "width": 180,
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Amount payable",
+              "style": [
+                "label",
+                {
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{{ $payable | currency }}",
+              "style": [
+                "grand",
+                {
+                  "size": 16,
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "due {{ invoice.due_date | date('d MMM yyyy') }}",
+              "style": [
+                "small",
+                {
+                  "align": "right"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": "items",
+      "label": "Line items",
+      "each": "items",
+      "as": "i",
+      "header": {
+        "repeat": true,
+        "style": "th",
+        "background": "@head_bg"
+      },
+      "rows": {
+        "padding": [
+          3,
+          3
+        ],
+        "stripe": "@stripe",
+        "orphans": 2,
+        "widows": 2
+      },
+      "grid": "rows",
+      "grid_line": {
+        "width": 0.3,
+        "color": "@line"
+      },
+      "columns": [
+        {
+          "header": "#",
+          "cell": "{{ $number }}",
+          "width": 18,
+          "align": "right",
+          "style": "num"
+        },
+        {
+          "header": "Description",
+          "width": "1fr",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "{{ i.description }}",
+              "style": "strong"
+            },
+            {
+              "type": "paragraph",
+              "text": "{{ i.details }}",
+              "style": "small",
+              "when": "i.details != null"
+            }
+          ]
+        },
+        {
+          "header": "SAC",
+          "when": "$has_sac",
+          "cell": "{{ i.sac ?? '' }}",
+          "width": 46
+        },
+        {
+          "header": "Qty",
+          "cell": "{{ i.qty | number }} {{ i.unit }}",
+          "width": 60,
+          "align": "right",
+          "style": "num"
+        },
+        {
+          "header": "Rate",
+          "cell": "{{ i.rate | number(2) }}",
+          "width": 64,
+          "align": "right",
+          "style": "num"
+        },
+        {
+          "header": "Amount",
+          "cell": "{{ i.amount | number(2) }}",
+          "width": 72,
+          "align": "right",
+          "style": [
+            "num",
+            "strong"
+          ]
+        }
+      ],
+      "footer": {
+        "rows": [
+          [
+            "",
+            "Subtotal",
+            "",
+            "",
+            "",
+            "{{ $subtotal | number(2) }}"
+          ]
+        ],
+        "style": "strong",
+        "keep_with_rows": 2
+      }
+    },
+    {
+      "type": "group",
+      "id": "totals",
+      "label": "Totals and payment",
+      "keep_together": true,
+      "margin": [
+        12,
+        0,
+        0,
+        0
+      ],
+      "blocks": [
+        {
+          "type": "row",
+          "gap": 14,
+          "columns": [
+            {
+              "width": "1fr",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Amount payable in words",
+                  "style": "label"
+                },
+                {
+                  "type": "paragraph",
+                  "text": "{{ $payable | words }}",
+                  "style": {
+                    "italic": true
+                  },
+                  "margin": [
+                    0,
+                    0,
+                    8,
+                    0
+                  ]
+                },
+                {
+                  "type": "row",
+                  "gap": 10,
+                  "columns": [
+                    {
+                      "width": "1fr",
+                      "blocks": [
+                        {
+                          "type": "text",
+                          "text": "Bank details",
+                          "style": "label"
+                        },
+                        {
+                          "type": "text",
+                          "text": "{{ payment.account_name }}"
+                        },
+                        {
+                          "type": "text",
+                          "text": "{{ payment.bank }}"
+                        },
+                        {
+                          "type": "text",
+                          "text": "A/c {{ payment.account }} · IFSC {{ payment.ifsc }}"
+                        },
+                        {
+                          "type": "text",
+                          "text": "UPI {{ payment.upi_id }}",
+                          "when": "payment.upi_id != null"
+                        }
+                      ]
+                    },
+                    {
+                      "width": 62,
+                      "when": "payment.upi_id != null",
+                      "blocks": [
+                        {
+                          "type": "qr",
+                          "label": "UPI payment QR",
+                          "value": "upi://pay?pa={{ payment.upi_id }}&pn={{ seller.name | url }}&am={{ $payable | number(2, grouping: false) }}&cu=INR&tn={{ invoice.number | url }}",
+                          "width": 62,
+                          "height": 62,
+                          "quiet_zone": 1
+                        },
+                        {
+                          "type": "text",
+                          "text": "Scan to pay",
+                          "style": [
+                            "small",
+                            {
+                              "align": "center"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "width": 200,
+              "blocks": [
+                {
+                  "type": "summary",
+                  "label_width": "1fr",
+                  "value_width": 90,
+                  "lines": [
+                    {
+                      "label": "Subtotal",
+                      "value": "{{ $subtotal | currency }}"
+                    },
+                    {
+                      "label": "CGST {{ gst_pct / 2 }}%",
+                      "value": "{{ $cgst | currency }}",
+                      "when": "$intra"
+                    },
+                    {
+                      "label": "SGST {{ gst_pct / 2 }}%",
+                      "value": "{{ $sgst | currency }}",
+                      "when": "$intra"
+                    },
+                    {
+                      "label": "IGST {{ gst_pct }}%",
+                      "value": "{{ $igst | currency }}",
+                      "when": "$has_gst && !$intra"
+                    },
+                    {
+                      "label": "Invoice total",
+                      "value": "{{ $total | currency }}",
+                      "style": "strong",
+                      "rule_above": true
+                    },
+                    {
+                      "label": "Less TDS {{ tds_pct }}%",
+                      "value": "−{{ $tds | currency }}",
+                      "when": "$tds > 0"
+                    },
+                    {
+                      "label": "Amount payable",
+                      "value": "{{ $payable | currency }}",
+                      "style": "grand",
+                      "rule_above": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "rule",
+          "line": {
+            "width": 0.4,
+            "color": "@line"
+          },
+          "margin": [
+            8,
+            0
+          ]
+        },
+        {
+          "type": "row",
+          "gap": 14,
+          "columns": [
+            {
+              "width": "1fr",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Terms",
+                  "style": "label"
+                },
+                {
+                  "type": "list",
+                  "each": "terms ?? []",
+                  "marker": "number",
+                  "text": "{{ @ }}",
+                  "style": "small",
+                  "gap": 1
+                },
+                {
+                  "type": "paragraph",
+                  "text": "{{ notes }}",
+                  "style": "small",
+                  "when": "notes != null",
+                  "markup": "inline",
+                  "margin": [
+                    4,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "GST is not charged: the supplier is not registered under GST.",
+                  "style": "small",
+                  "when": "seller.gstin == null",
+                  "margin": [
+                    4,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              ]
+            },
+            {
+              "width": 170,
+              "valign": "bottom",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "For {{ seller.name }}",
+                  "style": [
+                    "small",
+                    {
+                      "align": "right"
+                    }
+                  ]
+                },
+                {
+                  "type": "image",
+                  "src": "{{ signatory.signature }}",
+                  "when": "signatory.signature != null",
+                  "height": 34,
+                  "fit": "contain",
+                  "position": "right",
+                  "missing": "hide"
+                },
+                {
+                  "type": "text",
+                  "text": "{{ signatory.name }}, authorised signatory",
+                  "style": [
+                    "small",
+                    {
+                      "align": "right"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

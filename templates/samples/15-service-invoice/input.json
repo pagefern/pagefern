@@ -1,0 +1,97 @@
+{
+ "invoice": {
+  "number": "LS/26-27/112",
+  "date": "2026-12-18",
+  "due_date": "2027-01-02",
+  "project": "Mobile app redesign",
+  "period": "1 to 30 Nov 2026"
+ },
+ "seller": {
+  "name": "Lantern Studio LLP",
+  "address": [
+   "2nd floor, 41 HAL 2nd Stage",
+   "Indiranagar",
+   "Bengaluru, Karnataka 560038"
+  ],
+  "email": "billing@lantern.example",
+  "phone": "+91 80 4000 1234",
+  "gstin": "29AAKFL1234Q1Z2",
+  "pan": "AAKFL1234Q",
+  "state_code": "29"
+ },
+ "client": {
+  "name": "Bluefin Logistics Pvt. Ltd.",
+  "attention": "Priya Menon, Head of Product",
+  "address": [
+   "Tower B, Prestige Tech Park",
+   "Marathahalli, Bengaluru 560103"
+  ],
+  "gstin": "29AABCB5678K1Z1",
+  "state_code": "29"
+ },
+ "items": [
+  {
+   "description": "Product design",
+   "details": "Driver app: 14 screens, flows for pickup, proof of delivery and payouts.",
+   "sac": "998391",
+   "qty": 62,
+   "unit": "hrs",
+   "rate": "2400.00"
+  },
+  {
+   "description": "Design system",
+   "details": "Components, tokens and a Figma library for both apps.",
+   "sac": "998391",
+   "qty": 28,
+   "unit": "hrs",
+   "rate": "2400.00"
+  },
+  {
+   "description": "User research",
+   "details": "Eight driver interviews in Bengaluru and Hosur, with a findings deck.",
+   "sac": "998371",
+   "qty": 1,
+   "unit": "study",
+   "rate": "85000.00"
+  },
+  {
+   "description": "Prototype testing",
+   "sac": "998391",
+   "qty": 12,
+   "unit": "hrs",
+   "rate": "2400.00"
+  },
+  {
+   "description": "Front-end handover",
+   "details": "Annotated specs and two pairing sessions with the app team.",
+   "sac": "998314",
+   "qty": 9.5,
+   "unit": "hrs",
+   "rate": "3200.00"
+  },
+  {
+   "description": "Stock illustrations licence",
+   "qty": 1,
+   "unit": "item",
+   "rate": "6500.00"
+  }
+ ],
+ "gst_pct": 18,
+ "tds_pct": 10,
+ "payment": {
+  "account_name": "Lantern Studio LLP",
+  "bank": "HDFC Bank, Indiranagar, Bengaluru",
+  "account": "50200081234567",
+  "ifsc": "HDFC0000123",
+  "upi_id": "lanternstudio@hdfcbank"
+ },
+ "terms": [
+  "Payment within 15 days of the invoice date.",
+  "Please send the TDS certificate (Form 16A) each quarter.",
+  "Late payments carry interest at 1.5% a month."
+ ],
+ "notes": "Thank you for working with us. Questions about this invoice: **billing@lantern.example**.",
+ "signatory": {
+  "name": "Arjun Rao"
+ }
+}

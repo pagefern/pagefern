@@ -1,0 +1,48 @@
+{
+ "note": {
+  "number": "CN/26-27/0020",
+  "date": "2026-12-18",
+  "reason": "Agreed price cut on pomfret after the rate revision of 10 Dec."
+ },
+ "original": {
+  "number": "CBT/26-27/0402",
+  "date": "2026-12-09"
+ },
+ "seller": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "logo": "assets/logo.png",
+  "address": [
+   "Unit 4, Sea Breeze Industrial Estate",
+   "Wagle Estate",
+   "Thane, Maharashtra 400604"
+  ],
+  "gstin": "27AACCC1234D1Z9",
+  "state": "Maharashtra",
+  "state_code": "27"
+ },
+ "buyer": {
+  "name": "Malabar Kitchens LLP",
+  "address": [
+   "18 MG Road",
+   "Kozhikode, Kerala 673001"
+  ],
+  "gstin": "32AAPFM4321K1Z8"
+ },
+ "place_of_supply": {
+  "state": "Kerala",
+  "state_code": "32"
+ },
+ "lines": [
+  {
+   "name": "Pomfret, whole cleaned (price difference)",
+   "hsn": "0303",
+   "qty": 50,
+   "unit": "kg",
+   "rate": "35.00",
+   "gst_pct": 5
+  }
+ ],
+ "signatory": {
+  "name": "R. Kulkarni"
+ }
+}

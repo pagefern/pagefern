@@ -158,3 +158,154 @@ fn grid_cells_on_one_line_share_the_tallest_height() {
     let last = boxes.iter().find(|b| (b.1 - boxes[0].1).abs() > 0.01).unwrap();
     assert!(last.2 < first[0].2, "{boxes:?}");
 }
+
+/// Lays out a sample with one of its themes.
+fn render_themed(dir: &Path, input: &str, theme: &str) -> pe_layout::Doc {
+    let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("template.json")).unwrap()).unwrap();
+    let j = pe_template::theme::with(&j, Some(theme));
+    let (t, d) = model::parse(&j);
+    let t = t.unwrap_or_else(|| panic!("{theme}: {d:#?}"));
+    let i: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(input)).unwrap()).unwrap();
+    let data = bind(&t, &i, &RenderEnv { date: "2026-12-16".into(), ..RenderEnv::default() }).unwrap();
+    compute_vars(&t, &data).unwrap();
+    let mut book = FontBook::new();
+    book.set_fallbacks(t.fallback_fonts.clone());
+    layout(&t, &data, &book, &Dir(dir.to_owned())).unwrap_or_else(|e| panic!("{}/{input} {theme}: {e:#?}", dir.display()))
+}
+
+fn fills(items: &[Item], out: &mut Vec<[u8; 4]>) {
+    for i in items {
+        match i {
+            Item::Rect { fill: Some(f), .. } => out.push(*f),
+            Item::Group { items, .. } => fills(items, out),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn every_invoice_lays_out_in_every_theme() {
+    let mut seen = 0;
+    for (name, dir, input) in samples() {
+        let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("template.json")).unwrap()).unwrap();
+        let themes = pe_template::theme::list(&j);
+        if themes.is_empty() {
+            continue;
+        }
+        assert_eq!(themes.iter().map(|t| t.key.as_str()).collect::<Vec<_>>(), ["classic", "ink", "navy", "forest", "sunset"], "{name}");
+        let plain = render(&dir, &input);
+        for th in &themes {
+            let doc = render_themed(&dir, &input, &th.key);
+            assert!(doc.warnings.is_empty(), "{name}/{input} {}: {:?}", th.key, doc.warnings);
+            // The data is the same, so the page count is too (the margin
+            // may differ, so allow one page either way).
+            assert!(doc.pages.len().abs_diff(plain.pages.len()) <= 1, "{name}/{input} {}", th.key);
+            seen += 1;
+        }
+        // The navy theme fills its banner and table header with navy.
+        let navy = render_themed(&dir, &input, "navy");
+        let mut f = Vec::new();
+        fills(&navy.pages[0].items, &mut f);
+        assert!(f.contains(&[0x1e, 0x3a, 0x5f, 0xff]), "{name}/{input}: no navy fill in {f:?}");
+        let mut f = Vec::new();
+        fills(&plain.pages[0].items, &mut f);
+        assert!(!f.contains(&[0x1e, 0x3a, 0x5f, 0xff]), "{name}/{input}: navy without the theme");
+    }
+    assert_eq!(seen, 7 * 2 * 5, "seven invoice templates, two inputs, five themes");
+}
+
+/// A theme must never stack a second copy of a block: no three lines of
+/// text in a row show twice on an invoice's first page, in any
+/// theme. (One line may repeat: a column heading in two tables, or the
+/// seller's name in the header and by the signature.) This caught the GST
+/// invoice drawing its seller header twice.
+#[test]
+fn no_invoice_shows_a_block_twice() {
+    let mut seen = 0;
+    for (name, dir, input) in samples() {
+        let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("template.json")).unwrap()).unwrap();
+        for th in pe_template::theme::list(&j) {
+            let doc = render_themed(&dir, &input, &th.key);
+            assert_eq!(repeated_runs(&doc.pages[0].items), Vec::<String>::new(), "{name}/{input} {}: shown twice", th.key);
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, 7 * 2 * 5);
+}
+
+fn glyph_runs(items: &[Item], out: &mut Vec<(f32, f32, String)>) {
+    for i in items {
+        match i {
+            Item::Text { glyphs, .. } => {
+                if let Some(g) = glyphs.first() {
+                    out.push((g.y, g.x, glyphs.iter().filter_map(|g| g.text.as_deref()).collect()));
+                }
+            }
+            Item::Group { items, .. } => glyph_runs(items, out),
+            _ => {}
+        }
+    }
+}
+
+/// The page's text as lines (runs on one baseline, left to right), then
+/// every three lines in a row that show up more than once. A repeated
+/// table row differs somewhere on its line, a copied block does not.
+fn repeated_runs(items: &[Item]) -> Vec<String> {
+    let mut runs = Vec::new();
+    glyph_runs(items, &mut runs);
+    runs.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let mut lines: Vec<(f32, String)> = Vec::new();
+    for (y, _, s) in runs {
+        match lines.last_mut() {
+            Some((ly, l)) if (y - *ly).abs() < 0.5 => {
+                l.push(' ');
+                l.push_str(&s);
+            }
+            _ => lines.push((y, s)),
+        }
+    }
+    let lines: Vec<String> = lines.into_iter().map(|(_, l)| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect();
+    let mut count = std::collections::BTreeMap::<String, usize>::new();
+    for w in lines.windows(3) {
+        *count.entry(w.join(" / ")).or_default() += 1;
+    }
+    count.into_iter().filter(|(_, n)| *n > 1).map(|(k, _)| k).collect()
+}
+
+/// The check itself: a template with its header block copied twice fails it.
+#[test]
+fn a_doubled_header_is_caught() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/samples/10-invoice");
+    let mut j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("template.json")).unwrap()).unwrap();
+    let body = j["body"].as_array_mut().unwrap();
+    let mut head = body[0].clone();
+    head.as_object_mut().unwrap().remove("id");
+    body.insert(1, head);
+    let tmp = std::env::temp_dir().join(format!("pf-doubled-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let e = e.unwrap();
+        if e.file_type().unwrap().is_file() {
+            std::fs::copy(e.path(), tmp.join(e.file_name())).unwrap();
+        } else {
+            copy_dir(&e.path(), &tmp.join(e.file_name()));
+        }
+    }
+    std::fs::write(tmp.join("template.json"), serde_json::to_string(&j).unwrap()).unwrap();
+    let doc = render_themed(&tmp, "input.json", "classic");
+    assert!(!repeated_runs(&doc.pages[0].items).is_empty());
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        if e.file_type().unwrap().is_dir() {
+            copy_dir(&e.path(), &to.join(e.file_name()));
+        } else {
+            std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+        }
+    }
+}

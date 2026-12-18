@@ -1,0 +1,53 @@
+{
+ "invoice": {
+  "number": "INV-2026-0413",
+  "date": "2026-12-18",
+  "due_date": "2027-01-17",
+  "currency": "EUR"
+ },
+ "seller": {
+  "name": "Northlight Studio Ltd",
+  "address": [
+   "Unit 12, The Biscuit Factory",
+   "Drummond Road",
+   "London SE16 4DG"
+  ],
+  "vat_number": "GB 123 4567 89",
+  "company_number": "09876543",
+  "email": "accounts@northlight.example"
+ },
+ "buyer": {
+  "name": "Kranich Verlag GmbH",
+  "address": [
+   "Schanzenstraße 18",
+   "20357 Hamburg"
+  ],
+  "country": "Germany",
+  "vat_number": "DE 123456789"
+ },
+ "lines": [
+  {
+   "description": "Art direction, book cover series",
+   "qty": 1,
+   "unit_price": "3200.00",
+   "vat_rate": 20
+  },
+  {
+   "description": "Illustration licences, 5 years, worldwide",
+   "qty": 4,
+   "unit_price": "750.00",
+   "vat_rate": 20
+  }
+ ],
+ "reverse_charge": true,
+ "vat_note": "Reverse charge: VAT to be accounted for by the recipient.",
+ "bank": {
+  "name": "Barclays Bank",
+  "account_name": "Northlight Studio Ltd",
+  "iban": "GB33 BUKB 2020 1555 5555 55",
+  "bic": "BUKBGB22"
+ },
+ "terms": [
+  "Payment within 30 days in euros."
+ ]
+}

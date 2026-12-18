@@ -1,0 +1,14 @@
+{
+  "input.json": {
+    "rc": false,
+    "net": "4924.00",
+    "vat": "792.80",
+    "total": "5716.80"
+  },
+  "input-eu.json": {
+    "rc": true,
+    "net": "6200.00",
+    "vat": "0",
+    "total": "6200.00"
+  }
+}

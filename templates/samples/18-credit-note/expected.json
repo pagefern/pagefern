@@ -1,0 +1,18 @@
+{
+  "input.json": {
+    "intra": true,
+    "taxable": "13190.00",
+    "cgst": "716.15",
+    "igst": "0",
+    "grand_total": "14622",
+    "round_off": "-0.30"
+  },
+  "input-price.json": {
+    "intra": false,
+    "taxable": "1750.00",
+    "cgst": "0",
+    "igst": "87.50",
+    "grand_total": "1838",
+    "round_off": "0.50"
+  }
+}

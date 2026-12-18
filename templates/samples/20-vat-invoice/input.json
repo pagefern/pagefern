@@ -1,0 +1,69 @@
+{
+ "invoice": {
+  "number": "INV-2026-0412",
+  "date": "2026-12-18",
+  "supply_date": "2026-12-15",
+  "due_date": "2027-01-17",
+  "currency": "GBP",
+  "po": "PO 55102"
+ },
+ "seller": {
+  "name": "Northlight Studio Ltd",
+  "address": [
+   "Unit 12, The Biscuit Factory",
+   "Drummond Road",
+   "London SE16 4DG"
+  ],
+  "vat_number": "GB 123 4567 89",
+  "company_number": "09876543",
+  "email": "accounts@northlight.example"
+ },
+ "buyer": {
+  "name": "Harrow & Finch Ltd",
+  "address": [
+   "44 Deansgate",
+   "Manchester M3 2EG"
+  ],
+  "country": "United Kingdom",
+  "vat_number": "GB 987 6543 21"
+ },
+ "lines": [
+  {
+   "description": "Brand photography, two-day shoot",
+   "qty": 2,
+   "unit_price": "1450.00",
+   "vat_rate": 20
+  },
+  {
+   "description": "Retouching, per image",
+   "qty": 36,
+   "unit_price": "28.50",
+   "vat_rate": 20
+  },
+  {
+   "description": "Printed lookbook, 40 pages",
+   "qty": 150,
+   "unit_price": "6.40",
+   "vat_rate": 0
+  },
+  {
+   "description": "Courier",
+   "qty": 1,
+   "unit_price": "38.00",
+   "vat_rate": 20
+  }
+ ],
+ "bank": {
+  "name": "Barclays Bank",
+  "account_name": "Northlight Studio Ltd",
+  "iban": "GB33 BUKB 2020 1555 5555 55",
+  "bic": "BUKBGB22",
+  "sort_code": "20-20-15",
+  "account_number": "55555555"
+ },
+ "terms": [
+  "Payment within 30 days.",
+  "Late payments may carry statutory interest."
+ ],
+ "notes": "Thank you for your business."
+}

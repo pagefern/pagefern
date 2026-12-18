@@ -1,0 +1,20 @@
+{
+  "input.json": {
+    "items": 6,
+    "subtotal": "366700.00",
+    "cgst": "33003.00",
+    "igst": "0",
+    "total": "432706.00",
+    "tds": "36670.00",
+    "payable": "396036.00"
+  },
+  "input-freelancer.json": {
+    "items": 3,
+    "subtotal": "46500.00",
+    "cgst": "0",
+    "igst": "0",
+    "total": "46500.00",
+    "tds": "0.00",
+    "payable": "46500.00"
+  }
+}

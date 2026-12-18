@@ -26,11 +26,13 @@ pub struct Env {
     pub standard: Option<pe_template::model::PdfStandard>,
     /// Sign every PDF with this certificate.
     pub signer: Option<std::sync::Arc<crate::sign::Signer>>,
+    /// Use this theme of the template rather than its own choice.
+    pub theme: Option<String>,
 }
 
 impl Default for Env {
     fn default() -> Env {
-        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false, trace: false, standard: None, signer: None }
+        Env { date: today(), max_steps: 50_000_000, max_pages: 1000, strict: false, trace: false, standard: None, signer: None, theme: None }
     }
 }
 
@@ -53,7 +55,10 @@ pub fn is_error(d: &Diag) -> bool {
 }
 
 impl Engine {
-    pub fn new(bundle: Bundle, system: Option<&SystemFonts>, env: &Env) -> Result<Engine, Vec<Diag>> {
+    pub fn new(mut bundle: Bundle, system: Option<&SystemFonts>, env: &Env) -> Result<Engine, Vec<Diag>> {
+        if let Some(th) = &env.theme {
+            bundle.template = pe_template::theme::with(&bundle.template, Some(th));
+        }
         let (t, diags) = model::parse(&bundle.template);
         let Some(mut template) = t else {
             return Err(diags);
