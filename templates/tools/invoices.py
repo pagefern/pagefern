@@ -160,6 +160,7 @@ def header(title, sub, seller_lines, logo="seller.logo", name="seller.name", tit
         cols.append(col([t(title, st("title", {**(ink or {}), "align": "right"})),
                          t(sub, st("small", {**(dim or {}), "align": "right", "weight": "bold"}))], title_width))
         r = row(cols, label="Seller and title (banner)" if banded else "Seller and title", when="$banded" if banded else "!$banded", gap=12)
+        r = {"id": "head_banner" if banded else "head", **r}
         if banded:
             r["background"] = "@band_bg"
             r["padding"] = [12, 14]
@@ -778,7 +779,11 @@ def gst_invoice(old):
         if b.get("id") == "hsn_summary":
             b["header"]["style"] = ["th", {"color": "@soft_ink"}]
     tpl["vars"] = {"banded": "false", **{k: v for k, v in tpl["vars"].items() if k != "banded"}}
-    body = [b for b in tpl["body"] if b.get("label") not in ("Seller and title", "Seller and title (banner)")]
+    # Drop every seller header, ours (by id) and any older one (by label), so
+    # running this again never stacks a second header on top.
+    old_heads = ("Seller and title", "Seller and title (banner)", "Header", "Header (banner)")
+    body = [b for b in tpl["body"]
+            if b.get("id") not in ("head", "head_banner") and b.get("label") not in old_heads]
     tpl["body"] = header("Tax invoice", "{{ invoice.copy ?? 'Original for recipient' }}",
                          [("{{ seller.address | join(', ') }}", None),
                           ("GSTIN {{ seller.gstin }} · PAN {{ seller.pan }} · State {{ seller.state }} ({{ seller.state_code }})", None)],

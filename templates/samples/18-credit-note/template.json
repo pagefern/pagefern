@@ -487,6 +487,7 @@
   },
   "body": [
     {
+      "id": "head",
       "type": "row",
       "label": "Seller and title",
       "when": "!$banded",
@@ -555,6 +556,7 @@
       ]
     },
     {
+      "id": "head_banner",
       "type": "row",
       "label": "Seller and title (banner)",
       "when": "$banded",

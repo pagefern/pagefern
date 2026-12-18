@@ -499,6 +499,7 @@
   },
   "body": [
     {
+      "id": "head",
       "type": "row",
       "label": "Seller and title",
       "when": "!$banded",
@@ -567,170 +568,9 @@
       ]
     },
     {
+      "id": "head_banner",
       "type": "row",
       "label": "Seller and title (banner)",
-      "when": "$banded",
-      "gap": 12,
-      "columns": [
-        {
-          "width": 44,
-          "when": "seller.logo != null",
-          "blocks": [
-            {
-              "type": "image",
-              "src": "{{ seller.logo }}",
-              "width": 44,
-              "height": 44,
-              "missing": "hide",
-              "alt": "{{ seller.name }}"
-            }
-          ]
-        },
-        {
-          "width": "1fr",
-          "blocks": [
-            {
-              "type": "text",
-              "text": "{{ seller.name }}",
-              "style": [
-                "seller",
-                {
-                  "color": "@band_ink"
-                }
-              ]
-            },
-            {
-              "type": "paragraph",
-              "text": "{{ seller.address | join(', ') }}",
-              "style": [
-                "small",
-                {
-                  "color": "@band_muted"
-                }
-              ]
-            },
-            {
-              "type": "text",
-              "text": "GSTIN {{ seller.gstin }} · PAN {{ seller.pan }} · State {{ seller.state }} ({{ seller.state_code }})",
-              "style": [
-                "small",
-                {
-                  "color": "@band_muted"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "width": 150,
-          "blocks": [
-            {
-              "type": "text",
-              "text": "Tax invoice",
-              "style": [
-                "title",
-                {
-                  "color": "@band_ink",
-                  "align": "right"
-                }
-              ]
-            },
-            {
-              "type": "text",
-              "text": "{{ invoice.copy ?? 'Original for recipient' }}",
-              "style": [
-                "small",
-                {
-                  "color": "@band_muted",
-                  "align": "right",
-                  "weight": "bold"
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      "background": "@band_bg",
-      "padding": [
-        12,
-        14
-      ],
-      "border": {
-        "width": 0,
-        "radius": 4
-      }
-    },
-    {
-      "type": "row",
-      "label": "Header",
-      "when": "!$banded",
-      "gap": 12,
-      "columns": [
-        {
-          "width": 44,
-          "when": "seller.logo != null",
-          "blocks": [
-            {
-              "type": "image",
-              "src": "{{ seller.logo }}",
-              "width": 44,
-              "height": 44,
-              "missing": "hide",
-              "alt": "{{ seller.name }}"
-            }
-          ]
-        },
-        {
-          "width": "1fr",
-          "blocks": [
-            {
-              "type": "text",
-              "text": "{{ seller.name }}",
-              "style": "seller"
-            },
-            {
-              "type": "paragraph",
-              "text": "{{ seller.address | join(', ') }}",
-              "style": "small"
-            },
-            {
-              "type": "text",
-              "text": "GSTIN {{ seller.gstin }} · PAN {{ seller.pan }} · State {{ seller.state }} ({{ seller.state_code }})",
-              "style": "small"
-            }
-          ]
-        },
-        {
-          "width": 150,
-          "blocks": [
-            {
-              "type": "text",
-              "text": "Tax invoice",
-              "style": [
-                "title",
-                {
-                  "align": "right"
-                }
-              ]
-            },
-            {
-              "type": "text",
-              "text": "{{ invoice.copy ?? 'Original for recipient' }}",
-              "style": [
-                "small",
-                {
-                  "align": "right",
-                  "weight": "bold"
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "type": "row",
-      "label": "Header (banner)",
       "when": "$banded",
       "gap": 12,
       "columns": [
