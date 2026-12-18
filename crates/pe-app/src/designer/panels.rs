@@ -73,6 +73,13 @@ fn color_button(ui: &mut Ui, cur: Option<&str>) -> Option<Option<String>> {
     let mut out = None;
     let parsed = cur.and_then(|c| Color32::from_hex(c).ok());
     match (cur, parsed) {
+        (Some(c), None) if c.starts_with('@') => {
+            ui.label(RichText::new(format!("theme colour: {}", &c[1..])).small()).on_hover_text("Set by the template's theme. Pick a colour here to override it for this block.");
+            let mut x = Color32::from_gray(0x80);
+            if egui::color_picker::color_edit_button_srgba(ui, &mut x, egui::color_picker::Alpha::Opaque).changed() {
+                out = Some(Some(format!("#{:02x}{:02x}{:02x}", x.r(), x.g(), x.b())));
+            }
+        }
         (Some(c), None) => {
             ui.label(RichText::new(c).monospace().small());
         }
@@ -816,6 +823,18 @@ impl Designer {
             self.choice(ui, "", "locale", "Language and numbers", &[("en-IN", "English (India)"), ("en-US", "English (US)"), ("en-GB", "English (UK)"), ("de-DE", "German"), ("fr-FR", "French"), ("ar-AE", "Arabic (UAE)"), ("hi-IN", "Hindi")]);
         });
         self.text_field(ui, "", "currency", "Currency", 1, false);
+        let looks = pe_template::theme::list(&self.tpl);
+        if !looks.is_empty() {
+            let owned: Vec<(String, String)> = looks.iter().map(|l| (l.key.clone(), l.label.clone())).collect();
+            let opts: Vec<(&str, &str)> = owned.iter().map(|(k, l)| (k.as_str(), l.as_str())).collect();
+            ui.horizontal(|ui| self.choice(ui, "", "theme", "Theme", &opts));
+            let cur = pe_template::theme::chosen(&self.tpl);
+            let cur = cur.as_deref().unwrap_or(&looks[0].key);
+            if let Some(d) = looks.iter().find(|l| l.key == cur).map(|l| l.description.clone()).filter(|d| !d.is_empty()) {
+                ui.label(RichText::new(d).small().weak());
+            }
+            ui.label(RichText::new("The theme changes colours, fonts and styling. The data stays the same.").small().weak());
+        }
         theme::group(ui, "designer-page", "Page", true, |ui| {
             if !self.tpl.get("page").is_some_and(J::is_object) {
                 self.act(|t| t["page"] = json!({ "size": "A4" }));

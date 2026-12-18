@@ -1,0 +1,92 @@
+{
+ "invoice": {
+  "number": "EXP/26-27/044",
+  "date": "2026-12-18",
+  "currency": "USD",
+  "buyer_order": "PO-88213",
+  "buyer_order_date": "2026-11-28"
+ },
+ "exporter": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "logo": "assets/logo.png",
+  "address": [
+   "Unit 4, Sea Breeze Industrial Estate",
+   "Wagle Estate",
+   "Thane, Maharashtra 400604, India"
+  ],
+  "iec": "0312345678",
+  "gstin": "27AACCC1234D1Z9"
+ },
+ "consignee": {
+  "name": "Harbour Fresh Foods LLC",
+  "address": [
+   "Warehouse 7, Al Quoz Industrial Area 3",
+   "Dubai"
+  ],
+  "country": "United Arab Emirates"
+ },
+ "notify": {
+  "name": "Gulf Cold Chain Clearing LLC",
+  "address": [
+   "Office 204, Port Rashid",
+   "Dubai"
+  ]
+ },
+ "shipment": {
+  "incoterms": "CIF Jebel Ali",
+  "port_loading": "Nhava Sheva (JNPT)",
+  "port_discharge": "Jebel Ali",
+  "final_destination": "Dubai, UAE",
+  "carrier": "MV Kota Ratu, voyage 112W",
+  "origin_country": "India",
+  "destination_country": "United Arab Emirates",
+  "payment_terms": "30% advance, 70% against documents"
+ },
+ "items": [
+  {
+   "marks": "CBT/HFF/1-420",
+   "description": "Frozen vannamei shrimp, headless shell-on, 31/40, IQF, 10 x 1 kg master cartons",
+   "hs_code": "030617",
+   "qty": 2400,
+   "unit": "kg",
+   "rate": "7.85"
+  },
+  {
+   "marks": "CBT/HFF/421-640",
+   "description": "Frozen squid tubes, cleaned, U/5, block frozen",
+   "hs_code": "030743",
+   "qty": 2200,
+   "unit": "kg",
+   "rate": "4.40"
+  },
+  {
+   "marks": "CBT/HFF/641-760",
+   "description": "Frozen ribbon fish, whole round, 200-300 g",
+   "hs_code": "030389",
+   "qty": 1800,
+   "unit": "kg",
+   "rate": "2.15"
+  }
+ ],
+ "packages": {
+  "count": 760,
+  "kind": "cartons in one 40 ft reefer",
+  "net_kg": 6400,
+  "gross_kg": 7215.5
+ },
+ "charges": {
+  "freight": "2350.00",
+  "insurance": "180.00"
+ },
+ "lut_arn": "AD2703260012345",
+ "bank": {
+  "name": "ICICI Bank, Thane West branch",
+  "account": "123405001234",
+  "swift": "ICICINBBCTS",
+  "ad_code": "6390005"
+ },
+ "signatory": {
+  "name": "R. Kulkarni",
+  "signature": "assets/signature.png"
+ }
+}

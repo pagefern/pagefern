@@ -62,6 +62,24 @@
         "$ref": "#/$defs/style"
       }
     },
+    "colors": {
+      "type": "object",
+      "description": "Named colours, used in colour keys as @name. Themes can change them.",
+      "additionalProperties": {
+        "$ref": "#/$defs/plainColor"
+      }
+    },
+    "themes": {
+      "type": "object",
+      "description": "Looks for the same template and data. The first is used unless theme names another.",
+      "additionalProperties": {
+        "$ref": "#/$defs/theme"
+      }
+    },
+    "theme": {
+      "type": "string",
+      "description": "The theme to use, a key of themes. pagefern-render --theme and ?theme= override it."
+    },
     "data": {
       "$ref": "#/$defs/data"
     },
@@ -153,7 +171,8 @@
     },
     "color": {
       "type": "string",
-      "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|none|\\{\\{.*\\}\\})$"
+      "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|none|\\{\\{.*\\}\\}|@[A-Za-z_][A-Za-z0-9_]*)$",
+      "description": "#rrggbb or #rrggbbaa, none, an expression, or @name for a colour from the template's colors (set by its theme)."
     },
     "line": {
       "type": "object",
@@ -1701,6 +1720,213 @@
       "required": [
         "type"
       ]
+    },
+    "plainColor": {
+      "type": "string",
+      "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|none|\\{\\{.*\\}\\})$"
+    },
+    "themeStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "extends": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "font": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weight": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "enum": [
+                    "normal",
+                    "bold"
+                  ]
+                },
+                {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "italic": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/color"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_height": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Multiple of size."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "letter_spacing": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "align": {
+          "anyOf": [
+            {
+              "enum": [
+                "left",
+                "center",
+                "right",
+                "justify",
+                "start",
+                "end"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "underline": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "strike": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "enum": [
+                "none",
+                "upper",
+                "lower",
+                "title"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tabular_numbers": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "Use the font's equal-width digits so amounts line up."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "description": "Keys merged into a named style. null removes a key."
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Name shown in the designer."
+        },
+        "description": {
+          "type": "string"
+        },
+        "colors": {
+          "type": "object",
+          "description": "Colours this theme sets; others keep the template's own.",
+          "additionalProperties": {
+            "$ref": "#/$defs/plainColor"
+          }
+        },
+        "styles": {
+          "type": "object",
+          "description": "Keys merged into the template's named styles.",
+          "additionalProperties": {
+            "$ref": "#/$defs/themeStyle"
+          }
+        },
+        "vars": {
+          "type": "object",
+          "description": "Values that replace the template's vars of the same name.",
+          "additionalProperties": {
+            "$ref": "#/$defs/expr"
+          }
+        },
+        "margin": {
+          "$ref": "#/$defs/edges",
+          "description": "Page margin with this theme."
+        }
+      }
     }
   }
 }

@@ -1,0 +1,60 @@
+{
+ "proforma": {
+  "number": "PI/26-27/0091",
+  "date": "2026-12-18",
+  "valid_until": "2026-12-31"
+ },
+ "seller": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "logo": "assets/logo.png",
+  "address": [
+   "Unit 4, Sea Breeze Industrial Estate",
+   "Wagle Estate",
+   "Thane, Maharashtra 400604"
+  ],
+  "gstin": "27AACCC1234D1Z9",
+  "state": "Maharashtra",
+  "state_code": "27"
+ },
+ "buyer": {
+  "name": "Malabar Kitchens LLP",
+  "address": [
+   "18 MG Road",
+   "Kozhikode, Kerala 673001"
+  ],
+  "gstin": "32AAPFM4321K1Z8"
+ },
+ "place_of_supply": {
+  "state": "Kerala",
+  "state_code": "32"
+ },
+ "lines": [
+  {
+   "name": "Pomfret, whole cleaned",
+   "hsn": "0303",
+   "qty": 50,
+   "unit": "kg",
+   "rate": "640.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Squid rings",
+   "hsn": "0307",
+   "qty": 25,
+   "unit": "kg",
+   "rate": "410.00",
+   "gst_pct": 5
+  }
+ ],
+ "payment": {
+  "bank": "ICICI Bank, Thane West",
+  "account": "123405001234",
+  "ifsc": "ICIC0001234"
+ },
+ "terms": [
+  "Full payment before dispatch."
+ ],
+ "signatory": {
+  "name": "R. Kulkarni"
+ }
+}

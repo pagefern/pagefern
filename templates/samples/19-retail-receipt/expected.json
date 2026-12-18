@@ -1,0 +1,18 @@
+{
+  "input.json": {
+    "gross": "2078.00",
+    "discount": "50.00",
+    "net": "2028.00",
+    "total": "2028",
+    "round_off": "0.00",
+    "change": "119.00"
+  },
+  "input-cafe.json": {
+    "gross": "510.00",
+    "discount": "0",
+    "net": "510.00",
+    "total": "510",
+    "round_off": "0.00",
+    "change": "90.00"
+  }
+}

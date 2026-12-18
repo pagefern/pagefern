@@ -1,0 +1,14 @@
+{
+  "input.json": {
+    "goods": "32390.00",
+    "freight": "2350.00",
+    "insurance": "180.00",
+    "total": "34920.00"
+  },
+  "input-air.json": {
+    "goods": "4544.00",
+    "freight": "0",
+    "insurance": "0",
+    "total": "4544.00"
+  }
+}

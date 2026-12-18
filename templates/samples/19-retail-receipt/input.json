@@ -1,0 +1,70 @@
+{
+ "store": {
+  "name": "Fresh Catch Market",
+  "address": [
+   "Shop 3, Linking Road",
+   "Bandra West, Mumbai 400050"
+  ],
+  "gstin": "27AAFCF9876B1Z4",
+  "phone": "022 2600 1234",
+  "footer": "Fresh fish returns within 24 hours with this bill. Thank you!"
+ },
+ "bill": {
+  "number": "BW-118274",
+  "time": "2026-12-18T19:42:00",
+  "cashier": "Sana",
+  "counter": "2",
+  "customer": "+91 98•••• 4421"
+ },
+ "items": [
+  {
+   "name": "Pomfret, cleaned",
+   "qty": 1.2,
+   "price": "720.00",
+   "gst_pct": 0
+  },
+  {
+   "name": "Prawns, medium",
+   "qty": 0.5,
+   "price": "640.00",
+   "gst_pct": 0
+  },
+  {
+   "name": "Fish fry masala 100 g",
+   "qty": 2,
+   "price": "65.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Kokum syrup 750 ml",
+   "qty": 1,
+   "price": "210.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Frozen fish fingers 400 g",
+   "qty": 1,
+   "price": "349.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Cloth bag",
+   "qty": 1,
+   "price": "25.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Sparkling water 500 ml",
+   "qty": 3,
+   "price": "60.00",
+   "gst_pct": 18
+  }
+ ],
+ "discount": "50.00",
+ "payment": {
+  "method": "UPI",
+  "tendered": "2147.00",
+  "reference": "UPI 634812990021"
+ },
+ "qr": "https://freshcatch.example/r/BW-118274"
+}

@@ -158,3 +158,58 @@ fn grid_cells_on_one_line_share_the_tallest_height() {
     let last = boxes.iter().find(|b| (b.1 - boxes[0].1).abs() > 0.01).unwrap();
     assert!(last.2 < first[0].2, "{boxes:?}");
 }
+
+/// Lays out a sample with one of its themes.
+fn render_themed(dir: &Path, input: &str, theme: &str) -> pe_layout::Doc {
+    let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("template.json")).unwrap()).unwrap();
+    let j = pe_template::theme::with(&j, Some(theme));
+    let (t, d) = model::parse(&j);
+    let t = t.unwrap_or_else(|| panic!("{theme}: {d:#?}"));
+    let i: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(input)).unwrap()).unwrap();
+    let data = bind(&t, &i, &RenderEnv { date: "2026-12-16".into(), ..RenderEnv::default() }).unwrap();
+    compute_vars(&t, &data).unwrap();
+    let mut book = FontBook::new();
+    book.set_fallbacks(t.fallback_fonts.clone());
+    layout(&t, &data, &book, &Dir(dir.to_owned())).unwrap_or_else(|e| panic!("{}/{input} {theme}: {e:#?}", dir.display()))
+}
+
+fn fills(items: &[Item], out: &mut Vec<[u8; 4]>) {
+    for i in items {
+        match i {
+            Item::Rect { fill: Some(f), .. } => out.push(*f),
+            Item::Group { items, .. } => fills(items, out),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn every_invoice_lays_out_in_every_theme() {
+    let mut seen = 0;
+    for (name, dir, input) in samples() {
+        let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("template.json")).unwrap()).unwrap();
+        let themes = pe_template::theme::list(&j);
+        if themes.is_empty() {
+            continue;
+        }
+        assert_eq!(themes.iter().map(|t| t.key.as_str()).collect::<Vec<_>>(), ["classic", "ink", "navy", "forest", "sunset"], "{name}");
+        let plain = render(&dir, &input);
+        for th in &themes {
+            let doc = render_themed(&dir, &input, &th.key);
+            assert!(doc.warnings.is_empty(), "{name}/{input} {}: {:?}", th.key, doc.warnings);
+            // The data is the same, so the page count is too (the margin
+            // may differ, so allow one page either way).
+            assert!(doc.pages.len().abs_diff(plain.pages.len()) <= 1, "{name}/{input} {}", th.key);
+            seen += 1;
+        }
+        // The navy theme fills its banner and table header with navy.
+        let navy = render_themed(&dir, &input, "navy");
+        let mut f = Vec::new();
+        fills(&navy.pages[0].items, &mut f);
+        assert!(f.contains(&[0x1e, 0x3a, 0x5f, 0xff]), "{name}/{input}: no navy fill in {f:?}");
+        let mut f = Vec::new();
+        fills(&plain.pages[0].items, &mut f);
+        assert!(!f.contains(&[0x1e, 0x3a, 0x5f, 0xff]), "{name}/{input}: navy without the theme");
+    }
+    assert_eq!(seen, 7 * 2 * 5, "seven invoice templates, two inputs, five themes");
+}

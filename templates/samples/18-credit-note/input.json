@@ -1,0 +1,60 @@
+{
+ "note": {
+  "number": "CN/26-27/0019",
+  "date": "2026-12-18",
+  "reason": "Two crates of crab meat arrived above the agreed temperature and were returned on 17 Dec.",
+  "settlement": "Adjusted against the next invoice."
+ },
+ "original": {
+  "number": "CBT/26-27/0418",
+  "date": "2026-12-16"
+ },
+ "seller": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "logo": "assets/logo.png",
+  "address": [
+   "Unit 4, Sea Breeze Industrial Estate",
+   "Wagle Estate",
+   "Thane, Maharashtra 400604"
+  ],
+  "gstin": "27AACCC1234D1Z9",
+  "state": "Maharashtra",
+  "state_code": "27"
+ },
+ "buyer": {
+  "name": "Konkan Coast Hospitality Pvt. Ltd.",
+  "address": [
+   "Plot 14, Sector 19D",
+   "Vashi, Navi Mumbai",
+   "Maharashtra 400703"
+  ],
+  "gstin": "27AABCK1234M1Z5"
+ },
+ "place_of_supply": {
+  "state": "Maharashtra",
+  "state_code": "27"
+ },
+ "lines": [
+  {
+   "name": "Crab meat, lump",
+   "hsn": "1605",
+   "qty": 4,
+   "unit": "kg",
+   "rate": "2760.00",
+   "gst_pct": 12,
+   "description": "Batch B26132, returned."
+  },
+  {
+   "name": "Tiger prawns, 16/20",
+   "hsn": "0306",
+   "qty": 2.5,
+   "unit": "kg",
+   "rate": "860.00",
+   "gst_pct": 5
+  }
+ ],
+ "signatory": {
+  "name": "R. Kulkarni",
+  "signature": "assets/signature.png"
+ }
+}

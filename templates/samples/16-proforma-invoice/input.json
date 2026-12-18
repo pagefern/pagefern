@@ -1,0 +1,96 @@
+{
+ "proforma": {
+  "number": "PI/26-27/0087",
+  "date": "2026-12-18",
+  "valid_until": "2027-01-02",
+  "reference": "RFQ 2214 by email, 15 Dec"
+ },
+ "seller": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "logo": "assets/logo.png",
+  "address": [
+   "Unit 4, Sea Breeze Industrial Estate",
+   "Wagle Estate",
+   "Thane, Maharashtra 400604"
+  ],
+  "gstin": "27AACCC1234D1Z9",
+  "state": "Maharashtra",
+  "state_code": "27"
+ },
+ "buyer": {
+  "name": "Konkan Coast Hospitality Pvt. Ltd.",
+  "address": [
+   "Plot 14, Sector 19D",
+   "Vashi, Navi Mumbai",
+   "Maharashtra 400703"
+  ],
+  "gstin": "27AABCK1234M1Z5"
+ },
+ "ship_to": {
+  "name": "Konkan Coast, Juhu kitchen",
+  "address": [
+   "Ground floor, 6 Gulmohar Road",
+   "Juhu, Mumbai 400049"
+  ]
+ },
+ "place_of_supply": {
+  "state": "Maharashtra",
+  "state_code": "27"
+ },
+ "lines": [
+  {
+   "name": "Tiger prawns, 16/20",
+   "hsn": "0306",
+   "qty": 40,
+   "unit": "kg",
+   "rate": "860.00",
+   "gst_pct": 5,
+   "description": "Frozen, IQF, 1 kg packs."
+  },
+  {
+   "name": "Seer fish (surmai) steaks",
+   "hsn": "0303",
+   "qty": 30,
+   "unit": "kg",
+   "rate": "880.00",
+   "gst_pct": 5
+  },
+  {
+   "name": "Crab meat, lump",
+   "hsn": "1605",
+   "qty": 12,
+   "unit": "kg",
+   "rate": "2760.00",
+   "gst_pct": 12
+  },
+  {
+   "name": "Insulated delivery crates (returnable)",
+   "hsn": "3923",
+   "qty": 10,
+   "unit": "nos",
+   "rate": "450.00",
+   "gst_pct": 18
+  }
+ ],
+ "advance_pct": 30,
+ "delivery": {
+  "terms": "Delivered to the Juhu kitchen in a chilled van, 6 to 9 am.",
+  "lead_time": "3 days from the advance"
+ },
+ "payment": {
+  "bank": "ICICI Bank, Thane West",
+  "account": "123405001234",
+  "ifsc": "ICIC0001234",
+  "upi_id": "coralbay@icici"
+ },
+ "terms": [
+  "Prices hold until the validity date above.",
+  "Supply starts once the advance is received.",
+  "The balance is due on delivery."
+ ],
+ "signatory": {
+  "name": "R. Kulkarni",
+  "signature": "assets/signature.png"
+ },
+ "notes": "Bank charges, if any, are paid by the buyer."
+}

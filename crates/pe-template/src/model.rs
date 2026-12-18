@@ -384,6 +384,9 @@ pub struct Template {
     pub accumulators: Vec<Accumulator>,
     pub page: Page,
     pub body: Vec<Block>,
+    /// The themes the template offers, and the one it was read with.
+    pub themes: Vec<crate::theme::ThemeInfo>,
+    pub theme: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -1680,9 +1683,23 @@ fn kind(v: &J) -> &'static str {
 /// Reads a template. Returns the template when it has no errors, and
 /// every problem found (errors and warnings).
 pub fn parse(json: &J) -> (Option<Template>, Vec<Diag>) {
+    let themed = match crate::theme::apply(json) {
+        Ok(j) => j,
+        Err(errs) => return (None, errs.into_iter().map(|(p, m)| Diag::new("E-TPL", p, m)).collect()),
+    };
+    let (t, d) = parse_plain(&themed);
+    let t = t.map(|mut t| {
+        t.themes = crate::theme::list(json);
+        t.theme = if t.themes.is_empty() { None } else { crate::theme::chosen(json) };
+        t
+    });
+    (t, d)
+}
+
+fn parse_plain(json: &J) -> (Option<Template>, Vec<Diag>) {
     let mut rd = Rd { diags: Vec::new(), styles: BTreeMap::new() };
     let top: &[&str] =
-        &["$schema", "format", "name", "description", "locale", "timezone", "currency", "options", "fonts", "fallback_fonts", "styles", "data", "vars", "derive", "accumulators", "page", "body"];
+        &["$schema", "format", "name", "description", "locale", "timezone", "currency", "colors", "themes", "theme", "options", "fonts", "fallback_fonts", "styles", "data", "vars", "derive", "accumulators", "page", "body"];
     let Some(m) = rd.obj(json, "", &[top]) else { return (None, rd.diags) };
     match m.get("format").and_then(J::as_str) {
         Some("pagefern-template/1") => {}
@@ -1969,6 +1986,8 @@ pub fn parse(json: &J) -> (Option<Template>, Vec<Diag>) {
         accumulators,
         page,
         body,
+        themes: Vec::new(),
+        theme: None,
     };
     (if failed { None } else { Some(t) }, rd.diags)
 }
@@ -2103,7 +2122,7 @@ mod tests {
     #[test]
     fn every_sample_parses() {
         let all = samples();
-        assert_eq!(all.len(), 14);
+        assert_eq!(all.len(), 20);
         for p in all {
             let j: J = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
             let (t, diags) = parse(&j);

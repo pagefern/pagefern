@@ -1,0 +1,26 @@
+{
+  "input.json": {
+    "intra": true,
+    "lines": 4,
+    "taxable": "98420.00",
+    "cgst": "3912.20",
+    "sgst": "3912.20",
+    "igst": "0",
+    "grand_total": "106244",
+    "round_off": "-0.40",
+    "advance": "31873",
+    "balance": "74371"
+  },
+  "input-interstate.json": {
+    "intra": false,
+    "lines": 2,
+    "taxable": "42250.00",
+    "cgst": "0",
+    "sgst": "0",
+    "igst": "2112.50",
+    "grand_total": "44363",
+    "round_off": "0.50",
+    "advance": "0",
+    "balance": "44363"
+  }
+}

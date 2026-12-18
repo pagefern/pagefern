@@ -1,0 +1,55 @@
+{
+ "invoice": {
+  "number": "EXP/26-27/045",
+  "date": "2026-12-18",
+  "currency": "EUR"
+ },
+ "exporter": {
+  "name": "Coral Bay Traders Pvt. Ltd.",
+  "address": [
+   "Unit 4, Sea Breeze Industrial Estate",
+   "Thane, Maharashtra 400604, India"
+  ],
+  "iec": "0312345678"
+ },
+ "consignee": {
+  "name": "Mercado Atlántico S.L.",
+  "address": [
+   "Calle del Puerto 22",
+   "08039 Barcelona"
+  ],
+  "country": "Spain"
+ },
+ "shipment": {
+  "incoterms": "FCA Mumbai",
+  "port_loading": "Mumbai air cargo (BOM)",
+  "port_discharge": "Barcelona (BCN)",
+  "carrier": "Flight EK 501, AWB 176-12345675",
+  "origin_country": "India",
+  "destination_country": "Spain",
+  "payment_terms": "Letter of credit at sight"
+ },
+ "items": [
+  {
+   "description": "Chilled seer fish fillets, skinless, 2 kg vacuum packs",
+   "hs_code": "030449",
+   "qty": 320,
+   "unit": "kg",
+   "rate": "14.20"
+  }
+ ],
+ "packages": {
+  "count": 32,
+  "kind": "insulated boxes",
+  "net_kg": 320,
+  "gross_kg": 402
+ },
+ "bank": {
+  "name": "ICICI Bank, Thane West branch",
+  "account": "123405001234",
+  "swift": "ICICINBBCTS"
+ },
+ "signatory": {
+  "name": "R. Kulkarni"
+ }
+}
